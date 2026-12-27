@@ -108,7 +108,7 @@ const ROLES = {
 };
 
 const MODES = ["Auto-Optimize", "Manual Sandbox"];
-const STORAGE_KEY = "kiger_land_studio_v4";
+const STORAGE_KEY = "kiger_land_studio_v4_unc";
 
 let activeDeal = DEALS[0];
 let activeRole = "Developer";
@@ -302,7 +302,6 @@ function scoreDeal(deal, ds, bid) {
     const dscr = debt.annualDebtService > 0 ? annualizedNoi / debt.annualDebtService : 0;
     const posLeverage = unlevYieldPct > ds.debtIr && dscr >= adm.minDscr;
 
-    // Staggered absorption cash flows across second half of hold window
     const unlevFlows = Array(effectiveHoldMonths + 1).fill(0);
     unlevFlows[0] = -basisBeforeCarry;
     const levFlows = Array(effectiveHoldMonths + 1).fill(0);
@@ -338,8 +337,7 @@ function solveMaxBid(deal, ds) {
 
 function buildStageDoc(deal, ds) {
   const stageName = STAGES[ds.stageIndex];
-  const model = scoreDeal(deal, ds, ds.bid);
-  const base = model.rows[0];
+  const base = scoreDeal(deal, ds, ds.bid).rows[0];
   const approvedBy = ds.approvals[stageName]?.by || "Pending Admin Sign-Off";
   const docType = stageName === "Concept" ? "LETTER OF INTENT (DRAFT)"
     : stageName === "Underwriting" ? "PSA & LENDER TERM REQUEST (DRAFT)"
@@ -365,20 +363,20 @@ function drawSiteCanvas(ds, roleCfg) {
   ctx.clearRect(0, 0, w, h);
 
   if (activeAltitude === "45000ft") {
-    ctx.fillStyle = "#eef2ec";
+    ctx.fillStyle = "#f7fafc";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#111827";
+    ctx.fillStyle = "#13294b";
     ctx.font = "600 13px Inter, sans-serif";
     ctx.fillText("45,000 ft Triad Overview (7-County Default, 100-County Ready)", 18, 28);
     DEFAULT_SEARCH_SCOPE.countiesDefault.forEach((c, idx) => {
       const x = 40 + (idx % 4) * 175;
       const y = 70 + Math.floor(idx / 4) * 115;
       const active = c.toLowerCase() === ds.county.toLowerCase();
-      ctx.fillStyle = active ? "#1f5c43" : "#ffffff";
-      ctx.strokeStyle = "#1f5c43";
+      ctx.fillStyle = active ? "#4b9cd3" : "#ffffff";
+      ctx.strokeStyle = "#13294b";
       ctx.fillRect(x, y, 150, 74);
       ctx.strokeRect(x, y, 150, 74);
-      ctx.fillStyle = active ? "#ffffff" : "#111827";
+      ctx.fillStyle = "#13294b";
       ctx.font = "600 12px Inter, sans-serif";
       ctx.fillText(c, x + 12, y + 28);
       ctx.font = "11px Inter, sans-serif";
@@ -388,13 +386,13 @@ function drawSiteCanvas(ds, roleCfg) {
   }
 
   const px = 42, py = 36, pw = w - 84, ph = h - 72;
-  ctx.fillStyle = activeAltitude === "5000ft" ? "#e5ece6" : "#f7f9f6";
-  ctx.strokeStyle = "#334155";
+  ctx.fillStyle = activeAltitude === "5000ft" ? "#e6eff6" : "#f7fafc";
+  ctx.strokeStyle = "#13294b";
   ctx.lineWidth = 2;
   ctx.fillRect(px, py, pw, ph);
   ctx.strokeRect(px, py, pw, ph);
 
-  ctx.fillStyle = "#64748b";
+  ctx.fillStyle = "#13294b";
   ctx.fillRect(px, py + ph - 20, pw, 20);
   ctx.fillStyle = "#ffffff";
   ctx.font = "11px Inter, sans-serif";
@@ -405,11 +403,11 @@ function drawSiteCanvas(ds, roleCfg) {
   const lotW = (pw - 24) / cols;
   for (let i = 0; i < cols; i++) {
     const lx = px + 12 + i * lotW, ly = py + 16, lh = ph - 54;
-    ctx.strokeStyle = "#1f5c43";
+    ctx.strokeStyle = "#4b9cd3";
     ctx.strokeRect(lx, ly, lotW - 6, lh);
     ctx.fillStyle = "rgba(180, 83, 9, 0.18)";
     ctx.fillRect(lx + 8, ly + 12, lotW - 22, 34);
-    ctx.fillStyle = "rgba(30, 64, 175, 0.15)";
+    ctx.fillStyle = "rgba(19, 41, 75, 0.14)";
     ctx.fillRect(lx + 8, ly + 52, lotW - 22, 26);
     ctx.fillStyle = "#111827";
     ctx.font = "10px Inter, sans-serif";
@@ -426,7 +424,7 @@ function drawSiteCanvas(ds, roleCfg) {
     ctx.stroke();
   }
 
-  ctx.fillStyle = "#111827";
+  ctx.fillStyle = "#13294b";
   ctx.font = "600 11px Inter, sans-serif";
   ctx.fillText(
     `Mode: ${activeMode} | Auto Lots: ${auto.lots} | Auto Road: ${auto.roadLf} LF` +
@@ -811,7 +809,49 @@ document.getElementById("export-packet-btn").addEventListener("click", () => {
   ].join("\n");
 });
 
+document.getElementById("copy-packet-btn").addEventListener("click", async () => {
+  const txt = document.getElementById("packet-output").textContent || "";
+  if (!txt) return;
+  try { await navigator.clipboard.writeText(txt); } catch {}
+  logAudit(getDealState(activeDeal), "Copied packet text");
+  render();
+});
+
+document.getElementById("json-export-btn").addEventListener("click", () => {
+  const ds = getDealState(activeDeal);
+  const blob = new Blob([JSON.stringify({ deal: activeDeal.id, state: ds }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${activeDeal.id}-kiger-land-studio.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  logAudit(ds, "Exported JSON snapshot");
+  render();
+});
+
 document.getElementById("print-packet-btn").addEventListener("click", () => window.print());
+
+document.getElementById("toggle-ramses-btn").addEventListener("click", (e) => {
+  const body = document.getElementById("ramses-body");
+  const hidden = body.style.display === "none";
+  body.style.display = hidden ? "" : "none";
+  e.target.textContent = hidden ? "Minimize" : "Open";
+});
+
+document.getElementById("ask-ramses-btn").addEventListener("click", () => {
+  const input = document.getElementById("ramses-input");
+  const q = input.value.trim();
+  if (!q) return;
+  const ds = getDealState(activeDeal);
+  const base = scoreDeal(activeDeal, ds, ds.bid).rows[0];
+  const log = document.getElementById("ramses-log");
+  const reply = `${activeDeal.name} (${STAGES[ds.stageIndex]}): DSCR ${base.dscr.toFixed(2)}x, profit ${fmt(base.profit)}, floor ${ds.guardrails.marginFloorPct}%. Verify survey & NC 15A NCAC 18E perc before closing.`;
+  log.textContent = `${log.textContent ? log.textContent + "\n\n" : ""}You: ${q}\nRamses: ${reply}`;
+  input.value = "";
+  logAudit(ds, "Queried Ramses drawer");
+  render();
+});
 
 document.querySelector('[data-role="Developer"]').classList.add("active");
 document.querySelector('[data-mode="Auto-Optimize"]').classList.add("active");
