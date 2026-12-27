@@ -1,1 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kiger Land Studio | 3-Case Deal Desk</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; background: #f6f7f9; color: #111827; }
+    header { background: #13294b; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 1120px; margin: 28px auto; padding: 0 20px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+    .login-box { max-width: 380px; margin: 80px auto; }
+    input { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+    button { background: #13294b; color: #fff; border: 0; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f9fafb; font-weight: 600; color: #374151; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #075985; }
+    .locked { background: #fef3c7; color: #92400e; }
+    .error { color: #b91c1c; font-size: 13px; margin-top: 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Kiger Land Studio</strong> | The Kiger Organization</div>
+    <div id="user-bar" class="hidden">
+      <span id="user-email" style="margin-right:12px;font-size:14px;"></span>
+      <button class="secondary" onclick="signOut()">Sign out</button>
+    </div>
+  </header>
 
+  <main>
+    <div id="auth-view" class="card login-box">
+      <h2 style="margin-top:0;">Sign in to Deal Desk</h2>
+      <label>Email</label>
+      <input id="email" type="email" value="john@kigerorg.com" />
+      <label>Password</label>
+      <input id="password" type="password" placeholder="Your Supabase user password" />
+      <button onclick="signIn()" style="width:100%;">Sign In</button>
+      <div id="auth-error" class="error"></div>
+    </div>
+
+    <div id="app-view" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 style="margin:0;">Active Piedmont Triad Pipeline</h2>
+          <button class="secondary" onclick="loadDeals()">Refresh</button>
+        </div>
+        <div id="status" style="font-size:13px;color:#6b7280;margin-top:6px;"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>County</th>
+              <th>Year</th>
+              <th>Acres / Lots</th>
+              <th>Base Land</th>
+              <th>Base Hard Cost</th>
+              <th>Base Carry</th>
+              <th>Base Soft</th>
+            </tr>
+          </thead>
+          <tbody id="deals-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://sezkwhjcnguyuerlbwl.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+    async function checkSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        document.getElementById("auth-view").classList.add("hidden");
+        document.getElementById("app-view").classList.remove("hidden");
+        document.getElementById("user-bar").classList.remove("hidden");
+        document.getElementById("user-email").textContent = session.user.email;
+        loadDeals();
+      } else {
+        document.getElementById("auth-view").classList.remove("hidden");
+        document.getElementById("app-view").classList.add("hidden");
+        document.getElementById("user-bar").classList.add("hidden");
+      }
+    }
+
+    async function signIn() {
+      document.getElementById("auth-error").textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        document.getElementById("auth-error").textContent = error.message;
+        return;
+      }
+      checkSession();
+    }
+
+    async function signOut() {
+      await sb.auth.signOut();
+      checkSession();
+    }
+
+    async function loadDeals() {
+      const status = document.getElementById("status");
+      status.textContent = "Loading live deals from Supabase...";
+      const { data, error } = await sb
+        .from("project_three_case_summary")
+        .select("*")
+        .order("record_year", { ascending: false })
+        .order("name", { ascending: true });
+
+      if (error) {
+        status.textContent = "Error: " + error.message;
+        return;
+      }
+      const tbody = document.getElementById("deals-body");
+      tbody.innerHTML = (data || []).map((d) => `
+        <tr>
+          <td><strong>${d.name}</strong></td>
+          <td>${d.county}</td>
+          <td><span class="badge ${d.is_locked ? "locked" : ""}">${d.record_year}${d.is_locked ? " Locked" : ""}</span></td>
+          <td>${d.acres} ac / ${d.lots} lots</td>
+          <td>${fmt(d.base_land_cost)}</td>
+          <td>${fmt(d.base_hard_cost)}</td>
+          <td>${fmt(d.base_carry_cost)}</td>
+          <td>${fmt(d.base_soft_cost)}</td>
+        </tr>
+      `).join("");
+      status.textContent = `Showing ${data.length} deal(s) from project_three_case_summary.`;
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
