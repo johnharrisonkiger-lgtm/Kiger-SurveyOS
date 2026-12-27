@@ -3,11 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Kiger Land Studio | v6.0 App Shell</title>
+  <title>Kiger Land Studio | v6.0 UNC</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Prototype Sign-In Gate (Pre-Supabase Auth) -->
   <section id="auth-gate" class="auth-gate" aria-label="Workspace Sign In">
     <form id="auth-form" class="auth-card">
       <div class="auth-kicker">The Kiger Organization</div>
@@ -19,8 +18,7 @@
       <input id="auth-email" type="email" value="john@kigerorg.com" required />
       <label for="auth-role">Active Role</label>
       <select id="auth-role">
-        <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
-        <option value="developer">Developer / Acquisition Lead</option>
+        <option value="developer">Developer / Admin</option>
         <option value="field">Field / Construction Manager</option>
         <option value="lender">Lender / Community Bank</option>
         <option value="lp">LP / Equity Partner</option>
@@ -30,41 +28,33 @@
     </form>
   </section>
 
-  <!-- Top Function Bar -->
   <header class="topbar">
     <div class="brand-wrap">
       <span class="brand-title">KIGER LAND STUDIO</span>
       <span class="brand-sub">The Kiger Organization | 7-County Triad Default (100-County Ready)</span>
     </div>
-    <nav class="nav-tabs" role="tablist" aria-label="Workspace Views">
-      <button class="nav-tab is-active" data-tab="map-site" role="tab">Map &amp; Site</button>
-      <button class="nav-tab" data-tab="underwriting" role="tab">Underwriting</button>
-      <button class="nav-tab" data-tab="ledger" role="tab">Company Ledger</button>
-      <button class="nav-tab" data-tab="docs" role="tab">Docs &amp; Audit</button>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab is-active" data-tab="map-site" type="button">Map &amp; Site</button>
+      <button class="nav-tab" data-tab="underwriting" type="button">Underwriting</button>
+      <button class="nav-tab" data-tab="ledger" type="button">Company Ledger</button>
+      <button class="nav-tab" data-tab="docs" type="button">Docs &amp; Audit</button>
     </nav>
     <div class="top-right">
       <span class="scope-pill">Excl. New Hanover / Wilmington</span>
-      <button id="profile-chip" class="profile-chip" type="button" title="Switch User or Sign Out">
+      <button id="profile-chip" class="profile-chip" type="button" title="Switch Profile or Sign Out">
         <span id="profile-avatar" class="avatar">JK</span>
-        <span id="profile-label">JK | Admin</span>
+        <span id="profile-label">JK | developer</span>
       </button>
     </div>
   </header>
 
-  <!-- Horizontal Stage Gate Stepper -->
-  <section class="stage-bar" aria-label="Stage Gate Progress">
-    <div class="stepper" id="stage-stepper">
-      <span class="step-pill is-active" data-stage="Concept">1. Concept</span>
-      <span class="step-pill" data-stage="Underwriting">2. Underwriting</span>
-      <span class="step-pill" data-stage="Commitment">3. Commitment</span>
-      <span class="step-pill" data-stage="Closing">4. Closing</span>
-    </div>
-    <div class="stage-actions">
-      <span class="disclaimer-strip">Illustrative Concept Only - Not a Survey | Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit</span>
+  <section class="stage-bar" aria-label="Stage Gate Stepper">
+    <div id="stage-stepper" class="stepper"></div>
+    <div class="disclaimer-strip">
+      Illustrative Concept Only - Not a Survey | Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit
     </div>
   </section>
 
-  <!-- TAB 1: MAP & SITE -->
   <main id="tab-map-site" class="tab-panel is-active">
     <div class="grid-3">
       <aside>
@@ -74,49 +64,53 @@
             <input id="rename-input" type="text" placeholder="Rename active deal" />
             <button id="rename-btn" type="button">Rename</button>
           </div>
-          <div id="project-list" class="project-list"></div>
+          <div id="project-list"></div>
         </section>
 
         <section class="card">
           <h2>Company Workspace &amp; Access</h2>
-          <label for="company-name">Company Name</label>
-          <input id="company-name" type="text" value="The Kiger Organization" />
-          <label for="access-select">User Access</label>
-          <select id="access-select">
-            <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-          </select>
-          <label class="row-inline">
+          <label class="field">Company Name
+            <input id="company-name" type="text" />
+          </label>
+          <label class="field" style="margin-top:8px;">User Access
+            <select id="access-select">
+              <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </label>
+          <label class="check" style="margin-top:8px;">
             <input id="unlock-historical" type="checkbox" />
             <span>Unlock Historical / Closed Record (CY 2025)</span>
           </label>
-          <div id="role-buttons" class="role-buttons"></div>
+          <div id="role-buttons" class="row-inline" style="margin-top:10px;"></div>
+          <div id="role-summary" class="muted-note"></div>
         </section>
       </aside>
 
       <section>
         <div class="card">
-          <div class="row-inline" style="flex-wrap:wrap; margin-bottom:10px;">
+          <div class="row-inline" style="margin-bottom:8px;">
             <button id="mode-auto-btn" class="btn-accent" type="button">Auto-Optimize</button>
             <button id="mode-manual-btn" type="button">Manual Sandbox</button>
-            <select id="altitude-select" aria-label="Map Altitude">
+            <select id="altitude-select" style="max-width:230px;">
               <option value="500">500 ft (Parcel Site Designer)</option>
-              <option value="5000">5,000 ft (Corridor &amp; Parcel View)</option>
+              <option value="5000">5,000 ft (Corridor View)</option>
               <option value="45000">45,000 ft (Triad Overview)</option>
             </select>
-            <label class="row-inline">
+            <label class="check">
               <input id="require-rezoning" type="checkbox" />
               <span>Require Rezoning (AG +6 mo carry &amp; soft costs)</span>
             </label>
           </div>
-          <div id="active-deal-meta" class="tabular"></div>
-          <div class="row-inline" style="margin:8px 0;">
+          <div id="active-deal-meta" class="tabular" style="font-size:12px; font-weight:600; margin-bottom:6px;"></div>
+          <div class="row-inline" style="margin-bottom:8px;">
             <button id="run-auto-btn" type="button">Run Auto-Optimize</button>
             <button id="snap-auto-btn" type="button">Snap Back to Auto</button>
             <button id="clear-roads-btn" type="button">Clear Manual Roads</button>
           </div>
-          <canvas id="site-canvas" width="760" height="320" style="width:100%; height:auto; border:1px solid var(--line); border-radius:6px;"></canvas>
+          <canvas id="site-canvas" width="760" height="310" style="width:100%; height:auto; border:1px solid var(--line); border-radius:6px; cursor:crosshair;"></canvas>
+          <div id="canvas-caption" class="muted-note"></div>
         </div>
 
         <div class="card">
@@ -142,7 +136,6 @@
     </div>
   </main>
 
-  <!-- TAB 2: UNDERWRITING & QUOTES -->
   <section id="tab-underwriting" class="tab-panel">
     <div class="grid-2">
       <div class="card">
@@ -160,7 +153,6 @@
     </div>
   </section>
 
-  <!-- TAB 3: COMPANY LEDGER -->
   <section id="tab-ledger" class="tab-panel">
     <div class="card">
       <h2>Company Compilation, Funding Stack &amp; Calendar Year Ledger</h2>
@@ -172,7 +164,6 @@
     </div>
   </section>
 
-  <!-- TAB 4: DOCS & AUDIT -->
   <section id="tab-docs" class="tab-panel">
     <div class="grid-2">
       <div class="card">
@@ -196,7 +187,6 @@
     </div>
   </section>
 
-  <!-- Docked Ramses Drawer (Starts Minimized) -->
   <aside id="ramses-dock" class="ramses-dock" aria-label="Ramses Deal Desk">
     <button id="ramses-open-btn" class="ramses-pill" type="button">Ramses (Deal Desk)</button>
     <div class="ramses-drawer">
