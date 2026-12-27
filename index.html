@@ -90,7 +90,7 @@
             <button id="clear-roads-btn" type="button">Clear Manual Roads</button>
           </div>
         </div>
-        <canvas id="site-canvas" width="760" height="300"></canvas>
+        <canvas id="site-canvas" width="760" height="290"></canvas>
         <div id="map-stamps" class="stamp-bar"></div>
       </div>
 
@@ -114,6 +114,53 @@
             <tr><th>Layout</th><th>Lots</th><th>Road LF</th><th>Hard Cost</th><th>Base Profit</th><th>Est. ROI</th></tr>
           </thead>
           <tbody id="layout-compare-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="split">
+          <strong>Company Quotes &amp; Profitability Tracker</strong>
+          <label class="toggle">
+            <input type="checkbox" id="lock-quotes-toggle" />
+            Use Quotes in Base Math
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field">Land Quote ($) <input id="quote-land" type="number" step="5000" placeholder="Model est." /></label>
+          <label class="field">Hard Cost Quote ($) <input id="quote-hard" type="number" step="5000" placeholder="Model est." /></label>
+          <label class="field">Carry / Debt Quote ($) <input id="quote-debt" type="number" step="2500" placeholder="Model est." /></label>
+          <label class="field">Closing / Soft Quote ($) <input id="quote-soft" type="number" step="2500" placeholder="Model est." /></label>
+        </div>
+        <table class="num compact-table">
+          <thead>
+            <tr><th>Metric</th><th>Baseline</th><th>Current</th><th>Quote-Adj.</th><th>Drift</th></tr>
+          </thead>
+          <tbody id="profit-tracker-rows"></tbody>
+        </table>
+        <p id="profit-issue-flag" class="muted"></p>
+      </div>
+
+      <div class="card">
+        <div class="split">
+          <strong>Company Compilation, Funding Stack &amp; Calendar Year Ledger</strong>
+          <select id="ledger-year-select" aria-label="Calendar Year Filter">
+            <option value="2025">Prior Year (CY 2025)</option>
+            <option value="2026" selected>Current Year (CY 2026)</option>
+            <option value="ALL">All Years</option>
+          </select>
+        </div>
+        <div id="company-kpi-summary" class="muted"></div>
+        <table class="num compact-table">
+          <thead>
+            <tr><th>Funding Source</th><th>Committed</th><th>Paid</th><th>Owed</th><th>Share</th></tr>
+          </thead>
+          <tbody id="funding-stack-rows"></tbody>
+        </table>
+        <table class="num compact-table">
+          <thead>
+            <tr><th>Cost Bucket</th><th>Committed</th><th>Paid</th><th>Owed</th><th>Status</th></tr>
+          </thead>
+          <tbody id="cost-bucket-rows"></tbody>
         </table>
       </div>
 
