@@ -14,6 +14,8 @@ const DEFAULT_SEARCH_SCOPE = {
   excludedMarketsDefault: ["New Hanover County", "Wilmington"]
 };
 
+const STAGES = ["Concept", "Underwriting", "Commitment", "Closing"];
+
 const DEALS = [
   {
     id: "doral",
@@ -75,61 +77,80 @@ const DEALS = [
 ];
 
 const ROLES = {
-  Developer: {
-    summary: "Full Residual Land Model, 3 scenarios, DSCR/debt yield, leverage gate, broker notes.",
-    showFinancials: true
-  },
-  Mason: {
-    summary: "Phase 1-5 plan, road/pipe LF, soil/rock flags (IRR and debt terms hidden).",
-    showFinancials: false
-  },
-  Lender: {
-    summary: "Collateral value, LTC sizing, DSCR, debt yield, stress survival, flood/wetland status.",
-    showFinancials: true
-  },
-  LP: {
-    summary: "Capital stack, net profit, promote split, cash-on-cash, submarket catalysts.",
-    showFinancials: true
-  },
-  Subcontractor: {
-    summary: "Road/pipe LF, contours, clearing bounds, culverts (all financials hidden).",
-    showFinancials: false
-  }
+  Developer: { summary: "Full Residual Land Model, 3 scenarios, DSCR/debt yield, leverage gate.", showFinancials: true },
+  Mason: { summary: "Phase 1-5 plan, road/pipe LF, soil/rock flags (IRR and debt terms hidden).", showFinancials: false },
+  Lender: { summary: "Collateral value, LTC sizing, DSCR, debt yield, stress survival.", showFinancials: true },
+  LP: { summary: "Capital stack, net profit, promote split, cash-on-cash, catalysts.", showFinancials: true },
+  Subcontractor: { summary: "Road/pipe LF, contours, clearing bounds, culverts (financials hidden).", showFinancials: false }
 };
 
 const MODES = ["Auto-Optimize", "Manual Sandbox"];
+const STORAGE_KEY = "kiger_surveyos_state_v1";
+
 let activeDeal = DEALS[0];
 let activeRole = "Developer";
 let activeMode = "Auto-Optimize";
+let stateByDeal = loadState();
+let snapshotsByDeal = {};
 
 const fmt = (n) => "$" + Math.round(n).toLocaleString();
 
-function ensureOverrideControls() {
-  const rightPanel = document.querySelectorAll("aside.panel")[1];
-  if (!rightPanel || document.getElementById("team-overrides")) return;
-
-  const box = document.createElement("div");
-  box.id = "team-overrides";
-  box.className = "card";
-  box.innerHTML = `
-    <strong>Team Defaults (Editable Statewide)</strong>
-    <label class="slider">County <input id="county-override" type="text" /></label>
-    <label class="slider">Acres <input id="acres-override" type="number" step="0.1" min="0.1" /></label>
-    <label class="slider">Lots <input id="lots-override" type="number" step="1" min="1" /></label>
-    <label class="slider">Sell Cost (%) <input id="sell-cost-override" type="number" step="0.25" min="0" max="20" /></label>
-    <label class="slider">LTC (%) <input id="ltc-override" type="number" step="1" min="0" max="100" /></label>
-    <label class="slider">Hold (Mo) <input id="hold-override" type="number" step="1" min="1" max="120" /></label>
-    <label class="slider">Amort (Yr) <input id="amort-override" type="number" step="1" min="5" max="40" /></label>
-    <label class="slider">Exclude (Opt) <input id="exclude-override" type="text" /></label>
-  `;
-  const tableEl = document.getElementById("pro-forma-rows").closest("table");
-  rightPanel.insertBefore(box, tableEl);
-
-  ["county-override", "acres-override", "lots-override", "sell-cost-override", "ltc-override", "hold-override", "amort-override", "exclude-override"]
-    .forEach((id) => document.getElementById(id).addEventListener("input", render));
+function defaultDealState(deal) {
+  return {
+    county: deal.county,
+    acres: deal.acres,
+    lots: deal.lots,
+    lotPrice: deal.lotPrice,
+    hardCost: deal.hardCost,
+    sellingCostPct: deal.sellingCostPct,
+    ltc: deal.ltc,
+    debtIr: deal.debtIr,
+    amortYears: deal.amortYears,
+    holdMonths: deal.holdMonths,
+    bid: deal.bid,
+    excludedText: DEFAULT_SEARCH_SCOPE.excludedMarketsDefault.join(", "),
+    agOn: false,
+    humanVerified: false,
+    stageIndex: 0,
+    approvals: {},
+    lastSurveyNote: ""
+  };
 }
 
-// BUSI 585 amortization and cumulative interest helper (mirrors CUMIPMT over a window)
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateByDeal));
+  } catch {
+    // Ignore storage quota errors in restricted frames
+  }
+}
+
+function getDealState(deal) {
+  if (!stateByDeal[deal.id]) {
+    stateByDeal[deal.id] = defaultDealState(deal);
+  }
+  return stateByDeal[deal.id];
+}
+
+function canEdit() {
+  const level = document.getElementById("access-level").value;
+  return level === "admin" || level === "editor";
+}
+
+function canApproveStage() {
+  return document.getElementById("access-level").value === "admin";
+}
+
+// BUSI 585 amortization and cumulative interest helper (mirrors CUMIPMT)
 function calcDebtMetrics(principal, annualRatePct, amortYears, startPeriod, endPeriod) {
   const r = annualRatePct / 100 / 12;
   const n = amortYears * 12;
@@ -142,81 +163,120 @@ function calcDebtMetrics(principal, annualRatePct, amortYears, startPeriod, endP
   for (let period = 1; period <= Math.min(endPeriod, n); period++) {
     const interest = bal * r;
     const principalPaid = Math.max(payment - interest, 0);
-    if (period >= startPeriod) {
-      cumInterest += interest;
-    }
+    if (period >= startPeriod) cumInterest += interest;
     bal = Math.max(bal - principalPaid, 0);
   }
   return { payment, annualDebtService: payment * 12, cumInterest };
 }
 
-function getCurrentInputs() {
-  return {
-    county: document.getElementById("county-override").value.trim() || activeDeal.county,
-    acres: Math.max(0.1, Number(document.getElementById("acres-override").value) || activeDeal.acres),
-    lots: Math.max(1, Math.round(Number(document.getElementById("lots-override").value) || activeDeal.lots)),
-    sellingCostPct: Math.max(0, Number(document.getElementById("sell-cost-override").value) || 0) / 100,
-    ltc: Math.max(0, Math.min(100, Number(document.getElementById("ltc-override").value) || 0)) / 100,
-    holdMonths: Math.max(1, Math.round(Number(document.getElementById("hold-override").value) || activeDeal.holdMonths)),
-    amortYears: Math.max(1, Math.round(Number(document.getElementById("amort-override").value) || activeDeal.amortYears)),
-    excludedText: document.getElementById("exclude-override").value.trim()
-  };
-}
-
-function scoreDeal(deal, inputs, agOn, lotPrice, hardCost, debtIr, bid) {
-  const effectiveHoldMonths = inputs.holdMonths + (agOn ? 6 : 0);
-  const agSoftCosts = agOn ? 24000 + inputs.lots * 1200 : 0;
+function scoreDeal(deal, ds, bid) {
+  const effectiveHoldMonths = ds.holdMonths + (ds.agOn ? 6 : 0);
+  const holdYears = Math.max(effectiveHoldMonths / 12, 0.5);
+  const agSoftCosts = ds.agOn ? 24000 + ds.lots * 1200 : 0;
+  const sellFactor = 1 - ds.sellingCostPct / 100;
+  const ltcRate = ds.ltc / 100;
 
   const scenarios = [
-    ["Base", lotPrice, hardCost, bid],
-    ["Downside", lotPrice * 0.9, hardCost * 1.15, bid],
-    ["Seller Ask", lotPrice, hardCost, deal.ask]
+    ["Base", ds.lotPrice, ds.hardCost, bid],
+    ["Downside", ds.lotPrice * 0.9, ds.hardCost * 1.15, bid],
+    ["Seller Ask", ds.lotPrice, ds.hardCost, deal.ask]
   ];
 
   const rows = scenarios.map(([label, lp, hc, land]) => {
-    const sNetRev = lp * inputs.lots * (1 - inputs.sellingCostPct);
-    const sHard = hc * inputs.lots;
-    const basisBeforeCarry = land + sHard + (agOn ? agSoftCosts : 0);
-    const loanAmount = basisBeforeCarry * inputs.ltc;
+    const sNetRev = lp * ds.lots * sellFactor;
+    const sHard = hc * ds.lots;
+    const basisBeforeCarry = land + sHard + agSoftCosts;
+    const loanAmount = basisBeforeCarry * ltcRate;
     const equityInitial = Math.max(basisBeforeCarry - loanAmount, 1);
 
-    const debt = calcDebtMetrics(loanAmount, debtIr, inputs.amortYears, 1, 12);
+    // Proxy unlevered NOI for subdivision comparison until full phase cash-flow schedule is wired
+    const annualizedNoi = (sNetRev - sHard - agSoftCosts) / holdYears;
+    const debt = calcDebtMetrics(loanAmount, ds.debtIr, ds.amortYears, 1, 12);
     const carryInterest = debt.cumInterest * (effectiveHoldMonths / 12);
     const allIn = basisBeforeCarry + carryInterest;
     const profit = sNetRev - allIn;
 
-    const holdYears = Math.max(effectiveHoldMonths / 12, 0.5);
-    const unlevReturnPct = ((sNetRev - basisBeforeCarry) / Math.max(basisBeforeCarry, 1)) * (100 / holdYears);
+    const debtYieldPct = loanAmount > 0 ? (annualizedNoi / loanAmount) * 100 : 0;
+    const unlevYieldPct = (annualizedNoi / Math.max(basisBeforeCarry, 1)) * 100;
     const cashOnCashPct = (profit / equityInitial) * 100;
-    const debtYieldPct = loanAmount > 0 ? (profit / loanAmount) * 100 : 0;
-    const dscr = debt.annualDebtService > 0 ? (sNetRev / holdYears) / debt.annualDebtService : 0;
-    const posLeverage = unlevReturnPct > debtIr && cashOnCashPct >= unlevReturnPct * 0.85;
+    const dscr = debt.annualDebtService > 0 ? annualizedNoi / debt.annualDebtService : 0;
+    const posLeverage = unlevYieldPct > ds.debtIr && dscr >= 1.0;
 
-    return { label, netRev: sNetRev, allIn, profit, unlevReturnPct, cashOnCashPct, debtYieldPct, dscr, posLeverage };
+    return { label, netRev: sNetRev, allIn, profit, debtYieldPct, cashOnCashPct, dscr, posLeverage };
   });
 
   return { effectiveHoldMonths, rows };
 }
 
+function syncInputsFromState(ds) {
+  document.getElementById("lot-price").value = ds.lotPrice;
+  document.getElementById("hard-cost").value = ds.hardCost;
+  document.getElementById("debt-ir").value = ds.debtIr;
+  document.getElementById("land-bid").value = ds.bid;
+  document.getElementById("county-override").value = ds.county;
+  document.getElementById("acres-override").value = ds.acres;
+  document.getElementById("lots-override").value = ds.lots;
+  document.getElementById("sell-cost-override").value = ds.sellingCostPct;
+  document.getElementById("ltc-override").value = ds.ltc;
+  document.getElementById("hold-override").value = ds.holdMonths;
+  document.getElementById("amort-override").value = ds.amortYears;
+  document.getElementById("exclude-override").value = ds.excludedText;
+  document.getElementById("ag-rezoning").checked = ds.agOn;
+  document.getElementById("human-verify").checked = ds.humanVerified;
+
+  document.getElementById("survey-acres").value = ds.acres;
+  document.getElementById("survey-lots").value = ds.lots;
+  document.getElementById("survey-months").value = 0;
+  document.getElementById("survey-hc-delta").value = 0;
+  document.getElementById("survey-note").value = ds.lastSurveyNote || "";
+}
+
+function readInputsIntoState(ds) {
+  ds.county = document.getElementById("county-override").value.trim() || activeDeal.county;
+  ds.acres = Math.max(0.1, Number(document.getElementById("acres-override").value) || activeDeal.acres);
+  ds.lots = Math.max(1, Math.round(Number(document.getElementById("lots-override").value) || activeDeal.lots));
+  ds.lotPrice = Number(document.getElementById("lot-price").value);
+  ds.hardCost = Number(document.getElementById("hard-cost").value);
+  ds.debtIr = Number(document.getElementById("debt-ir").value);
+  ds.bid = Number(document.getElementById("land-bid").value);
+  ds.sellingCostPct = Math.max(0, Number(document.getElementById("sell-cost-override").value) || 0);
+  ds.ltc = Math.max(0, Math.min(100, Number(document.getElementById("ltc-override").value) || 0));
+  ds.holdMonths = Math.max(1, Math.round(Number(document.getElementById("hold-override").value) || activeDeal.holdMonths));
+  ds.amortYears = Math.max(1, Math.round(Number(document.getElementById("amort-override").value) || activeDeal.amortYears));
+  ds.excludedText = document.getElementById("exclude-override").value.trim();
+  ds.agOn = document.getElementById("ag-rezoning").checked;
+  ds.humanVerified = document.getElementById("human-verify").checked;
+}
+
 function render() {
-  ensureOverrideControls();
+  const ds = getDealState(activeDeal);
+  const editable = canEdit();
+  const approver = canApproveStage();
 
-  const agOn = document.getElementById("ag-rezoning").checked;
-  const lotPrice = Number(document.getElementById("lot-price").value);
-  const hardCost = Number(document.getElementById("hard-cost").value);
-  const debtIr = Number(document.getElementById("debt-ir").value);
-  const bid = Number(document.getElementById("land-bid").value);
-  const inputs = getCurrentInputs();
+  ["lot-price", "hard-cost", "debt-ir", "land-bid", "county-override", "acres-override", "lots-override",
+   "sell-cost-override", "ltc-override", "hold-override", "amort-override", "exclude-override",
+   "ag-rezoning", "human-verify", "reset-btn", "apply-survey-btn", "revert-survey-btn"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !editable;
+  });
 
-  document.getElementById("lot-price-val").textContent = fmt(lotPrice);
-  document.getElementById("hard-cost-val").textContent = fmt(hardCost);
-  document.getElementById("debt-ir-val").textContent = debtIr.toFixed(2) + "%";
-  document.getElementById("land-bid-val").textContent = fmt(bid);
+  const stageName = STAGES[ds.stageIndex];
+  const approval = ds.approvals[stageName];
+  document.getElementById("stage-status").textContent = approval
+    ? `Stage: ${stageName} (Approved by ${approval.by})`
+    : `Stage: ${stageName} (Pending Admin sign-off)`;
+  document.getElementById("approve-stage-btn").disabled = !approver;
+  document.getElementById("advance-stage-btn").disabled = !approver || !approval || ds.stageIndex >= STAGES.length - 1;
 
-  const model = scoreDeal(activeDeal, inputs, agOn, lotPrice, hardCost, debtIr, bid);
+  document.getElementById("lot-price-val").textContent = fmt(ds.lotPrice);
+  document.getElementById("hard-cost-val").textContent = fmt(ds.hardCost);
+  document.getElementById("debt-ir-val").textContent = ds.debtIr.toFixed(2) + "%";
+  document.getElementById("land-bid-val").textContent = fmt(ds.bid);
+
+  const model = scoreDeal(activeDeal, ds, ds.bid);
   const roleCfg = ROLES[activeRole];
-
   const tableEl = document.getElementById("pro-forma-rows").closest("table");
+
   if (!roleCfg.showFinancials) {
     tableEl.style.display = "none";
   } else {
@@ -228,22 +288,22 @@ function render() {
         <td>${fmt(r.netRev)}</td>
         <td>${fmt(r.allIn)}</td>
         <td>${fmt(r.profit)}</td>
-        <td>${levBadge} (${r.dscr.toFixed(2)}x)</td>
+        <td>${levBadge} ${r.dscr.toFixed(2)}x</td>
       </tr>`;
     }).join("");
   }
 
-  const baseRow = model.rows[0];
-  const inTriadDefault = DEFAULT_SEARCH_SCOPE.countiesDefault.some(
-    (c) => c.toLowerCase() === inputs.county.toLowerCase()
-  );
-  const scopeTag = inTriadDefault ? "Triad Default" : "NC Statewide Override";
+  const base = model.rows[0];
+  const company = document.getElementById("company-name").value.trim() || "Company Workspace";
+  const inTriadDefault = DEFAULT_SEARCH_SCOPE.countiesDefault.some((c) => c.toLowerCase() === ds.county.toLowerCase());
+  const snaps = snapshotsByDeal[activeDeal.id] || [];
 
   document.getElementById("map-stage").innerHTML = `
-    <div><strong>${activeDeal.name}</strong> (${inputs.county} Co. | ${inputs.acres.toFixed(1)} ac | Zoning: ${activeDeal.zoning})</div>
-    <div>Scope: <strong>${scopeTag}</strong> (100-County Ready) | Hold: <strong>${model.effectiveHoldMonths} mo</strong> | Lots: <strong>${inputs.lots}</strong></div>
+    <div><strong>${activeDeal.name}</strong> (${ds.county} Co. | ${ds.acres.toFixed(1)} ac | Zoning: ${activeDeal.zoning})</div>
+    <div>Workspace: <strong>${company}</strong> | Scope: <strong>${inTriadDefault ? "Triad Default" : "NC Statewide Override"}</strong> | Hold: <strong>${model.effectiveHoldMonths} mo</strong> | Lots: <strong>${ds.lots}</strong></div>
+    <div>Mode: <strong>${activeMode}</strong> | Snapshots Saved: <strong>${snaps.length}</strong> | Gate: <strong>${stageName}</strong></div>
     ${roleCfg.showFinancials
-      ? `<div>BUSI 585 Base Check: Debt Yield <strong>${baseRow.debtYieldPct.toFixed(1)}%</strong> | CoC <strong>${baseRow.cashOnCashPct.toFixed(1)}%</strong> | DSCR <strong>${baseRow.dscr.toFixed(2)}x</strong></div>`
+      ? `<div>BUSI 585 Base Check: Debt Yield <strong>${base.debtYieldPct.toFixed(1)}%</strong> | CoC <strong>${base.cashOnCashPct.toFixed(1)}%</strong> | DSCR <strong>${base.dscr.toFixed(2)}x</strong></div>`
       : `<div>Financials Redacted for <strong>${activeRole}</strong> View</div>`
     }
     <div>Septic Note: Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit</div>
@@ -251,34 +311,22 @@ function render() {
   `;
 
   document.getElementById("hbu-gate").innerHTML = `
-    <li>Legally Permissible: ${agOn ? "Rezoning track active (+6 mo carry)" : "Verify UDO, covenants, and team county overrides"}</li>
+    <li>Legally Permissible: ${ds.agOn ? "Rezoning track active (+6 mo carry)" : "Verify UDO, covenants, and county overrides"}</li>
     <li>Physically Possible: Confirm SSURGO drainage, slopes, and buffers</li>
-    <li>Financially Feasible: Target 18%+ margin, DSCR &gt;= 1.25x, positive leverage vs. ${debtIr.toFixed(2)}% debt</li>
+    <li>Financially Feasible: Target 18%+ margin, DSCR &gt;= 1.25x, positive leverage vs. ${ds.debtIr.toFixed(2)}% debt</li>
     <li>Maximally Productive: Compare subdivision vs. estate hold vs. assemblage</li>
   `;
 
   document.getElementById("role-detail").textContent = roleCfg.summary;
-  const exclLabel = inputs.excludedText || DEFAULT_SEARCH_SCOPE.excludedMarketsDefault.join(" and ");
-  document.getElementById("county-rule").textContent = `${activeDeal.rule} Default exclusions (editable): ${exclLabel}.`;
+  const exclLabel = ds.excludedText || DEFAULT_SEARCH_SCOPE.excludedMarketsDefault.join(", ");
+  document.getElementById("county-rule").textContent = `${activeDeal.rule} Editable exclusions: ${exclLabel}.`;
+  saveState();
 }
 
 function selectDeal(deal) {
-  ensureOverrideControls();
   activeDeal = deal;
-  document.getElementById("lot-price").value = deal.lotPrice;
-  document.getElementById("hard-cost").value = deal.hardCost;
-  document.getElementById("debt-ir").value = deal.debtIr;
-  document.getElementById("land-bid").value = deal.bid;
-
-  document.getElementById("county-override").value = deal.county;
-  document.getElementById("acres-override").value = deal.acres;
-  document.getElementById("lots-override").value = deal.lots;
-  document.getElementById("sell-cost-override").value = deal.sellingCostPct;
-  document.getElementById("ltc-override").value = deal.ltc;
-  document.getElementById("hold-override").value = deal.holdMonths;
-  document.getElementById("amort-override").value = deal.amortYears;
-  document.getElementById("exclude-override").value = DEFAULT_SEARCH_SCOPE.excludedMarketsDefault.join(", ");
-
+  const ds = getDealState(deal);
+  syncInputsFromState(ds);
   document.querySelectorAll(".deal").forEach((el) => el.classList.toggle("active", el.dataset.id === deal.id));
   render();
 }
@@ -290,9 +338,7 @@ document.querySelectorAll(".deal").forEach((el) =>
   el.addEventListener("click", () => selectDeal(DEALS.find((d) => d.id === el.dataset.id)))
 );
 
-document.getElementById("role-tabs").innerHTML = Object.keys(ROLES).map((r) =>
-  `<button type="button" data-role="${r}">${r}</button>`
-).join("");
+document.getElementById("role-tabs").innerHTML = Object.keys(ROLES).map((r) => `<button type="button" data-role="${r}">${r}</button>`).join("");
 document.querySelectorAll("[data-role]").forEach((btn) =>
   btn.addEventListener("click", () => {
     activeRole = btn.dataset.role;
@@ -301,9 +347,7 @@ document.querySelectorAll("[data-role]").forEach((btn) =>
   })
 );
 
-document.getElementById("mode-tabs").innerHTML = MODES.map((m) =>
-  `<button type="button" data-mode="${m}">${m}</button>`
-).join("");
+document.getElementById("mode-tabs").innerHTML = MODES.map((m) => `<button type="button" data-mode="${m}">${m}</button>`).join("");
 document.querySelectorAll("[data-mode]").forEach((btn) =>
   btn.addEventListener("click", () => {
     activeMode = btn.dataset.mode;
@@ -312,10 +356,69 @@ document.querySelectorAll("[data-mode]").forEach((btn) =>
   })
 );
 
-["lot-price", "hard-cost", "debt-ir", "land-bid", "ag-rezoning"].forEach((id) =>
-  document.getElementById(id).addEventListener("input", render)
-);
-document.getElementById("reset-btn").addEventListener("click", () => selectDeal(activeDeal));
+["lot-price", "hard-cost", "debt-ir", "land-bid", "county-override", "acres-override", "lots-override",
+ "sell-cost-override", "ltc-override", "hold-override", "amort-override", "exclude-override",
+ "ag-rezoning", "human-verify"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", () => {
+    readInputsIntoState(getDealState(activeDeal));
+    render();
+  });
+});
+
+document.getElementById("access-level").addEventListener("change", render);
+document.getElementById("company-name").addEventListener("input", render);
+
+document.getElementById("reset-btn").addEventListener("click", () => {
+  stateByDeal[activeDeal.id] = defaultDealState(activeDeal);
+  syncInputsFromState(stateByDeal[activeDeal.id]);
+  render();
+});
+
+document.getElementById("apply-survey-btn").addEventListener("click", () => {
+  const ds = getDealState(activeDeal);
+  snapshotsByDeal[activeDeal.id] = snapshotsByDeal[activeDeal.id] || [];
+  snapshotsByDeal[activeDeal.id].push({ ...ds, savedAt: new Date().toISOString() });
+
+  const oldAcres = ds.acres;
+  const oldLots = ds.lots;
+  ds.acres = Math.max(0.1, Number(document.getElementById("survey-acres").value) || ds.acres);
+  ds.lots = Math.max(1, Math.round(Number(document.getElementById("survey-lots").value) || ds.lots));
+  ds.holdMonths = Math.max(1, ds.holdMonths + (Number(document.getElementById("survey-months").value) || 0));
+  ds.hardCost = Math.max(0, ds.hardCost + (Number(document.getElementById("survey-hc-delta").value) || 0));
+  ds.lastSurveyNote = document.getElementById("survey-note").value.trim();
+
+  document.getElementById("survey-diff").textContent =
+    `Applied diff: acres ${(ds.acres - oldAcres).toFixed(2)}, lots ${ds.lots - oldLots}, pending broker/PE sign-off.`;
+  syncInputsFromState(ds);
+  render();
+});
+
+document.getElementById("revert-survey-btn").addEventListener("click", () => {
+  const snaps = snapshotsByDeal[activeDeal.id] || [];
+  if (!snaps.length) return;
+  const prev = snaps.pop();
+  delete prev.savedAt;
+  stateByDeal[activeDeal.id] = prev;
+  syncInputsFromState(prev);
+  document.getElementById("survey-diff").textContent = "Reverted to prior snapshot.";
+  render();
+});
+
+document.getElementById("approve-stage-btn").addEventListener("click", () => {
+  const ds = getDealState(activeDeal);
+  const stageName = STAGES[ds.stageIndex];
+  const signer = document.getElementById("signer-email").value.trim() || "admin@kigerorg.com";
+  ds.approvals[stageName] = { by: signer, at: new Date().toISOString() };
+  render();
+});
+
+document.getElementById("advance-stage-btn").addEventListener("click", () => {
+  const ds = getDealState(activeDeal);
+  const stageName = STAGES[ds.stageIndex];
+  if (!ds.approvals[stageName] || ds.stageIndex >= STAGES.length - 1) return;
+  ds.stageIndex += 1;
+  render();
+});
 
 document.querySelector('[data-role="Developer"]').classList.add("active");
 document.querySelector('[data-mode="Auto-Optimize"]').classList.add("active");
