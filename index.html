@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kiger-SurveyOS</title>
+  <title>Kiger Land Studio</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div>
-      <strong>KIGER-SURVEYOS</strong>
-      <span class="muted"> | Kiger Organization Workspace | 7-County Triad Default</span>
+      <strong>KIGER LAND STUDIO</strong>
+      <span class="muted"> | The Kiger Organization | 7-County Triad Default (100-County Ready)</span>
     </div>
     <div class="muted">Illustrative Concept Only - Not a Survey</div>
   </header>
@@ -41,17 +41,68 @@
           <button id="advance-stage-btn" type="button">Advance Stage</button>
         </div>
       </div>
+
+      <div class="card">
+        <strong>Export Packet (Role-Stamped)</strong>
+        <div class="row-wrap">
+          <button id="export-packet-btn" type="button">Generate Packet</button>
+          <button id="print-packet-btn" type="button">Print</button>
+        </div>
+        <pre id="packet-output" class="packet-box"></pre>
+      </div>
     </aside>
 
     <section class="panel map-panel">
       <div class="toolbar">
-        <div id="mode-tabs" class="row-wrap"></div>
+        <div class="row-wrap">
+          <div id="mode-tabs" class="row-wrap"></div>
+          <select id="altitude-select" aria-label="Map Altitude">
+            <option value="500ft">500 ft (Parcel Site Designer)</option>
+            <option value="5000ft">5,000 ft (Corridor &amp; Buffers)</option>
+            <option value="45000ft">45,000 ft (Triad Overview)</option>
+          </select>
+        </div>
         <label class="toggle">
           <input type="checkbox" id="ag-rezoning" />
           Require Rezoning (AG +6 mo carry &amp; soft costs)
         </label>
       </div>
-      <div id="map-stage" class="map-stage"></div>
+
+      <div id="map-stage" class="map-stage">
+        <div class="canvas-meta">
+          <div id="map-header"></div>
+          <div class="row-wrap">
+            <button id="auto-optimize-btn" type="button">Run Auto-Optimize</button>
+            <button id="snap-auto-btn" type="button">Snap Back to Auto</button>
+            <button id="clear-roads-btn" type="button">Clear Manual Roads</button>
+          </div>
+        </div>
+        <canvas id="site-canvas" width="760" height="310"></canvas>
+        <div id="map-stamps" class="stamp-bar"></div>
+      </div>
+
+      <div class="card">
+        <strong>Per-Project Company Guardrails</strong>
+        <div class="three-col">
+          <label class="field">ROW Width (ft) <input id="guard-row" type="number" step="5" min="20" max="80" /></label>
+          <label class="field">Max Grade (%) <input id="guard-grade" type="number" step="1" min="4" max="20" /></label>
+          <label class="field">Min Lot (ac) <input id="guard-min-lot" type="number" step="0.1" min="0.2" max="10" /></label>
+          <label class="field">Setback (ft) <input id="guard-setback" type="number" step="5" min="10" max="100" /></label>
+          <label class="field">Repair Area Mult. <input id="guard-repair-mult" type="number" step="0.5" min="1" max="3" /></label>
+          <label class="field">Target Margin (%) <input id="guard-margin-floor" type="number" step="1" min="5" max="45" /></label>
+        </div>
+        <p id="guardrail-audit" class="muted"></p>
+      </div>
+
+      <div class="card">
+        <strong>Auto vs. Manual Layout Comparison</strong>
+        <table class="num compact-table">
+          <thead>
+            <tr><th>Layout</th><th>Lots</th><th>Road LF</th><th>Hard Cost</th><th>Base Profit</th><th>Est. ROI</th></tr>
+          </thead>
+          <tbody id="layout-compare-rows"></tbody>
+        </table>
+      </div>
 
       <div class="card">
         <strong>Surveyor Field Reconciliation (Diff Before Apply)</strong>
@@ -67,6 +118,37 @@
           <button id="revert-survey-btn" type="button">Revert Last Snapshot</button>
         </div>
         <p id="survey-diff" class="muted"></p>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <strong>Deed-Access &amp; Motivation</strong>
+          <label class="field">Access Type <select id="access-type">
+            <option value="NCDOT Paved Frontage">NCDOT Paved Frontage</option>
+            <option value="Recorded Easement (Verify Width)">Recorded Easement (Verify Width)</option>
+            <option value="Shared Drive / HOA">Shared Drive / HOA</option>
+            <option value="Unverified / Landlocked Risk">Unverified / Landlocked Risk</option>
+          </select></label>
+          <label class="field">DOM <input id="dom-days" type="number" min="0" step="1" /></label>
+          <label class="field">Seller Note <input id="seller-note" type="text" placeholder="Absentee, estate, tax gap, call log" /></label>
+        </div>
+
+        <div class="card">
+          <strong>Contingency &amp; Deadlines</strong>
+          <label class="field">Feasibility Due <input id="dd-date" type="date" /></label>
+          <label class="field">Perc / Survey Gate <input id="perc-status" type="text" placeholder="Scheduled / Pending / Cleared" /></label>
+          <label class="field">Earnest Money ($) <input id="em-amount" type="number" step="500" /></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Comparable Sales &amp; Bulk Takedown Log</strong>
+        <div class="two-col">
+          <label class="field">Comp Note <input id="comp-note" type="text" placeholder="Subdivision / $/ac / date" /></label>
+          <label class="field">Comp Price ($) <input id="comp-price" type="number" step="1000" placeholder="75000" /></label>
+        </div>
+        <button id="add-comp-btn" type="button">Add Comp</button>
+        <ul id="comp-list"></ul>
       </div>
 
       <div class="card">
