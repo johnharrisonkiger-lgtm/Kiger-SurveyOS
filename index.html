@@ -1,328 +1,217 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kiger Land Studio</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kiger Land Studio | v6.0 App Shell</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Prototype Sign-In Gate (Pre-Supabase Auth) -->
+  <section id="auth-gate" class="auth-gate" aria-label="Workspace Sign In">
+    <form id="auth-form" class="auth-card">
+      <div class="auth-kicker">The Kiger Organization</div>
+      <h1>Kiger Land Studio</h1>
+      <p class="auth-sub">Sign in to enter the Piedmont Triad underwriting workspace. Role permissions stay active across tabs.</p>
+      <label for="auth-name">Full Name</label>
+      <input id="auth-name" type="text" value="John Harrison Kiger" required />
+      <label for="auth-email">Work Email</label>
+      <input id="auth-email" type="email" value="john@kigerorg.com" required />
+      <label for="auth-role">Active Role</label>
+      <select id="auth-role">
+        <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
+        <option value="developer">Developer / Acquisition Lead</option>
+        <option value="field">Field / Construction Manager</option>
+        <option value="lender">Lender / Community Bank</option>
+        <option value="lp">LP / Equity Partner</option>
+        <option value="subcontractor">Subcontractor (Financials Redacted)</option>
+      </select>
+      <button type="submit" class="btn-primary">Enter Workspace</button>
+    </form>
+  </section>
+
+  <!-- Top Function Bar -->
   <header class="topbar">
-    <div>
-      <strong>KIGER LAND STUDIO</strong>
-      <span class="muted"> | The Kiger Organization | 7-County Triad Default (100-County Ready)</span>
+    <div class="brand-wrap">
+      <span class="brand-title">KIGER LAND STUDIO</span>
+      <span class="brand-sub">The Kiger Organization | 7-County Triad Default (100-County Ready)</span>
     </div>
-    <div class="muted">Illustrative Concept Only - Not a Survey</div>
+    <nav class="nav-tabs" role="tablist" aria-label="Workspace Views">
+      <button class="nav-tab is-active" data-tab="map-site" role="tab">Map &amp; Site</button>
+      <button class="nav-tab" data-tab="underwriting" role="tab">Underwriting</button>
+      <button class="nav-tab" data-tab="ledger" role="tab">Company Ledger</button>
+      <button class="nav-tab" data-tab="docs" role="tab">Docs &amp; Audit</button>
+    </nav>
+    <div class="top-right">
+      <span class="scope-pill">Excl. New Hanover / Wilmington</span>
+      <button id="profile-chip" class="profile-chip" type="button" title="Switch User or Sign Out">
+        <span id="profile-avatar" class="avatar">JK</span>
+        <span id="profile-label">JK | Admin</span>
+      </button>
+    </div>
   </header>
 
-  <main class="grid">
-    <aside class="panel">
-      <h2>Project Drive</h2>
-      <div class="row-wrap">
-        <input id="rename-project-input" type="text" placeholder="Rename active project" />
-        <button id="rename-project-btn" type="button">Rename</button>
-      </div>
-      <div id="deal-list"></div>
+  <!-- Horizontal Stage Gate Stepper -->
+  <section class="stage-bar" aria-label="Stage Gate Progress">
+    <div class="stepper" id="stage-stepper">
+      <span class="step-pill is-active" data-stage="Concept">1. Concept</span>
+      <span class="step-pill" data-stage="Underwriting">2. Underwriting</span>
+      <span class="step-pill" data-stage="Commitment">3. Commitment</span>
+      <span class="step-pill" data-stage="Closing">4. Closing</span>
+    </div>
+    <div class="stage-actions">
+      <span class="disclaimer-strip">Illustrative Concept Only - Not a Survey | Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit</span>
+    </div>
+  </section>
 
-      <div class="card">
-        <strong>Company Workspace &amp; Access</strong>
-        <label class="field">Company Name <input id="company-name" type="text" value="The Kiger Organization" /></label>
-        <label class="field">User Access <select id="access-level">
-          <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
-          <option value="editor">Editor (Assigned Edit)</option>
-          <option value="viewer">Viewer (Read-Only)</option>
-        </select></label>
-        <label class="toggle">
-          <input type="checkbox" id="unlock-historical" />
-          Unlock Historical / Closed Record (CY 2025)
-        </label>
-        <div id="role-tabs" class="row-wrap"></div>
-        <p id="role-detail" class="muted"></p>
-      </div>
+  <!-- TAB 1: MAP & SITE -->
+  <main id="tab-map-site" class="tab-panel is-active">
+    <div class="grid-3">
+      <aside>
+        <section class="card">
+          <h2>Project Drive</h2>
+          <div class="row-inline">
+            <input id="rename-input" type="text" placeholder="Rename active deal" />
+            <button id="rename-btn" type="button">Rename</button>
+          </div>
+          <div id="project-list" class="project-list"></div>
+        </section>
 
-      <div class="card">
-        <strong>Admin Company Settings</strong>
-        <div class="two-col">
-          <label class="field">Orig. Fee (%) <input id="admin-orig-fee" type="number" step="0.25" min="0" max="5" /></label>
-          <label class="field">Close Cost (%) <input id="admin-close-cost" type="number" step="0.25" min="0" max="8" /></label>
-          <label class="field">Reserve (Mo) <input id="admin-reserve-mo" type="number" step="1" min="0" max="24" /></label>
-          <label class="field">Min DSCR <input id="admin-min-dscr" type="number" step="0.05" min="0.8" max="2.5" /></label>
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Stage Gate (Sign-Off Required)</strong>
-        <div id="stage-status" class="muted"></div>
-        <label class="field">Signer Email <input id="signer-email" type="email" placeholder="name@kigerorg.com" /></label>
-        <div class="row-wrap">
-          <button id="approve-stage-btn" type="button">Approve Stage</button>
-          <button id="advance-stage-btn" type="button">Advance Stage</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Auto-Drafted Stage Document</strong>
-        <div class="row-wrap">
-          <button id="draft-doc-btn" type="button">Draft Stage Doc</button>
-          <button id="export-packet-btn" type="button">Role Packet</button>
-          <button id="copy-packet-btn" type="button">Copy</button>
-          <button id="json-export-btn" type="button">JSON</button>
-          <button id="json-import-btn" type="button">Import JSON</button>
-          <button id="print-packet-btn" type="button">Print</button>
-        </div>
-        <input id="json-file-input" type="file" accept="application/json" class="hidden-file" />
-        <pre id="packet-output" class="packet-box"></pre>
-        <p id="storage-status" class="muted"></p>
-      </div>
-    </aside>
-
-    <section class="panel map-panel">
-      <div class="toolbar">
-        <div class="row-wrap">
-          <div id="mode-tabs" class="row-wrap"></div>
-          <select id="altitude-select" aria-label="Map Altitude">
-            <option value="500ft">500 ft (Parcel Site Designer)</option>
-            <option value="5000ft">5,000 ft (Corridor &amp; Buffers)</option>
-            <option value="45000ft">45,000 ft (Triad Overview)</option>
+        <section class="card">
+          <h2>Company Workspace &amp; Access</h2>
+          <label for="company-name">Company Name</label>
+          <input id="company-name" type="text" value="The Kiger Organization" />
+          <label for="access-select">User Access</label>
+          <select id="access-select">
+            <option value="admin">Admin (Edit + Sign-Off + Settings)</option>
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
           </select>
-        </div>
-        <label class="toggle">
-          <input type="checkbox" id="ag-rezoning" />
-          Require Rezoning (AG +6 mo carry &amp; soft costs)
-        </label>
-      </div>
+          <label class="row-inline">
+            <input id="unlock-historical" type="checkbox" />
+            <span>Unlock Historical / Closed Record (CY 2025)</span>
+          </label>
+          <div id="role-buttons" class="role-buttons"></div>
+        </section>
+      </aside>
 
-      <div id="map-stage" class="map-stage">
-        <div class="canvas-meta">
-          <div id="map-header"></div>
-          <div class="row-wrap">
-            <button id="auto-optimize-btn" type="button">Run Auto-Optimize</button>
+      <section>
+        <div class="card">
+          <div class="row-inline" style="flex-wrap:wrap; margin-bottom:10px;">
+            <button id="mode-auto-btn" class="btn-accent" type="button">Auto-Optimize</button>
+            <button id="mode-manual-btn" type="button">Manual Sandbox</button>
+            <select id="altitude-select" aria-label="Map Altitude">
+              <option value="500">500 ft (Parcel Site Designer)</option>
+              <option value="5000">5,000 ft (Corridor &amp; Parcel View)</option>
+              <option value="45000">45,000 ft (Triad Overview)</option>
+            </select>
+            <label class="row-inline">
+              <input id="require-rezoning" type="checkbox" />
+              <span>Require Rezoning (AG +6 mo carry &amp; soft costs)</span>
+            </label>
+          </div>
+          <div id="active-deal-meta" class="tabular"></div>
+          <div class="row-inline" style="margin:8px 0;">
+            <button id="run-auto-btn" type="button">Run Auto-Optimize</button>
             <button id="snap-auto-btn" type="button">Snap Back to Auto</button>
             <button id="clear-roads-btn" type="button">Clear Manual Roads</button>
           </div>
-        </div>
-        <canvas id="site-canvas" width="760" height="290"></canvas>
-        <div id="map-stamps" class="stamp-bar"></div>
-      </div>
-
-      <div class="card">
-        <strong>Per-Project Company Guardrails</strong>
-        <div class="three-col">
-          <label class="field">ROW Width (ft) <input id="guard-row" type="number" step="5" min="20" max="80" /></label>
-          <label class="field">Max Grade (%) <input id="guard-grade" type="number" step="1" min="4" max="20" /></label>
-          <label class="field">Min Lot (ac) <input id="guard-min-lot" type="number" step="0.1" min="0.2" max="10" /></label>
-          <label class="field">Setback (ft) <input id="guard-setback" type="number" step="5" min="10" max="100" /></label>
-          <label class="field">Repair Area Mult. <input id="guard-repair-mult" type="number" step="0.5" min="1" max="3" /></label>
-          <label class="field">Target Margin (%) <input id="guard-margin-floor" type="number" step="1" min="5" max="45" /></label>
-        </div>
-        <p id="guardrail-audit" class="muted"></p>
-      </div>
-
-      <div class="card">
-        <strong>Auto vs. Manual Layout Comparison</strong>
-        <table class="num compact-table">
-          <thead>
-            <tr><th>Layout</th><th>Lots</th><th>Road LF</th><th>Hard Cost</th><th>Base Profit</th><th>Est. ROI</th></tr>
-          </thead>
-          <tbody id="layout-compare-rows"></tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <div class="split">
-          <strong>Company Quotes &amp; Profitability Tracker</strong>
-          <label class="toggle">
-            <input type="checkbox" id="lock-quotes-toggle" />
-            Use Quotes in Base Math
-          </label>
-        </div>
-        <div class="two-col">
-          <label class="field">Land Quote ($) <input id="quote-land" type="number" step="5000" placeholder="Model est." /></label>
-          <label class="field">Hard Cost Quote ($) <input id="quote-hard" type="number" step="5000" placeholder="Model est." /></label>
-          <label class="field">Carry / Debt Quote ($) <input id="quote-debt" type="number" step="2500" placeholder="Model est." /></label>
-          <label class="field">Closing / Soft Quote ($) <input id="quote-soft" type="number" step="2500" placeholder="Model est." /></label>
-        </div>
-        <table class="num compact-table">
-          <thead>
-            <tr><th>Metric</th><th>Baseline</th><th>Current</th><th>Quote-Adj.</th><th>Drift</th></tr>
-          </thead>
-          <tbody id="profit-tracker-rows"></tbody>
-        </table>
-        <div class="split">
-          <p id="profit-issue-flag" class="muted"></p>
-          <button id="re-solve-quote-btn" type="button">Re-Solve Max Bid</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="split">
-          <strong>Company Compilation, Funding Stack &amp; Calendar Year Ledger</strong>
-          <select id="ledger-year-select" aria-label="Calendar Year Filter">
-            <option value="2025">Prior Year (CY 2025)</option>
-            <option value="2026" selected>Current Year (CY 2026)</option>
-            <option value="ALL">All Years</option>
-          </select>
-        </div>
-        <div id="company-kpi-summary" class="muted"></div>
-        <table class="num compact-table">
-          <thead>
-            <tr><th>Funding Source</th><th>Committed</th><th>Funded/Paid</th><th>Remaining</th><th>Share</th></tr>
-          </thead>
-          <tbody id="funding-stack-rows"></tbody>
-        </table>
-        <table class="num compact-table">
-          <thead>
-            <tr><th>Cost Bucket</th><th>Committed</th><th>Paid</th><th>Owed</th><th>Status</th></tr>
-          </thead>
-          <tbody id="cost-bucket-rows"></tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <strong>Surveyor Field Reconciliation (Diff Before Apply)</strong>
-        <div class="two-col">
-          <label class="field">Verified Acres <input id="survey-acres" type="number" step="0.1" /></label>
-          <label class="field">Rec. Lots <input id="survey-lots" type="number" step="1" min="1" /></label>
-          <label class="field">Extra Months <input id="survey-months" type="number" step="1" value="0" /></label>
-          <label class="field">Hard Cost Delta/Lot <input id="survey-hc-delta" type="number" step="500" value="0" /></label>
-        </div>
-        <label class="field">Surveyor Note <input id="survey-note" type="text" placeholder="Boundary call, easement, or rock note" /></label>
-        <div class="row-wrap">
-          <button id="apply-survey-btn" type="button">Apply Survey Patch + Snapshot</button>
-          <button id="revert-survey-btn" type="button">Revert Last Snapshot</button>
-        </div>
-        <p id="survey-diff" class="muted"></p>
-      </div>
-
-      <div class="two-col">
-        <div class="card">
-          <strong>Phase Checklist (Remaining Items)</strong>
-          <div id="phase-checklist"></div>
-          <div class="row-wrap">
-            <input id="new-check-input" type="text" placeholder="Add remaining gate item" />
-            <button id="add-check-btn" type="button">Add</button>
-          </div>
+          <canvas id="site-canvas" width="760" height="320" style="width:100%; height:auto; border:1px solid var(--line); border-radius:6px;"></canvas>
         </div>
 
         <div class="card">
-          <strong>Deal Comments &amp; Handoff Notes</strong>
-          <div class="row-wrap">
-            <input id="comment-author" type="text" placeholder="Author / Role" />
-            <input id="comment-input" type="text" placeholder="Note on latest edit or question" />
-            <button id="add-comment-btn" type="button">Post</button>
-          </div>
-          <ul id="comment-list"></ul>
+          <h2>Per-Project Company Guardrails</h2>
+          <div id="guardrails-panel"></div>
         </div>
-      </div>
+      </section>
 
-      <div class="two-col">
-        <div class="card">
-          <strong>Deed-Access &amp; Motivation</strong>
-          <label class="field">Access Type <select id="access-type">
-            <option value="NCDOT Paved Frontage">NCDOT Paved Frontage</option>
-            <option value="Recorded Easement (Verify Width)">Recorded Easement (Verify Width)</option>
-            <option value="Shared Drive / HOA">Shared Drive / HOA</option>
-            <option value="Unverified / Landlocked Risk">Unverified / Landlocked Risk</option>
-          </select></label>
-          <label class="field">DOM <input id="dom-days" type="number" min="0" step="1" /></label>
-          <label class="field">Seller Note <input id="seller-note" type="text" placeholder="Absentee, estate, tax gap, call log" /></label>
-        </div>
-
-        <div class="card">
-          <strong>Contingency &amp; Deadlines</strong>
-          <label class="field">Feasibility Due <input id="dd-date" type="date" /></label>
-          <label class="field">Perc / Survey Gate <input id="perc-status" type="text" placeholder="Scheduled / Pending / Cleared" /></label>
-          <label class="field">Earnest Money ($) <input id="em-amount" type="number" step="500" /></label>
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Comparable Sales &amp; Bulk Takedown Log</strong>
-        <div class="two-col">
-          <label class="field">Comp Note <input id="comp-note" type="text" placeholder="Subdivision / $/ac / date" /></label>
-          <label class="field">Comp Price ($) <input id="comp-price" type="number" step="1000" placeholder="75000" /></label>
-        </div>
-        <button id="add-comp-btn" type="button">Add Comp</button>
-        <ul id="comp-list"></ul>
-      </div>
-
-      <div class="card">
-        <strong>4-Test Highest &amp; Best Use Gate</strong>
-        <ul id="hbu-gate"></ul>
-      </div>
-
-      <div class="card">
-        <strong>Immutable Audit Log</strong>
-        <ul id="audit-list"></ul>
-      </div>
-    </section>
-
-    <aside class="panel">
-      <div class="split">
-        <h2>Residual Land Model</h2>
-        <div class="row-wrap">
-          <button id="solve-bid-btn" type="button">Solve Max Bid</button>
-          <button id="reset-btn" type="button">Reset</button>
-        </div>
-      </div>
-
-      <label class="slider">Lot Price ($) <input id="lot-price" type="range" min="45000" max="140000" step="1000" /><span id="lot-price-val" class="num"></span></label>
-      <label class="slider">Hard Cost / Lot ($) <input id="hard-cost" type="range" min="15000" max="65000" step="1000" /><span id="hard-cost-val" class="num"></span></label>
-      <label class="slider">Debt IR (%) <input id="debt-ir" type="range" min="5" max="12" step="0.25" /><span id="debt-ir-val" class="num"></span></label>
-      <label class="slider">Land Bid ($) <input id="land-bid" type="range" min="80000" max="320000" step="5000" /><span id="land-bid-val" class="num"></span></label>
-      <p id="solver-readout" class="muted"></p>
-
-      <div class="card">
-        <strong>Team Defaults (Editable Statewide)</strong>
-        <div class="two-col">
-          <label class="field">County <input id="county-override" type="text" /></label>
-          <label class="field">Acres <input id="acres-override" type="number" step="0.1" min="0.1" /></label>
-          <label class="field">Lots <input id="lots-override" type="number" step="1" min="1" /></label>
-          <label class="field">Sell Cost (%) <input id="sell-cost-override" type="number" step="0.25" min="0" max="20" /></label>
-          <label class="field">LTC (%) <input id="ltc-override" type="number" step="1" min="0" max="100" /></label>
-          <label class="field">Hold (Mo) <input id="hold-override" type="number" step="1" min="1" max="120" /></label>
-          <label class="field">Amort (Yr) <input id="amort-override" type="number" step="1" min="5" max="40" /></label>
-          <label class="field">Exclude (Opt) <input id="exclude-override" type="text" /></label>
-        </div>
-      </div>
-
-      <table class="num">
-        <thead>
-          <tr><th>Case</th><th>Net Rev</th><th>All-In</th><th>Profit</th><th>Lev / DSCR</th></tr>
-        </thead>
-        <tbody id="pro-forma-rows"></tbody>
-      </table>
-
-      <div class="card">
-        <strong>Monthly Cash-Flow IRR Summary</strong>
-        <div id="irr-summary" class="muted"></div>
-      </div>
-
-      <div class="card">
-        <strong>County Rule Check</strong>
-        <p id="county-rule" class="muted"></p>
-        <label class="toggle">
-          <input type="checkbox" id="human-verify" />
-          Human verification completed (pre-app call &amp; deed/covenant check)
-        </label>
-      </div>
-    </aside>
+      <aside>
+        <section class="card">
+          <h2>Residual Land Model</h2>
+          <div id="residual-panel" class="tabular"></div>
+        </section>
+        <section class="card">
+          <h2>Team Defaults (Editable Statewide)</h2>
+          <div id="defaults-panel" class="tabular"></div>
+        </section>
+        <section class="card">
+          <h2>County Rule Check</h2>
+          <div id="county-rule-panel"></div>
+        </section>
+      </aside>
+    </div>
   </main>
 
-  <aside id="ramses-drawer" class="ramses-drawer">
-    <div class="split">
-      <strong>Ramses (Deal Desk)</strong>
-      <button id="toggle-ramses-btn" type="button">Minimize</button>
+  <!-- TAB 2: UNDERWRITING & QUOTES -->
+  <section id="tab-underwriting" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Auto vs. Manual Layout Comparison</h2>
+        <div id="layout-compare-panel" class="tabular"></div>
+      </div>
+      <div class="card">
+        <h2>Company Quotes &amp; Profitability Tracker</h2>
+        <div id="quotes-panel" class="tabular"></div>
+      </div>
     </div>
-    <div id="ramses-body">
-      <div id="ramses-log" class="packet-box"></div>
-      <div class="row-wrap">
-        <input id="ramses-input" type="text" placeholder="Ask Ramses about DSCR, LOI, or perc" />
-        <button id="ask-ramses-btn" type="button">Ask</button>
+    <div class="card">
+      <h2>4-Test Highest &amp; Best Use Gate</h2>
+      <div id="hbu-panel"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: COMPANY LEDGER -->
+  <section id="tab-ledger" class="tab-panel">
+    <div class="card">
+      <h2>Company Compilation, Funding Stack &amp; Calendar Year Ledger</h2>
+      <div id="ledger-panel" class="tabular"></div>
+    </div>
+    <div class="card">
+      <h2>Surveyor Field Reconciliation (Diff Before Apply)</h2>
+      <div id="survey-panel" class="tabular"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: DOCS & AUDIT -->
+  <section id="tab-docs" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Admin Company Settings &amp; Stage Gate</h2>
+        <div id="stage-gate-panel"></div>
+      </div>
+      <div class="card">
+        <h2>Auto-Drafted Stage Document &amp; JSON</h2>
+        <div id="docs-panel"></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Phase Checklist &amp; Deadlines</h2>
+        <div id="checklist-panel"></div>
+      </div>
+      <div class="card">
+        <h2>Deal Comments &amp; Immutable Audit Log</h2>
+        <div id="audit-panel"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Docked Ramses Drawer (Starts Minimized) -->
+  <aside id="ramses-dock" class="ramses-dock" aria-label="Ramses Deal Desk">
+    <button id="ramses-open-btn" class="ramses-pill" type="button">Ramses (Deal Desk)</button>
+    <div class="ramses-drawer">
+      <div class="ramses-head">
+        <span>Ramses (Deal Desk)</span>
+        <button id="ramses-min-btn" type="button">Minimize</button>
+      </div>
+      <div id="ramses-messages" class="ramses-log"></div>
+      <div class="row-inline" style="padding:8px; border-top:1px solid var(--line);">
+        <input id="ramses-input" type="text" placeholder="Ask Ramses about DSCR, margin, or bid" />
+        <button id="ramses-send-btn" class="btn-accent" type="button">Ask</button>
       </div>
     </div>
   </aside>
 
-  <script type="module" src="./app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
