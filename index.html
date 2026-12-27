@@ -28,6 +28,10 @@
           <option value="editor">Editor (Assigned Edit)</option>
           <option value="viewer">Viewer (Read-Only)</option>
         </select></label>
+        <label class="toggle">
+          <input type="checkbox" id="unlock-historical" />
+          Unlock Historical / Closed Record (CY 2025)
+        </label>
         <div id="role-tabs" class="row-wrap"></div>
         <p id="role-detail" class="muted"></p>
       </div>
@@ -59,9 +63,12 @@
           <button id="export-packet-btn" type="button">Role Packet</button>
           <button id="copy-packet-btn" type="button">Copy</button>
           <button id="json-export-btn" type="button">JSON</button>
+          <button id="json-import-btn" type="button">Import JSON</button>
           <button id="print-packet-btn" type="button">Print</button>
         </div>
+        <input id="json-file-input" type="file" accept="application/json" class="hidden-file" />
         <pre id="packet-output" class="packet-box"></pre>
+        <p id="storage-status" class="muted"></p>
       </div>
     </aside>
 
@@ -137,7 +144,10 @@
           </thead>
           <tbody id="profit-tracker-rows"></tbody>
         </table>
-        <p id="profit-issue-flag" class="muted"></p>
+        <div class="split">
+          <p id="profit-issue-flag" class="muted"></p>
+          <button id="re-solve-quote-btn" type="button">Re-Solve Max Bid</button>
+        </div>
       </div>
 
       <div class="card">
@@ -152,7 +162,7 @@
         <div id="company-kpi-summary" class="muted"></div>
         <table class="num compact-table">
           <thead>
-            <tr><th>Funding Source</th><th>Committed</th><th>Paid</th><th>Owed</th><th>Share</th></tr>
+            <tr><th>Funding Source</th><th>Committed</th><th>Funded/Paid</th><th>Remaining</th><th>Share</th></tr>
           </thead>
           <tbody id="funding-stack-rows"></tbody>
         </table>
