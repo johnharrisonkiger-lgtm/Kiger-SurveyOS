@@ -1,1 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiger-SurveyOS</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <strong>KIGER-SURVEYOS</strong>
+      <span class="muted"> | Kiger Organization Workspace | 7-County Triad Default</span>
+    </div>
+    <div class="muted">Illustrative Concept Only - Not a Survey</div>
+  </header>
 
+  <main class="grid">
+    <aside class="panel">
+      <h2>Project Drive</h2>
+      <div id="deal-list"></div>
+      <div class="card">
+        <strong>Role View</strong>
+        <div id="role-tabs" class="row-wrap"></div>
+        <p id="role-detail" class="muted"></p>
+      </div>
+    </aside>
+
+    <section class="panel map-panel">
+      <div class="toolbar">
+        <div id="mode-tabs" class="row-wrap"></div>
+        <label class="toggle">
+          <input type="checkbox" id="ag-rezoning" />
+          Require Rezoning (AG +6 mo carry &amp; soft costs)
+        </label>
+      </div>
+      <div id="map-stage" class="map-stage"></div>
+      <div class="card">
+        <strong>4-Test Highest &amp; Best Use Gate</strong>
+        <ul id="hbu-gate"></ul>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="split">
+        <h2>Residual Land Model</h2>
+        <button id="reset-btn" type="button">Reset Defaults</button>
+      </div>
+      <label class="slider">Lot Price ($) <input id="lot-price" type="range" min="45000" max="140000" step="1000" /><span id="lot-price-val" class="num"></span></label>
+      <label class="slider">Hard Cost / Lot ($) <input id="hard-cost" type="range" min="15000" max="65000" step="1000" /><span id="hard-cost-val" class="num"></span></label>
+      <label class="slider">Debt IR (%) <input id="debt-ir" type="range" min="5" max="12" step="0.25" /><span id="debt-ir-val" class="num"></span></label>
+      <label class="slider">Land Bid ($) <input id="land-bid" type="range" min="80000" max="320000" step="5000" /><span id="land-bid-val" class="num"></span></label>
+
+      <table class="num">
+        <thead>
+          <tr><th>Case</th><th>Net Rev</th><th>All-In</th><th>Profit</th><th>Lev</th></tr>
+        </thead>
+        <tbody id="pro-forma-rows"></tbody>
+      </table>
+
+      <div class="card">
+        <strong>County Rule Check</strong>
+        <p id="county-rule" class="muted"></p>
+        <label class="toggle">
+          <input type="checkbox" id="human-verify" />
+          Human verification completed (pre-app call &amp; deed/covenant check)
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
