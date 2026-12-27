@@ -57,6 +57,8 @@
         <div class="row-wrap">
           <button id="draft-doc-btn" type="button">Draft Stage Doc</button>
           <button id="export-packet-btn" type="button">Role Packet</button>
+          <button id="copy-packet-btn" type="button">Copy</button>
+          <button id="json-export-btn" type="button">JSON</button>
           <button id="print-packet-btn" type="button">Print</button>
         </div>
         <pre id="packet-output" class="packet-box"></pre>
@@ -245,6 +247,20 @@
       </div>
     </aside>
   </main>
+
+  <aside id="ramses-drawer" class="ramses-drawer">
+    <div class="split">
+      <strong>Ramses (Deal Desk)</strong>
+      <button id="toggle-ramses-btn" type="button">Minimize</button>
+    </div>
+    <div id="ramses-body">
+      <div id="ramses-log" class="packet-box"></div>
+      <div class="row-wrap">
+        <input id="ramses-input" type="text" placeholder="Ask Ramses about DSCR, LOI, or perc" />
+        <button id="ask-ramses-btn" type="button">Ask</button>
+      </div>
+    </div>
+  </aside>
 
   <script type="module" src="./app.js"></script>
 </body>
