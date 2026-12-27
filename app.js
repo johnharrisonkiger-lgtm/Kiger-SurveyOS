@@ -70,7 +70,7 @@ const ROLES = {
 };
 
 const MODES = ["Auto-Optimize", "Manual Sandbox"];
-const STORAGE_KEY = "kiger_land_studio_v5_1_unc";
+const STORAGE_KEY = "kiger_land_studio_v5_2_unc";
 
 let activeDeal = DEALS[0];
 let activeRole = "Developer";
@@ -82,6 +82,7 @@ let isDrawingRoad = false;
 let storageNotice = "localStorage ready";
 
 const fmt = (n) => "$" + Math.round(n).toLocaleString();
+const dealLabel = (deal, ds) => (ds && ds.projectName) || deal.name;
 
 function defaultAdminSettings() { return { origFeePct: 1.0, closeCostPct: 1.5, reserveMonths: 3, minDscr: 1.25 }; }
 function defaultGuardrails(deal) {
@@ -90,6 +91,7 @@ function defaultGuardrails(deal) {
 
 function defaultDealState(deal) {
   return {
+    projectName: deal.name,
     county: deal.county, acres: deal.acres, lots: deal.lots, lotPrice: deal.lotPrice, hardCost: deal.hardCost,
     sellingCostPct: deal.sellingCostPct, ltc: deal.ltc, debtIr: deal.debtIr, amortYears: deal.amortYears,
     holdMonths: deal.holdMonths, bid: deal.bid,
@@ -117,6 +119,7 @@ function saveState() {
 function getDealState(deal) {
   if (!stateByDeal[deal.id]) stateByDeal[deal.id] = defaultDealState(deal);
   const ds = stateByDeal[deal.id];
+  if (!ds.projectName) ds.projectName = deal.name;
   if (!ds.adminSettings) ds.adminSettings = defaultAdminSettings();
   if (!ds.guardrails) ds.guardrails = defaultGuardrails(deal);
   if (!ds.quotes) ds.quotes = { land: null, hard: null, debt: null, soft: null };
@@ -257,7 +260,7 @@ function buildStageDoc(deal, ds) {
     : stageName === "Commitment" ? "CLOSING & ESCROW MEMO (DRAFT)" : "FINAL PLAT & HANDOFF PACKET (DRAFT)";
   return [
     `${docType} | ${document.getElementById("company-name").value.trim() || "The Kiger Organization"}`,
-    `Parcel: ${deal.name} (${ds.county} Co., ${ds.acres.toFixed(1)} ac, ${ds.lots} lots, CY ${deal.calendarYear})`,
+    `Parcel: ${dealLabel(deal, ds)} (${ds.county} Co., ${ds.acres.toFixed(1)} ac, ${ds.lots} lots, CY ${deal.calendarYear})`,
     `Stage: ${stageName} | Sign-Off: ${ds.approvals[stageName]?.by || "Pending Admin Sign-Off"} | Access: ${ds.accessType}`,
     `Proposed Land Bid: ${fmt(ds.bid)} | Earnest Money: ${fmt(ds.emAmount)} | DD Date: ${ds.ddDate || "TBD"}`,
     `Base Net Rev: ${fmt(base.netRev)} | All-In: ${fmt(base.allIn)} | Profit: ${fmt(base.profit)} | DSCR: ${base.dscr.toFixed(2)}x`,
@@ -388,6 +391,7 @@ function renderCompanyLedger(roleCfg) {
 
 function syncInputsFromState(ds) {
   const map = {
+    "rename-project-input": ds.projectName || activeDeal.name,
     "lot-price": ds.lotPrice, "hard-cost": ds.hardCost, "debt-ir": ds.debtIr, "land-bid": ds.bid,
     "county-override": ds.county, "acres-override": ds.acres, "lots-override": ds.lots,
     "sell-cost-override": ds.sellingCostPct, "ltc-override": ds.ltc, "hold-override": ds.holdMonths,
@@ -461,18 +465,29 @@ function readInputsIntoState(ds) {
   ds.autoLayout = computeAutoLayout(ds);
 }
 
+function renderDealList() {
+  document.getElementById("deal-list").innerHTML = DEALS.map((d) => {
+    const dState = getDealState(d);
+    return `<div class="deal ${d.id === activeDeal.id ? "active" : ""}" data-id="${d.id}"><strong>${dealLabel(d, dState)}</strong><div class="muted num">CY ${d.calendarYear} | ${d.status} | ${d.acres.toFixed(1)} ac</div></div>`;
+  }).join("");
+  document.querySelectorAll(".deal").forEach((el) => el.addEventListener("click", () => selectDeal(DEALS.find((d) => d.id === el.dataset.id))));
+}
+
 function render() {
   const ds = getDealState(activeDeal);
   const editable = canEdit(activeDeal, ds), admin = isAdmin();
   const lockedHistory = isHistoricalRecord(activeDeal, ds);
 
-  ["lot-price", "hard-cost", "debt-ir", "land-bid", "county-override", "acres-override", "lots-override",
-   "sell-cost-override", "ltc-override", "hold-override", "amort-override", "exclude-override",
-   "ag-rezoning", "human-verify", "lock-quotes-toggle", "reset-btn", "solve-bid-btn", "re-solve-quote-btn",
-   "apply-survey-btn", "revert-survey-btn", "access-type", "dom-days", "seller-note", "dd-date",
-   "perc-status", "em-amount", "add-comp-btn", "guard-row", "guard-grade", "guard-min-lot", "guard-setback",
-   "guard-repair-mult", "guard-margin-floor", "auto-optimize-btn", "snap-auto-btn", "clear-roads-btn",
-   "new-check-input", "add-check-btn", "quote-land", "quote-hard", "quote-debt", "quote-soft"].forEach((id) => {
+  renderDealList();
+
+  ["rename-project-input", "rename-project-btn", "lot-price", "hard-cost", "debt-ir", "land-bid",
+   "county-override", "acres-override", "lots-override", "sell-cost-override", "ltc-override", "hold-override",
+   "amort-override", "exclude-override", "ag-rezoning", "human-verify", "lock-quotes-toggle", "reset-btn",
+   "solve-bid-btn", "re-solve-quote-btn", "apply-survey-btn", "revert-survey-btn", "access-type", "dom-days",
+   "seller-note", "dd-date", "perc-status", "em-amount", "add-comp-btn", "guard-row", "guard-grade",
+   "guard-min-lot", "guard-setback", "guard-repair-mult", "guard-margin-floor", "auto-optimize-btn",
+   "snap-auto-btn", "clear-roads-btn", "new-check-input", "add-check-btn", "quote-land", "quote-hard",
+   "quote-debt", "quote-soft"].forEach((id) => {
     const el = document.getElementById(id); if (el) el.disabled = !editable;
   });
   ["admin-orig-fee", "admin-close-cost", "admin-reserve-mo", "admin-min-dscr", "approve-stage-btn", "advance-stage-btn"].forEach((id) => {
@@ -548,7 +563,7 @@ function render() {
   const company = document.getElementById("company-name").value.trim() || "Company Workspace";
   const inTriad = DEFAULT_SEARCH_SCOPE.countiesDefault.some((c) => c.toLowerCase() === ds.county.toLowerCase());
   const snaps = snapshotsByDeal[activeDeal.id] || [];
-  document.getElementById("map-header").innerHTML = `<strong>${activeDeal.name}</strong> (${ds.county} Co. | CY ${activeDeal.calendarYear} | ${activeDeal.status}${lockedHistory ? " [LOCKED]" : ""} | ${company} | ${inTriad ? "Triad Default" : "NC Statewide"})`;
+  document.getElementById("map-header").innerHTML = `<strong>${dealLabel(activeDeal, ds)}</strong> (${ds.county} Co. | CY ${activeDeal.calendarYear} | ${activeDeal.status}${lockedHistory ? " [LOCKED]" : ""} | ${company} | ${inTriad ? "Triad Default" : "NC Statewide"})`;
   document.getElementById("map-stamps").innerHTML =
     `<span>Illustrative Concept Only - Not a Survey</span>
      <span>Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit</span>
@@ -584,14 +599,20 @@ function render() {
 function selectDeal(deal) {
   activeDeal = deal;
   syncInputsFromState(getDealState(deal));
-  document.querySelectorAll(".deal").forEach((el) => el.classList.toggle("active", el.dataset.id === deal.id));
   render();
 }
 
-document.getElementById("deal-list").innerHTML = DEALS.map((d) =>
-  `<div class="deal" data-id="${d.id}"><strong>${d.name}</strong><div class="muted num">CY ${d.calendarYear} | ${d.status} | ${d.acres.toFixed(1)} ac</div></div>`
-).join("");
-document.querySelectorAll(".deal").forEach((el) => el.addEventListener("click", () => selectDeal(DEALS.find((d) => d.id === el.dataset.id))));
+document.getElementById("rename-project-btn").addEventListener("click", () => {
+  const ds = getDealState(activeDeal);
+  if (!canEdit(activeDeal, ds)) return;
+  const nextName = document.getElementById("rename-project-input").value.trim();
+  if (!nextName || nextName === ds.projectName) return;
+  const prevName = ds.projectName || activeDeal.name;
+  ds.projectName = nextName;
+  logAudit(ds, `Renamed project: "${prevName}" -> "${nextName}"`);
+  render();
+});
+
 document.getElementById("role-tabs").innerHTML = Object.keys(ROLES).map((r) => `<button type="button" data-role="${r}">${r}</button>`).join("");
 document.querySelectorAll("[data-role]").forEach((btn) => btn.addEventListener("click", () => { activeRole = btn.dataset.role; document.querySelectorAll("[data-role]").forEach((b) => b.classList.toggle("active", b.dataset.role === activeRole)); render(); }));
 document.getElementById("mode-tabs").innerHTML = MODES.map((m) => `<button type="button" data-mode="${m}">${m}</button>`).join("");
@@ -651,7 +672,7 @@ document.getElementById("revert-survey-btn").addEventListener("click", () => { c
 document.getElementById("approve-stage-btn").addEventListener("click", () => { const ds = getDealState(activeDeal), stageName = STAGES[ds.stageIndex]; ds.approvals[stageName] = { by: document.getElementById("signer-email").value.trim() || "admin@kigerorg.com", at: new Date().toISOString() }; logAudit(ds, `Approved ${stageName}`); render(); });
 document.getElementById("advance-stage-btn").addEventListener("click", () => { const ds = getDealState(activeDeal), stageName = STAGES[ds.stageIndex]; if (!ds.approvals[stageName] || ds.stageIndex >= STAGES.length - 1) return; ds.stageIndex += 1; logAudit(ds, `Advanced to ${STAGES[ds.stageIndex]}`); render(); });
 document.getElementById("draft-doc-btn").addEventListener("click", () => { const ds = getDealState(activeDeal); document.getElementById("packet-output").textContent = buildStageDoc(activeDeal, ds); logAudit(ds, `Drafted ${STAGES[ds.stageIndex]} doc`); render(); });
-document.getElementById("export-packet-btn").addEventListener("click", () => { const ds = getDealState(activeDeal), roleCfg = ROLES[activeRole], base = scoreDeal(activeDeal, ds, ds.bid).rows[0], company = document.getElementById("company-name").value.trim() || "The Kiger Organization"; document.getElementById("packet-output").textContent = [`${company} | ${activeRole} Packet`, `Parcel: ${activeDeal.name} (${ds.county} Co., ${ds.acres.toFixed(1)} ac, ${ds.lots} lots)`, `Stage: ${STAGES[ds.stageIndex]} | Access: ${ds.accessType} | DOM: ${ds.dom}d`, roleCfg.showFinancials ? `Base Net Rev: ${fmt(base.netRev)} | All-In: ${fmt(base.allIn)} | Profit: ${fmt(base.profit)} | DSCR: ${base.dscr.toFixed(2)}x` : "Financials: REDACTED FOR ROLE", "Stamp: Illustrative Concept Only - Not a Survey", "Soil Stamp: Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc & County EHS Permit"].join("\n"); });
+document.getElementById("export-packet-btn").addEventListener("click", () => { const ds = getDealState(activeDeal), roleCfg = ROLES[activeRole], base = scoreDeal(activeDeal, ds, ds.bid).rows[0], company = document.getElementById("company-name").value.trim() || "The Kiger Organization"; document.getElementById("packet-output").textContent = [`${company} | ${activeRole} Packet`, `Parcel: ${dealLabel(activeDeal, ds)} (${ds.county} Co., ${ds.acres.toFixed(1)} ac, ${ds.lots} lots)`, `Stage: ${STAGES[ds.stageIndex]} | Access: ${ds.accessType} | DOM: ${ds.dom}d`, roleCfg.showFinancials ? `Base Net Rev: ${fmt(base.netRev)} | All-In: ${fmt(base.allIn)} | Profit: ${fmt(base.profit)} | DSCR: ${base.dscr.toFixed(2)}x` : "Financials: REDACTED FOR ROLE", "Stamp: Illustrative Concept Only - Not a Survey", "Soil Stamp: Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc & County EHS Permit"].join("\n"); });
 document.getElementById("copy-packet-btn").addEventListener("click", async () => { const txt = document.getElementById("packet-output").textContent || ""; if (!txt) return; try { await navigator.clipboard.writeText(txt); } catch {} logAudit(getDealState(activeDeal), "Copied packet text"); render(); });
 document.getElementById("json-export-btn").addEventListener("click", () => { const ds = getDealState(activeDeal), blob = new Blob([JSON.stringify({ deal: activeDeal.id, state: ds }, null, 2)], { type: "application/json" }), url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = `${activeDeal.id}-kiger-land-studio.json`; a.click(); URL.revokeObjectURL(url); logAudit(ds, "Exported JSON snapshot"); render(); });
 document.getElementById("json-import-btn").addEventListener("click", () => document.getElementById("json-file-input").click());
@@ -672,7 +693,7 @@ document.getElementById("json-file-input").addEventListener("change", async (e) 
 });
 document.getElementById("print-packet-btn").addEventListener("click", () => window.print());
 document.getElementById("toggle-ramses-btn").addEventListener("click", (e) => { const body = document.getElementById("ramses-body"), hidden = body.style.display === "none"; body.style.display = hidden ? "" : "none"; e.target.textContent = hidden ? "Minimize" : "Open"; });
-document.getElementById("ask-ramses-btn").addEventListener("click", () => { const input = document.getElementById("ramses-input"), q = input.value.trim(); if (!q) return; const ds = getDealState(activeDeal), base = scoreDeal(activeDeal, ds, ds.bid).rows[0], log = document.getElementById("ramses-log"); log.textContent = `${log.textContent ? log.textContent + "\n\n" : ""}You: ${q}\nRamses: ${activeDeal.name} (${STAGES[ds.stageIndex]}): DSCR ${base.dscr.toFixed(2)}x, profit ${fmt(base.profit)}, floor ${ds.guardrails.marginFloorPct}%. Verify survey & NC 15A NCAC 18E perc before closing.`; input.value = ""; logAudit(ds, "Queried Ramses drawer"); render(); });
+document.getElementById("ask-ramses-btn").addEventListener("click", () => { const input = document.getElementById("ramses-input"), q = input.value.trim(); if (!q) return; const ds = getDealState(activeDeal), base = scoreDeal(activeDeal, ds, ds.bid).rows[0], log = document.getElementById("ramses-log"); log.textContent = `${log.textContent ? log.textContent + "\n\n" : ""}You: ${q}\nRamses: ${dealLabel(activeDeal, ds)} (${STAGES[ds.stageIndex]}): DSCR ${base.dscr.toFixed(2)}x, profit ${fmt(base.profit)}, floor ${ds.guardrails.marginFloorPct}%. Verify survey & NC 15A NCAC 18E perc before closing.`; input.value = ""; logAudit(ds, "Queried Ramses drawer"); render(); });
 
 document.querySelector('[data-role="Developer"]').classList.add("active");
 document.querySelector('[data-mode="Auto-Optimize"]').classList.add("active");
