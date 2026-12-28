@@ -3,31 +3,80 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Kiger Land Studio | 3-Case Deal Desk</title>
+  <title>Kiger Land Studio | 3-Case Deal Desk v1</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; background: #f6f7f9; color: #111827; }
-    header { background: #13294b; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
-    main { max-width: 1120px; margin: 28px auto; padding: 0 20px; }
-    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+    :root {
+      --navy: #13294b;
+      --slate: #334155;
+      --muted: #64748b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --green: #047857;
+      --green-bg: #d1fae5;
+      --amber: #92400e;
+      --amber-bg: #fef3c7;
+      --blue: #075985;
+      --blue-bg: #e0f2fe;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: #111827; }
+    header {
+      background: var(--navy); color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .header-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    main { max-width: 1260px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+    .card-header h2 { margin: 0; font-size: 18px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
     .login-box { max-width: 380px; margin: 80px auto; }
-    input { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
-    button { background: #13294b; color: #fff; border: 0; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+      font-size: 13px; background: #fff; color: #111827;
+    }
+    button {
+      background: var(--navy); color: #fff; border: 0; padding: 9px 15px;
+      border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
     button.secondary { background: #e5e7eb; color: #111827; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
-    th { background: #f9fafb; font-weight: 600; color: #374151; }
-    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #075985; }
-    .locked { background: #fef3c7; color: #92400e; }
-    .error { color: #b91c1c; font-size: 13px; margin-top: 8px; }
-    .hidden { display: none; }
+    button.small { padding: 5px 10px; font-size: 12px; background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; font-weight: 600; color: var(--slate); white-space: nowrap; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.blue { background: var(--blue-bg); color: var(--blue); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+    .status { font-size: 13px; color: var(--green); font-weight: 600; }
+    .status.err { color: var(--red); }
+    .case-box { font-size: 11.5px; line-height: 1.45; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <header>
-    <div><strong>Kiger Land Studio</strong> | The Kiger Organization</div>
-    <div id="user-bar" class="hidden">
-      <span id="user-email" style="margin-right:12px;font-size:14px;"></span>
+    <h1><strong>Kiger Land Studio</strong> | The Kiger Organization</h1>
+    <div id="user-bar" class="header-right hidden">
+      <span id="user-email"></span>
       <button class="secondary" onclick="signOut()">Sign out</button>
     </div>
   </header>
@@ -35,36 +84,125 @@
   <main>
     <div id="auth-view" class="card login-box">
       <h2 style="margin-top:0;">Sign in to Deal Desk</h2>
-      <label>Email</label>
-      <input id="email" type="email" value="john@kigerorg.com" />
-      <label>Password</label>
-      <input id="password" type="password" placeholder="Your Supabase user password" />
-      <button onclick="signIn()" style="width:100%;">Sign In</button>
-      <div id="auth-error" class="error"></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <label>Email <input id="email" type="email" value="jhkiger@business.unc.edu" /></label>
+        <label>Password <input id="password" type="password" placeholder="Your Supabase user password" /></label>
+        <button onclick="signIn()" style="width:100%;">Sign In</button>
+        <div id="auth-error" class="status err"></div>
+      </div>
     </div>
 
-    <div id="app-view" class="hidden">
+    <div id="app-view" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h2 style="margin:0;">Active Piedmont Triad Pipeline</h2>
+        <div class="card-header">
+          <div>
+            <h2>Active Piedmont Triad Pipeline</h2>
+            <p class="sub" id="status">Loading live deals from Supabase...</p>
+          </div>
           <button class="secondary" onclick="loadDeals()">Refresh</button>
         </div>
-        <div id="status" style="font-size:13px;color:#6b7280;margin-top:6px;"></div>
-        <table>
-          <thead>
-            <tr>
-              <th>Property</th>
-              <th>County</th>
-              <th>Year</th>
-              <th>Acres / Lots</th>
-              <th>Base Land</th>
-              <th>Base Hard Cost</th>
-              <th>Base Carry</th>
-              <th>Base Soft</th>
-            </tr>
-          </thead>
-          <tbody id="deals-body"></tbody>
-        </table>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-case="base">Base Case</button>
+          <button class="tab-btn" data-case="downside">Downside Case</button>
+          <button class="tab-btn" data-case="seller_ask">Seller Ask Stress</button>
+          <button class="tab-btn" data-case="all">3-Case Side-by-Side</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th>County</th>
+                <th>Year</th>
+                <th>Acres / Lots</th>
+                <th class="num">Land</th>
+                <th class="num">Hard Cost</th>
+                <th class="num">Carry + Soft</th>
+                <th class="num">All-In Cost</th>
+                <th class="num">Stress Check</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="deals-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Add New Deal -->
+        <div class="card">
+          <h2 style="margin:0 0 4px;">Add New Deal</h2>
+          <p class="sub" style="margin-bottom:14px;">Inserts directly into <code>public.projects</code> using org defaults.</p>
+          <form id="deal-form">
+            <div class="form-grid">
+              <label style="grid-column: span 2;">Property Address / Name <input id="d-name" required placeholder="e.g. 120 Oak Ridge Rd, Kernersville" /></label>
+              <label>County <input id="d-county" required placeholder="Forsyth" /></label>
+              <label>Record Year <input id="d-year" type="number" value="2026" required /></label>
+              <label>Acres <input id="d-acres" type="number" step="0.01" value="5.0" required /></label>
+              <label>Lots <input id="d-lots" type="number" value="4" required /></label>
+              <label>Desktop Land Bid ($) <input id="d-land" type="number" step="100" value="125000" required /></label>
+              <label>Hard Cost / Lot ($) <input id="d-hard" type="number" step="100" value="24000" required /></label>
+              <label>LTC (%) <input id="d-ltc" type="number" step="0.1" value="65" required /></label>
+              <label>Debt Rate (%) <input id="d-ir" type="number" step="0.01" value="7.5" required /></label>
+              <label>Hold Months <input id="d-hold" type="number" value="12" required /></label>
+            </div>
+            <div class="actions">
+              <button type="submit">Add Deal</button>
+              <span id="deal-status" class="status"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- True Quote Override -->
+        <div class="card">
+          <h2 style="margin:0 0 4px;">True Quote Override</h2>
+          <p class="sub" style="margin-bottom:14px;">Overrides the desktop estimate in <code>project_three_case_summary</code>. Locked records are read-only.</p>
+          <form id="quote-form">
+            <div class="form-grid">
+              <label style="grid-column: span 2;">Unlocked Project
+                <select id="q-project" required></select>
+              </label>
+              <label>Category
+                <select id="q-category" required>
+                  <option value="land">Land (land)</option>
+                  <option value="hard_cost">Hard Cost (hard_cost)</option>
+                  <option value="debt_carry">Debt Carry (debt_carry)</option>
+                  <option value="closing_soft">Closing / Soft (closing_soft)</option>
+                </select>
+              </label>
+              <label>True Quote Amount ($) <input id="q-amount" type="number" step="1" required /></label>
+            </div>
+            <div class="actions">
+              <button type="submit">Apply Override</button>
+              <span id="quote-status" class="status"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Org Defaults Editor -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div>
+            <h2>Org Defaults Editor</h2>
+            <p class="sub">Global stress assumptions stored in <code>public.org_settings</code>.</p>
+          </div>
+        </div>
+        <form id="org-form">
+          <div class="form-grid">
+            <label>Downside Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
+            <label>Downside Hard Cost % <input id="o-down-hard" type="number" step="0.1" required /></label>
+            <label>Seller Ask Land % <input id="o-ask-land" type="number" step="0.1" required /></label>
+            <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
+            <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
+          </div>
+          <div class="actions">
+            <button type="submit">Save Org Defaults</button>
+            <span id="org-status" class="status"></span>
+          </div>
+        </form>
       </div>
     </div>
   </main>
@@ -74,7 +212,31 @@
     const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    let currentDeals = [];
+    let activeWorkspaceId = null;
+    let activeCase = "base";
+
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+    function calcCases(d) {
+      const baseLand = Number(d.base_land_cost || 0);
+      const baseHard = Number(d.base_hard_cost || 0);
+      const baseCarry = Number(d.base_carry_cost || 0);
+      const baseSoft = Number(d.base_soft_cost || 0);
+      const baseAllIn = baseLand + baseHard + baseCarry + baseSoft;
+
+      const downHard = baseHard * (1 + Number(d.downside_hard_pct || 0) / 100);
+      const downAllIn = baseLand + downHard + baseCarry + baseSoft;
+
+      const askLand = baseLand * (1 + Number(d.seller_ask_land_pct || 0) / 100);
+      const askAllIn = askLand + baseHard + baseCarry + baseSoft;
+
+      return {
+        base: { land: baseLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: baseAllIn },
+        downside: { land: baseLand, hard: downHard, carrySoft: baseCarry + baseSoft, allIn: downAllIn },
+        seller_ask: { land: askLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: askAllIn },
+      };
+    }
 
     async function checkSession() {
       const { data: { session } } = await sb.auth.getSession();
@@ -121,23 +283,37 @@
         status.textContent = "Error: " + error.message;
         return;
       }
-      const tbody = document.getElementById("deals-body");
-      tbody.innerHTML = (data || []).map((d) => `
-        <tr>
-          <td><strong>${d.name}</strong></td>
-          <td>${d.county}</td>
-          <td><span class="badge ${d.is_locked ? "locked" : ""}">${d.record_year}${d.is_locked ? " Locked" : ""}</span></td>
-          <td>${d.acres} ac / ${d.lots} lots</td>
-          <td>${fmt(d.base_land_cost)}</td>
-          <td>${fmt(d.base_hard_cost)}</td>
-          <td>${fmt(d.base_carry_cost)}</td>
-          <td>${fmt(d.base_soft_cost)}</td>
-        </tr>
-      `).join("");
-      status.textContent = `Showing ${data.length} deal(s) from project_three_case_summary.`;
+      currentDeals = data || [];
+      if (currentDeals.length > 0) {
+        activeWorkspaceId = currentDeals[0].workspace_id;
+        fillOrgForm(currentDeals[0]);
+      } else {
+        const { data: ws } = await sb.from("workspaces").select("id").limit(1);
+        if (ws && ws[0]) activeWorkspaceId = ws[0].id;
+      }
+      status.textContent = `Showing ${currentDeals.length} deal(s) from project_three_case_summary.`;
+      renderTable();
+      fillProjectDropdown();
     }
 
-    checkSession();
-  </script>
-</body>
-</html>
+    function fillOrgForm(d) {
+      document.getElementById("o-down-lot").value = d.downside_lot_pct ?? 0;
+      document.getElementById("o-down-hard").value = d.downside_hard_pct ?? 0;
+      document.getElementById("o-ask-land").value = d.seller_ask_land_pct ?? 0;
+      document.getElementById("o-margin").value = d.target_margin_pct ?? 0;
+      document.getElementById("o-dscr").value = d.min_dscr ?? 1.25;
+    }
+
+    function fillProjectDropdown() {
+      const sel = document.getElementById("q-project");
+      const unlocked = currentDeals.filter((d) => !d.is_locked);
+      sel.innerHTML = unlocked.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("deals-body");
+      tbody.innerHTML = currentDeals.map((d) => {
+        const c = calcCases(d);
+        const yearBadge = d.is_locked
+          ? `<span class="badge amber">CY ${d.record_year} Locked</span>`
+          : `<span class="badge blue">CY ${d.record_year}</span>`;
