@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Kiger Land Studio | Phase 2 Deal Desk</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/esri-leaflet@3.0.19/dist/esri-leaflet.js"></script>
   <style>
     :root {
       --navy: #13294b;
@@ -71,6 +74,7 @@
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
     .search-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .search-bar label { flex: 1; min-width: 260px; }
+    #gis-map { height: 340px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 14px; background: #e2e8f0; }
     .yield-box {
       background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
       padding: 12px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 16px;
@@ -115,22 +119,29 @@
 
     <div id="app-view" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
       <div id="sub-banner" class="redacted-banner hidden">
-        Subcontractor View Active: Land bids, financing carry, stress-test margins, and organization defaults are redacted. You see site scope, county, acreage, lot count, and hard cost budget only.
+        Subcontractor View Active: Land bids, financing carry, stress-test margins, GIS intake, and organization defaults are redacted. You see site scope, county, acreage, lot count, and hard cost budget only.
       </div>
 
-      <!-- Property Search Bar (Admin/CM only) -->
+      <!-- Property Search + Embedded NC OneMap GIS (Admin/CM only) -->
       <div id="search-card" class="card">
-        <h2 style="margin:0 0 4px;">Property Search (Link or Address)</h2>
-        <p class="sub" style="margin-bottom:12px;">Paste a Zillow / Land.com / MLS link or enter a Piedmont Triad address to pre-fill the new deal form below.</p>
+        <div class="card-header" style="margin-bottom:6px;">
+          <div>
+            <h2>Property Search & Live NC OneMap GIS</h2>
+            <p class="sub">Paste a Zillow / Land.com / MLS link or Piedmont Triad address, or zoom in and click any parcel boundary directly on the map below.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="secondary small" onclick="openExternalMap('gmaps')">Google Maps ↗</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('onemap')">NC OneMap ↗</button>
+          </div>
+        </div>
         <div class="search-bar">
           <label>Listing Link or Street Address
             <input id="p-search" placeholder="e.g. 120 Oak Ridge Rd, Kernersville, NC or https://www.zillow.com/..." />
           </label>
-          <button type="button" onclick="parsePropertySearch()">Pre-Fill Deal Form</button>
-          <button type="button" class="secondary" onclick="openExternalMap('gmaps')">Open Google Maps</button>
-          <button type="button" class="secondary" onclick="openExternalMap('onemap')">Open NC OneMap GIS</button>
+          <button type="button" onclick="parsePropertySearch()">Search & Pre-Fill</button>
         </div>
         <div id="search-status" class="status" style="margin-top:8px;"></div>
+        <div id="gis-map"></div>
       </div>
 
       <!-- Pipeline Table -->
@@ -266,10 +277,77 @@
     let activeCase = "base";
     let userRole = "admin";
     let previewRole = "actual";
+    let gisMap = null;
+    let gisMarker = null;
 
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
     const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
     const effectiveRole = () => (previewRole === "subcontractor" ? "subcontractor" : userRole);
+
+    const countyMap = {
+      forsyth: "Forsyth", "winston salem": "Forsyth", "winston-salem": "Forsyth", kernersville: "Forsyth", clemmons: "Forsyth", tobaccoville: "Forsyth",
+      guilford: "Guilford", greensboro: "Guilford", "high point": "Guilford",
+      davie: "Davie", mocksville: "Davie", "bermuda run": "Davie", advance: "Davie",
+      davidson: "Davidson", lexington: "Davidson", thomasville: "Davidson",
+      alamance: "Alamance", burlington: "Alamance", graham: "Alamance", mebane: "Alamance",
+      randolph: "Randolph", asheboro: "Randolph",
+      stokes: "Stokes", king: "Stokes", walnut: "Stokes"
+    };
+
+    function initGISMap() {
+      if (gisMap || typeof L === "undefined") return;
+      gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
+
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Imagery © Esri | Parcels © NC OneMap"
+      }).addTo(gisMap);
+
+      const parcelLayer = L.esri.dynamicMapLayer({
+        url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
+        opacity: 0.72,
+        useCors: true
+      }).addTo(gisMap);
+
+      gisMap.on("click", function (e) {
+        const status = document.getElementById("search-status");
+        status.className = "status";
+        status.textContent = "Querying NC OneMap parcel...";
+
+        L.esri.identifyFeatures({
+          url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer"
+        })
+          .on(gisMap)
+          .at(e.latlng)
+          .run(function (error, featureCollection) {
+            if (error || !featureCollection || !featureCollection.features || !featureCollection.features.length) {
+              status.className = "status err";
+              status.textContent = "No parcel returned here. Zoom closer and click inside a parcel boundary.";
+              return;
+            }
+            const p = featureCollection.features[0].properties || {};
+            const addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel";
+            const county = p.cntyname || p.county || "";
+            const acres = Number(p.gisacres || p.calcacres || p.acres || 0);
+
+            if (addr) document.getElementById("d-name").value = addr;
+            if (county && countyMap[county.toLowerCase()]) {
+              document.getElementById("d-county").value = countyMap[county.toLowerCase()];
+            }
+            if (acres > 0) {
+              document.getElementById("d-acres").value = acres.toFixed(2);
+              updateAutoYield();
+            }
+
+            if (gisMarker) gisMap.removeLayer(gisMarker);
+            gisMarker = L.marker(e.latlng).addTo(gisMap)
+              .bindPopup(`<strong>${addr}</strong><br/>County: ${county || "N/A"}<br/>Acres: ${acres > 0 ? acres.toFixed(2) : "Check GIS"}`)
+              .openPopup();
+
+            status.className = "status";
+            status.textContent = `Loaded "${addr}" (${county || "NC"}, ${acres > 0 ? acres.toFixed(2) + " ac" : "enter acres"}) into Add New Deal below.`;
+          });
+      });
+    }
 
     function calcCases(d) {
       const baseLand = Number(d.base_land_cost || 0);
@@ -306,7 +384,7 @@
       }
     }
 
-    function parsePropertySearch() {
+    async function parsePropertySearch() {
       const raw = document.getElementById("p-search").value.trim();
       const status = document.getElementById("search-status");
       if (!raw) {
@@ -324,16 +402,6 @@
         }
       } catch (_) {}
 
-      const countyMap = {
-        forsyth: "Forsyth", "winston salem": "Forsyth", "winston-salem": "Forsyth", kernersville: "Forsyth", clemmons: "Forsyth", tobaccoville: "Forsyth",
-        guilford: "Guilford", greensboro: "Guilford", "high point": "Guilford",
-        davie: "Davie", mocksville: "Davie", "bermuda run": "Davie", advance: "Davie",
-        davidson: "Davidson", lexington: "Davidson", thomasville: "Davidson",
-        alamance: "Alamance", burlington: "Alamance", graham: "Alamance", mebane: "Alamance",
-        randolph: "Randolph", asheboro: "Randolph",
-        stokes: "Stokes", king: "Stokes", walnut: "Stokes"
-      };
-
       const lower = address.toLowerCase();
       for (const key in countyMap) {
         if (lower.includes(key)) {
@@ -344,8 +412,21 @@
 
       document.getElementById("d-name").value = address;
       status.className = "status";
-      status.textContent = `Pre-filled "${address}" in Add New Deal below. Enter acreage from GIS or listing.`;
-      document.getElementById("d-acres").focus();
+      status.textContent = `Pre-filled "${address}". Zooming map...`;
+
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address + ", NC")}`);
+        const hits = await res.json();
+        if (hits && hits[0] && gisMap) {
+          const latlng = [Number(hits[0].lat), Number(hits[0].lon)];
+          gisMap.setView(latlng, 16);
+          if (gisMarker) gisMap.removeLayer(gisMarker);
+          gisMarker = L.marker(latlng).addTo(gisMap).bindPopup(`<strong>${address}</strong><br/>Click parcel boundary for NC OneMap acres.`).openPopup();
+          status.textContent = `Centered on "${address}". Click inside the parcel boundary to auto-fill acreage.`;
+        }
+      } catch (_) {
+        status.textContent = `Pre-filled "${address}" in Add New Deal below.`;
+      }
     }
 
     function openExternalMap(which) {
@@ -365,6 +446,10 @@
       document.getElementById("write-controls").classList.toggle("hidden", isSub);
       document.getElementById("org-card").classList.toggle("hidden", isSub);
       renderTable();
+      if (!isSub) {
+        initGISMap();
+        setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 150);
+      }
     }
 
     async function checkSession() {
