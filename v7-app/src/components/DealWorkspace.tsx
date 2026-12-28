@@ -88,6 +88,7 @@ function formatMoney(val: number): string {
 
 export function DealWorkspace() {
   const [activeTab, setActiveTab] = useState<TabId>("Underwriting");
+  const [userRole, setUserRole] = useState<"owner" | "analyst" | "subcontractor" | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgName, setOrgName] = useState<string>("Org Defaults");
   const [orgDefaults, setOrgDefaults] = useState<UnderwriteInput>(FALLBACK_ORG_DEFAULTS);
