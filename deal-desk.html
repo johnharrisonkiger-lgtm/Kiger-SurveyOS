@@ -204,6 +204,28 @@
   .kiger-eng-flags label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; background: #fff; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; }
   .kiger-arch-out { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px; font-weight: 700; color: #0f172a; }
 </style>
+<style id="kigerVoxelBuilderStyle">
+  #kigerSandboxView .kiger-sb-toolbar > button { display: inline-flex !important; }
+  #kigerDrawParcelBtn, #kigerFinishParcelBtn, #kigerDrawRoadSegBtn, #kigerFinishRoadBtn,
+  #kigerApplyCountyCompsBtn, #kigerUndoPtBtn, #sbToolRoad, #sbToolLot, #sbAutoSplit, #sbPullContext {
+    display: none !important;
+  }
+  .kiger-vox-card { margin: 12px 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 12px; }
+  .kiger-vox-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .kiger-vox-bar button, .kiger-vox-bar select, .kiger-vox-bar input { padding: 5px 8px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 12px; background: #f8fafc; }
+  .kiger-vox-bar button.active { background: #0f172a; color: #fff; border-color: #0f172a; font-weight: 700; }
+  .kiger-vox-layout { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; align-items: start; }
+  .kiger-vox-stage { position: relative; background: #0f172a; border-radius: 8px; padding: 8px; overflow: auto; }
+  .kiger-vox-grid { display: grid; grid-template-columns: repeat(16, 24px); gap: 2px; width: fit-content; position: relative; z-index: 2; }
+  .kiger-vox-cell { width: 24px; height: 24px; border: 1px solid rgba(148,163,184,0.35); background: rgba(255,255,255,0.06); cursor: pointer; }
+  .kiger-vox-cell.wall { background: #e2e8f0; }
+  .kiger-vox-cell.room { background: #38bdf8; }
+  .kiger-vox-cell.garage { background: #f59e0b; }
+  .kiger-vox-cell.mech { background: #22c55e; }
+  .kiger-vox-underlay { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; opacity: 0.35; pointer-events: none; z-index: 1; }
+  .kiger-vox-side { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; }
+  .kiger-vox-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+</style>
 </head>
 <body>
   <header>
@@ -2081,6 +2103,283 @@
 
   window.addEventListener("DOMContentLoaded", function () {
     setTimeout(ensureArchCard, 450);
+  });
+})();
+</script>
+<script id="kigerVoxelBuilderEngine">
+(function () {
+  const TPL_KEY = "kiger_spec_templates_v1";
+  const VOX_KEY = "kiger_parcel_voxel_models_v1";
+  const COLS = 16, ROWS = 12;
+  let brush = "room";
+  let painting = false;
+  let cells = new Array(COLS * ROWS).fill("empty");
+  let underlaySrc = "";
+
+  function loadJson(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
+    catch (_) { return fallback; }
+  }
+  function saveJson(key, val) {
+    localStorage.setItem(key, JSON.stringify(val));
+  }
+
+  function cleanDealDropdown() {
+    const sel = document.getElementById("kigerSbDealSelect");
+    if (!sel) return;
+    const blocked = new Set(["amount ($)", "active deal", "--", "select deal"]);
+    Array.from(sel.options).forEach(function (opt) {
+      const t = (opt.textContent || "").trim().toLowerCase();
+      if (blocked.has(t) || t.length < 3) opt.remove();
+    });
+    if (!sel.options.length) {
+      const opt = document.createElement("option");
+      opt.value = "Parcel 1 (Draft)";
+      opt.textContent = "Parcel 1 (Draft)";
+      sel.appendChild(opt);
+    }
+  }
+
+  function bindSandboxMapTools() {
+    const mapObj = window.sbMap;
+    if (!mapObj || typeof L === "undefined" || mapObj._kigerDirectToolsBound) return;
+    mapObj._kigerDirectToolsBound = true;
+
+    const layers = {
+      parcel: L.featureGroup().addTo(mapObj),
+      road: L.featureGroup().addTo(mapObj),
+      septic: L.featureGroup().addTo(mapObj),
+      draft: L.featureGroup().addTo(mapObj)
+    };
+    let tool = null;
+    let pts = [];
+
+    function redrawDraft() {
+      layers.draft.clearLayers();
+      if (pts.length >= 2) {
+        L.polyline(pts, { color: tool === "septic" ? "#0284c7" : "#f59e0b", weight: 4, dashArray: "6,4" }).addTo(layers.draft);
+      }
+      pts.forEach(function (p) { L.circleMarker(p, { radius: 4, color: "#fff", fillColor: "#0f172a", fillOpacity: 1 }).addTo(layers.draft); });
+    }
+
+    function commitTool() {
+      if (tool === "parcel" && pts.length >= 3) {
+        L.polygon(pts, { color: "#16a34a", weight: 2.5, fillOpacity: 0.2 }).addTo(layers.parcel);
+      } else if (tool === "road" && pts.length >= 2) {
+        let meters = 0;
+        for (let i = 1; i < pts.length; i++) meters += mapObj.distance(pts[i - 1], pts[i]);
+        const ft = Math.round(meters * 3.28084);
+        L.polyline(pts, { color: "#f59e0b", weight: 5 }).bindTooltip("Road: " + ft.toLocaleString() + " LF").addTo(layers.road);
+        const roadEl = document.getElementById("sbKpiRoadLf");
+        if (roadEl) roadEl.textContent = ft.toLocaleString() + " LF";
+      } else if (tool === "septic" && pts.length >= 2) {
+        L.polyline(pts, { color: "#0284c7", weight: 4, dashArray: "6,4" }).bindTooltip("Septic/Utility").addTo(layers.septic);
+      }
+      pts = [];
+      tool = null;
+      layers.draft.clearLayers();
+    }
+
+    mapObj.on("click", function (e) {
+      if (!tool) return;
+      pts.push([e.latlng.lat, e.latlng.lng]);
+      redrawDraft();
+    });
+
+    const bar = document.querySelector("#kigerSandboxView .kiger-sb-toolbar");
+    if (bar && !document.getElementById("kigerDirectToolPack")) {
+      const wrap = document.createElement("span");
+      wrap.id = "kigerDirectToolPack";
+      wrap.style.display = "inline-flex";
+      wrap.style.gap = "6px";
+      wrap.innerHTML =
+        "<button type=\"button\" data-tool=\"parcel\">Draw Parcel</button>" +
+        "<button type=\"button\" data-tool=\"road\">Draw Road</button>" +
+        "<button type=\"button\" data-tool=\"septic\">Draw Septic</button>" +
+        "<button type=\"button\" data-tool=\"commit\">Finish Shape</button>";
+      bar.insertBefore(wrap, bar.firstChild.nextSibling);
+
+      wrap.addEventListener("click", function (e) {
+        const b = e.target.closest("button[data-tool]");
+        if (!b) return;
+        const t = b.dataset.tool;
+        if (t === "commit") { commitTool(); return; }
+        tool = t;
+        pts = [];
+        layers.draft.clearLayers();
+      });
+    }
+  }
+
+  function ensureVoxelBuilder() {
+    if (document.getElementById("kigerVoxelCard")) return;
+    const host = document.getElementById("kigerSandboxView") || document.body;
+    const card = document.createElement("section");
+    card.id = "kigerVoxelCard";
+    card.className = "kiger-vox-card";
+    card.innerHTML =
+      "<div style=\"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;\">" +
+      "<strong>Parcel Spec-Home &amp; Building Modeler (Grid / Voxel Builder)</strong>" +
+      "<span id=\"voxCostReadout\" style=\"font-weight:700;color:#0f172a;\">0 blocks | Est. Bldg: $0</span>" +
+      "</div>" +
+      "<div class=\"kiger-vox-bar\">" +
+      "<button type=\"button\" class=\"active\" data-brush=\"room\">Room/Pad</button>" +
+      "<button type=\"button\" data-brush=\"wall\">Wall</button>" +
+      "<button type=\"button\" data-brush=\"garage\">Garage/Bay</button>" +
+      "<button type=\"button\" data-brush=\"mech\">MEP/Core</button>" +
+      "<button type=\"button\" data-brush=\"empty\">Erase</button>" +
+      "<input id=\"voxTplName\" type=\"text\" placeholder=\"Spec name (e.g. Davie 2400 SF)\">" +
+      "<button type=\"button\" id=\"voxSaveTpl\">Save Template</button>" +
+      "<select id=\"voxTplSelect\"><option value=\"\">Load Spec Template...</option></select>" +
+      "<label style=\"cursor:pointer;padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;\">Upload Design <input id=\"voxUploadFile\" type=\"file\" accept=\".json,.csv,image/*\" style=\"display:none;\"></label>" +
+      "</div>" +
+      "<div class=\"kiger-vox-layout\">" +
+      "<div class=\"kiger-vox-stage\"><img id=\"voxUnderlay\" class=\"kiger-vox-underlay\" alt=\"\"><div id=\"voxGrid\" class=\"kiger-vox-grid\"></div></div>" +
+      "<div class=\"kiger-vox-side\">" +
+      "<strong>Numeric Stamp (W x D Blocks)</strong>" +
+      "<div class=\"kiger-vox-dims\">" +
+      "<label>Width <input id=\"voxW\" type=\"number\" min=\"1\" max=\"16\" value=\"6\"></label>" +
+      "<label>Depth <input id=\"voxD\" type=\"number\" min=\"1\" max=\"12\" value=\"4\"></label>" +
+      "<label>Floors <input id=\"voxFloors\" type=\"number\" min=\"1\" max=\"80\" value=\"2\"></label>" +
+      "<label>$ / Block SF <input id=\"voxRate\" type=\"number\" min=\"50\" max=\"1500\" value=\"185\"></label>" +
+      "</div>" +
+      "<button type=\"button\" id=\"voxStampBtn\" style=\"width:100%;padding:6px;border-radius:6px;border:none;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;\">Stamp Numeric Footprint &amp; Apply</button>" +
+      "</div>" +
+      "</div>";
+
+    const archCard = document.getElementById("kigerArchCard");
+    if (archCard && archCard.parentNode) archCard.parentNode.insertBefore(card, archCard.nextSibling);
+    else host.appendChild(card);
+
+    const grid = document.getElementById("voxGrid");
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const cell = document.createElement("div");
+      cell.className = "kiger-vox-cell";
+      cell.dataset.idx = String(i);
+      cell.addEventListener("mousedown", function () { painting = true; paintCell(i); });
+      cell.addEventListener("mouseenter", function () { if (painting) paintCell(i); });
+      grid.appendChild(cell);
+    }
+    window.addEventListener("mouseup", function () { painting = false; });
+
+    card.querySelectorAll("button[data-brush]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        brush = btn.dataset.brush;
+        card.querySelectorAll("button[data-brush]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+      });
+    });
+
+    document.getElementById("voxStampBtn").addEventListener("click", function () {
+      const w = Math.min(COLS, Math.max(1, Number(document.getElementById("voxW").value) || 4));
+      const d = Math.min(ROWS, Math.max(1, Number(document.getElementById("voxD").value) || 4));
+      cells.fill("empty");
+      for (let r = 1; r <= d; r++) {
+        for (let c = 1; c <= w; c++) {
+          const isEdge = r === 1 || r === d || c === 1 || c === w;
+          cells[r * COLS + c] = isEdge ? "wall" : "room";
+        }
+      }
+      renderVox();
+    });
+
+    document.getElementById("voxSaveTpl").addEventListener("click", function () {
+      const name = (document.getElementById("voxTplName").value || ("Spec " + new Date().toLocaleTimeString())).trim();
+      const tpls = loadJson(TPL_KEY, {});
+      tpls[name] = { cells: cells.slice(), floors: Number(document.getElementById("voxFloors").value) || 1, rate: Number(document.getElementById("voxRate").value) || 185 };
+      saveJson(TPL_KEY, tpls);
+      refreshTplSelect(name);
+    });
+
+    document.getElementById("voxTplSelect").addEventListener("change", function (e) {
+      const tpls = loadJson(TPL_KEY, {});
+      const chosen = tpls[e.target.value];
+      if (!chosen) return;
+      cells = chosen.cells.slice();
+      if (chosen.floors) document.getElementById("voxFloors").value = chosen.floors;
+      if (chosen.rate) document.getElementById("voxRate").value = chosen.rate;
+      renderVox();
+    });
+
+    document.getElementById("voxUploadFile").addEventListener("change", function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          underlaySrc = String(reader.result || "");
+          const img = document.getElementById("voxUnderlay");
+          if (img) img.src = underlaySrc;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        file.text().then(function (txt) {
+          try {
+            const parsed = JSON.parse(txt);
+            if (Array.isArray(parsed.cells) && parsed.cells.length === COLS * ROWS) {
+              cells = parsed.cells;
+              renderVox();
+            }
+          } catch (_) {}
+        });
+      }
+    });
+
+    refreshTplSelect("");
+    renderVox();
+  }
+
+  function refreshTplSelect(selected) {
+    const sel = document.getElementById("voxTplSelect");
+    if (!sel) return;
+    const tpls = loadJson(TPL_KEY, {});
+    const keys = Object.keys(tpls);
+    sel.innerHTML = "<option value=\"\">Load Spec Template...</option>" + keys.map(function (k) {
+      return "<option value=\"" + k.replace(/"/g, "&quot;") + "\"" + (k === selected ? " selected" : "") + ">" + k + "</option>";
+    }).join("");
+  }
+
+  function paintCell(idx) {
+    cells[idx] = brush;
+    renderVox();
+  }
+
+  function renderVox() {
+    const grid = document.getElementById("voxGrid");
+    if (!grid) return;
+    let activeCount = 0;
+    Array.from(grid.children).forEach(function (el, i) {
+      el.className = "kiger-vox-cell " + (cells[i] !== "empty" ? cells[i] : "");
+      if (cells[i] !== "empty") activeCount++;
+    });
+    const floors = Math.max(1, Number(document.getElementById("voxFloors")?.value) || 1);
+    const rate = Math.max(50, Number(document.getElementById("voxRate")?.value) || 185);
+    const totalSqft = activeCount * 225 * floors;
+    const estCost = totalSqft * rate;
+    const ro = document.getElementById("voxCostReadout");
+    if (ro) ro.textContent = activeCount + " blocks (" + totalSqft.toLocaleString() + " SF) | Est. Bldg: $" + estCost.toLocaleString();
+
+    const dealKey = document.getElementById("kigerSbDealSelect")?.value || "Active Deal";
+    const models = loadJson(VOX_KEY, {});
+    models[dealKey] = { cells: cells.slice(), floors: floors, rate: rate, estCost: estCost };
+    saveJson(VOX_KEY, models);
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("nav.topnav button[data-tab]")) {
+      setTimeout(function () {
+        cleanDealDropdown();
+        bindSandboxMapTools();
+        ensureVoxelBuilder();
+      }, 280);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(function () {
+      cleanDealDropdown();
+      bindSandboxMapTools();
+      ensureVoxelBuilder();
+    }, 500);
   });
 })();
 </script>
