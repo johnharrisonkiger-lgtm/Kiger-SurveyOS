@@ -103,15 +103,19 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
     group.clearLayers();
 
     points.forEach((pt, idx) => {
-      L.circleMarker(pt, {
-        radius: 6,
-        color: "#04121f",
-        weight: 2,
-        fillColor: "#38bdf8",
-        fillOpacity: 1,
-      })
-        .bindTooltip(`P${idx + 1}`, { direction: "top", offset: [0, -6] })
+      const icon = L.divIcon({
+        className: "kiger-pin",
+        html: `<div style="width:14px;height:14px;border-radius:50%;background:#38bdf8;border:2px solid #04121f;box-shadow:0 0 0 2px rgba(56,189,248,0.4);cursor:grab;"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+      });
+      const marker = L.marker(pt, { icon, draggable: true })
+        .bindTooltip(`P${idx + 1} (drag)`, { direction: "top", offset: [0, -8] })
         .addTo(group);
+      marker.on("drag", (ev) => {
+        const ll = (ev.target as L.Marker).getLatLng();
+        setPoints((prev) => prev.map((p, i) => (i === idx ? [ll.lat, ll.lng] : p)));
+      });
     });
 
     if (points.length >= 2) {
