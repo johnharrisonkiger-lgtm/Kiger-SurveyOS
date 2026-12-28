@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kiger Land Studio | Phase 2 Deal Desk</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy: #13294b;
+      --slate: #334155;
+      --muted: #64748b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --green: #047857;
+      --green-bg: #d1fae5;
+      --amber: #92400e;
+      --amber-bg: #fef3c7;
+      --blue: #075985;
+      --blue-bg: #e0f2fe;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: #111827; }
+    header {
+      background: var(--navy); color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .header-right { display: flex; align-items: center; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+    .role-pill {
+      background: rgba(255,255,255,0.16); color: #fff; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    main { max-width: 1280px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+    .card-header h2 { margin: 0; font-size: 18px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .login-box { max-width: 380px; margin: 80px auto; }
+    label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+      font-size: 13px; background: #fff; color: #111827;
+    }
+    button {
+      background: var(--navy); color: #fff; border: 0; padding: 9px 15px;
+      border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.small { padding: 5px 10px; font-size: 12px; background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; font-weight: 600; color: var(--slate); white-space: nowrap; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.blue { background: var(--blue-bg); color: var(--blue); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .search-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .search-bar label { flex: 1; min-width: 260px; }
+    .yield-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 16px;
+      align-items: center; justify-content: space-between; font-size: 13px;
+    }
+    .yield-metric strong { color: var(--navy); font-size: 15px; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+    .status { font-size: 13px; color: var(--green); font-weight: 600; }
+    .status.err { color: var(--red); }
+    .case-box { font-size: 11.5px; line-height: 1.45; }
+    .redacted-banner {
+      background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><strong>Kiger Land Studio</strong> | The Kiger Organization</h1>
+    <div id="user-bar" class="header-right hidden">
+      <span id="role-pill" class="role-pill">ADMIN</span>
+      <span id="user-email"></span>
+      <select id="view-as" title="Preview how subcontractors see the workspace" style="width:auto;padding:4px 8px;font-size:12px;">
+        <option value="actual">View: My Role</option>
+        <option value="subcontractor">Preview: Subcontractor</option>
+      </select>
+      <button class="secondary" type="button" onclick="signOut()">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="auth-view" class="card login-box">
+      <h2 style="margin-top:0;">Sign in to Deal Desk</h2>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
+        <label>Email <input id="email" type="email" autocomplete="email" value="jhkiger@business.unc.edu" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" placeholder="Your Supabase user password" required /></label>
+        <button type="submit" style="width:100%;">Sign In</button>
+        <div id="auth-error" class="status err"></div>
+      </form>
+    </div>
+
+    <div id="app-view" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+      <div id="sub-banner" class="redacted-banner hidden">
+        Subcontractor View Active: Land bids, financing carry, stress-test margins, and organization defaults are redacted. You see site scope, county, acreage, lot count, and hard cost budget only.
+      </div>
+
+      <!-- Property Search Bar (Admin/CM only) -->
+      <div id="search-card" class="card">
+        <h2 style="margin:0 0 4px;">Property Search (Link or Address)</h2>
+        <p class="sub" style="margin-bottom:12px;">Paste a Zillow / Land.com / MLS link or enter a Piedmont Triad address to pre-fill the new deal form below.</p>
+        <div class="search-bar">
+          <label>Listing Link or Street Address
+            <input id="p-search" placeholder="e.g. 120 Oak Ridge Rd, Kernersville, NC or https://www.zillow.com/..." />
+          </label>
+          <button type="button" onclick="parsePropertySearch()">Pre-Fill Deal Form</button>
+          <button type="button" class="secondary" onclick="openExternalMap('gmaps')">Open Google Maps</button>
+          <button type="button" class="secondary" onclick="openExternalMap('onemap')">Open NC OneMap GIS</button>
+        </div>
+        <div id="search-status" class="status" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Pipeline Table -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Active Piedmont Triad Pipeline</h2>
+            <p class="sub" id="status">Loading live deals from Supabase...</p>
+          </div>
+          <button class="secondary" type="button" onclick="loadDeals()">Refresh</button>
+        </div>
+
+        <div id="case-tabs" class="tabs">
+          <button class="tab-btn active" type="button" data-case="base">Base Case</button>
+          <button class="tab-btn" type="button" data-case="downside">Downside Case</button>
+          <button class="tab-btn" type="button" data-case="seller_ask">Seller Ask Stress</button>
+          <button class="tab-btn" type="button" data-case="all">3-Case Side-by-Side</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead id="deals-head"></thead>
+            <tbody id="deals-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin / CM Write Controls -->
+      <div id="write-controls" class="grid-2">
+        <div class="card">
+          <h2 style="margin:0 0 4px;">Add New Deal + Auto Lot Yield</h2>
+          <p class="sub" style="margin-bottom:14px;">Software calculates conceptual lot yield from gross acres, ROW/open-space deduction, and min lot size. Override manually after perc/survey.</p>
+          <form id="deal-form">
+            <div class="form-grid">
+              <label style="grid-column: span 2;">Property Address / Name <input id="d-name" required placeholder="e.g. 120 Oak Ridge Rd, Kernersville" /></label>
+              <label>County
+                <select id="d-county" required>
+                  <option value="Forsyth">Forsyth</option>
+                  <option value="Guilford">Guilford</option>
+                  <option value="Davie">Davie</option>
+                  <option value="Davidson">Davidson</option>
+                  <option value="Alamance">Alamance</option>
+                  <option value="Randolph">Randolph</option>
+                  <option value="Stokes">Stokes</option>
+                  <option value="Other NC">Other NC</option>
+                </select>
+              </label>
+              <label>Record Year <input id="d-year" type="number" value="2026" required /></label>
+              <label>Gross Acres <input id="d-acres" type="number" step="0.01" value="6.4" required /></label>
+              <label>ROW / Open Space (%) <input id="d-row-pct" type="number" step="1" value="20" required /></label>
+              <label>Min Lot Size (ac) <input id="d-min-lot" type="number" step="0.05" value="1.0" required /></label>
+              <label>Manual Lot Override <input id="d-lots" type="number" value="5" required /></label>
+              <label>Desktop Land Bid ($) <input id="d-land" type="number" step="100" value="125000" required /></label>
+              <label>Hard Cost / Lot ($) <input id="d-hard" type="number" step="100" value="24000" required /></label>
+              <label>LTC (%) <input id="d-ltc" type="number" step="0.1" value="65" required /></label>
+              <label>Debt Rate (%) <input id="d-ir" type="number" step="0.01" value="7.5" required /></label>
+              <label>Hold Months <input id="d-hold" type="number" value="12" required /></label>
+            </div>
+
+            <div class="yield-box">
+              <div class="yield-metric">Net Buildable: <strong id="calc-net-acres">5.12 ac</strong></div>
+              <div class="yield-metric">Auto Lot Yield: <strong id="calc-auto-lots">5 lots</strong></div>
+              <label style="flex-direction:row;align-items:center;gap:6px;margin:0;">
+                <input id="use-auto-lots" type="checkbox" checked style="width:auto;" />
+                Use Auto Lot Yield
+              </label>
+            </div>
+
+            <div class="actions">
+              <button type="submit">Add Deal</button>
+              <span id="deal-status" class="status"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 4px;">True Quote Override</h2>
+          <p class="sub" style="margin-bottom:14px;">Overrides the desktop estimate in <code>project_three_case_summary</code>. Locked records are read-only.</p>
+          <form id="quote-form">
+            <div class="form-grid">
+              <label style="grid-column: span 2;">Unlocked Project
+                <select id="q-project" required></select>
+              </label>
+              <label>Category
+                <select id="q-category" required>
+                  <option value="land">Land (land)</option>
+                  <option value="hard_cost">Hard Cost (hard_cost)</option>
+                  <option value="debt_carry">Debt Carry (debt_carry)</option>
+                  <option value="closing_soft">Closing / Soft (closing_soft)</option>
+                </select>
+              </label>
+              <label>True Quote Amount ($) <input id="q-amount" type="number" step="1" required /></label>
+            </div>
+            <div class="actions">
+              <button type="submit">Apply Override</button>
+              <span id="quote-status" class="status"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="org-card" class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div>
+            <h2>Org Defaults Editor</h2>
+            <p class="sub">Global stress assumptions stored in <code>public.org_settings</code>.</p>
+          </div>
+        </div>
+        <form id="org-form">
+          <div class="form-grid">
+            <label>Downside Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
+            <label>Downside Hard Cost % <input id="o-down-hard" type="number" step="0.1" required /></label>
+            <label>Seller Ask Land % <input id="o-ask-land" type="number" step="0.1" required /></label>
+            <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
+            <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
+          </div>
+          <div class="actions">
+            <button type="submit">Save Org Defaults</button>
+            <span id="org-status" class="status"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentDeals = [];
+    let activeWorkspaceId = null;
+    let activeCase = "base";
+    let userRole = "admin";
+    let previewRole = "actual";
+
+    const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
+    const effectiveRole = () => (previewRole === "subcontractor" ? "subcontractor" : userRole);
+
+    function calcCases(d) {
+      const baseLand = Number(d.base_land_cost || 0);
+      const baseHard = Number(d.base_hard_cost || 0);
+      const baseCarry = Number(d.base_carry_cost || 0);
+      const baseSoft = Number(d.base_soft_cost || 0);
+      const baseAllIn = baseLand + baseHard + baseCarry + baseSoft;
+
+      const downHard = baseHard * (1 + Number(d.downside_hard_pct || 0) / 100);
+      const downAllIn = baseLand + downHard + baseCarry + baseSoft;
+
+      const askLand = baseLand * (1 + Number(d.seller_ask_land_pct || 0) / 100);
+      const askAllIn = askLand + baseHard + baseCarry + baseSoft;
+
+      return {
+        base: { land: baseLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: baseAllIn },
+        downside: { land: baseLand, hard: downHard, carrySoft: baseCarry + baseSoft, allIn: downAllIn },
+        seller_ask: { land: askLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: askAllIn },
+      };
+    }
+
+    function updateAutoYield() {
+      const gross = Math.max(0, Number(document.getElementById("d-acres").value) || 0);
+      const rowPct = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0));
+      const minLot = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1);
+      const netAcres = gross * (1 - rowPct / 100);
+      const autoLots = Math.floor(netAcres / minLot);
+
+      document.getElementById("calc-net-acres").textContent = netAcres.toFixed(2) + " ac";
+      document.getElementById("calc-auto-lots").textContent = autoLots + " lot" + (autoLots === 1 ? "" : "s");
+
+      if (document.getElementById("use-auto-lots").checked) {
+        document.getElementById("d-lots").value = autoLots;
+      }
+    }
+
+    function parsePropertySearch() {
+      const raw = document.getElementById("p-search").value.trim();
+      const status = document.getElementById("search-status");
+      if (!raw) {
+        status.className = "status err";
+        status.textContent = "Paste a listing link or enter a street address first.";
+        return;
+      }
+
+      let address = raw;
+      try {
+        if (raw.startsWith("http")) {
+          const u = new URL(raw);
+          const slug = u.pathname.split("/").filter((s) => s && s !== "homedetails" && s !== "property" && !s.endsWith("_zpid"))[0] || "";
+          address = decodeURIComponent(slug).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || raw;
+        }
+      } catch (_) {}
+
+      const countyMap = {
+        forsyth: "Forsyth", "winston salem": "Forsyth", "winston-salem": "Forsyth", kernersville: "Forsyth", clemmons: "Forsyth", tobaccoville: "Forsyth",
+        guilford: "Guilford", greensboro: "Guilford", "high point": "Guilford",
+        davie: "Davie", mocksville: "Davie", "bermuda run": "Davie", advance: "Davie",
+        davidson: "Davidson", lexington: "Davidson", thomasville: "Davidson",
+        alamance: "Alamance", burlington: "Alamance", graham: "Alamance", mebane: "Alamance",
+        randolph: "Randolph", asheboro: "Randolph",
+        stokes: "Stokes", king: "Stokes", walnut: "Stokes"
+      };
+
+      const lower = address.toLowerCase();
+      for (const key in countyMap) {
+        if (lower.includes(key)) {
+          document.getElementById("d-county").value = countyMap[key];
+          break;
+        }
+      }
+
+      document.getElementById("d-name").value = address;
+      status.className = "status";
+      status.textContent = `Pre-filled "${address}" in Add New Deal below. Enter acreage from GIS or listing.`;
+      document.getElementById("d-acres").focus();
+    }
+
+    function openExternalMap(which) {
+      const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC");
+      const url = which === "onemap"
+        ? "https://www.nconemap.gov/"
+        : `https://www.google.com/maps/search/?api=1&query=${q}`;
+      window.open(url, "_blank", "noopener");
+    }
+
+    function applyRoleUI() {
+      const isSub = effectiveRole() === "subcontractor";
+      document.getElementById("role-pill").textContent = effectiveRole().toUpperCase();
+      document.getElementById("sub-banner").classList.toggle("hidden", !isSub);
+      document.getElementById("search-card").classList.toggle("hidden", isSub);
+      document.getElementById("case-tabs").classList.toggle("hidden", isSub);
+      document.getElementById("write-controls").classList.toggle("hidden", isSub);
+      document.getElementById("org-card").classList.toggle("hidden", isSub);
+      renderTable();
+    }
+
+    async function checkSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        document.getElementById("auth-view").classList.add("hidden");
+        document.getElementById("app-view").classList.remove("hidden");
+        document.getElementById("user-bar").classList.remove("hidden");
+        document.getElementById("user-email").textContent = session.user.email;
+
+        const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
+        userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
+        applyRoleUI();
+        loadDeals();
+      } else {
+        document.getElementById("auth-view").classList.remove("hidden");
+        document.getElementById("app-view").classList.add("hidden");
+        document.getElementById("user-bar").classList.add("hidden");
+      }
+    }
+
+    async function signIn(e) {
+      if (e) e.preventDefault();
+      document.getElementById("auth-error").textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        document.getElementById("auth-error").textContent = error.message;
+        return;
+      }
+      checkSession();
+    }
+
+    async function signOut() {
+      await sb.auth.signOut();
+      checkSession();
+    }
+
+    async function loadDeals() {
+      const status = document.getElementById("status");
+      status.textContent = "Loading live deals from Supabase...";
+      const { data, error } = await sb
+        .from("project_three_case_summary")
+        .select("*")
+        .order("record_year", { ascending: false })
+        .order("name", { ascending: true });
+
+      if (error) {
+        status.textContent = "Error: " + error.message;
+        return;
+      }
+      currentDeals = data || [];
+      if (currentDeals.length > 0) {
+        activeWorkspaceId = currentDeals[0].workspace_id;
+        fillOrgForm(currentDeals[0]);
+      } else {
+        const { data: ws } = await sb.from("workspaces").select("id").limit(1);
+        if (ws && ws[0]) activeWorkspaceId = ws[0].id;
+      }
+      status.textContent = `Showing ${currentDeals.length} deal(s) from project_three_case_summary.`;
+      renderTable();
+      fillProjectDropdown();
+    }
+
+    function fillOrgForm(d) {
+      document.getElementById("o-down-lot").value = d.downside_lot_pct ?? 0;
+      document.getElementById("o-down-hard").value = d.downside_hard_pct ?? 0;
+      document.getElementById("o-ask-land").value = d.seller_ask_land_pct ?? 0;
+      document.getElementById("o-margin").value = d.target_margin_pct ?? 0;
+      document.getElementById("o-dscr").value = d.min_dscr ?? 1.25;
+    }
+
+    function fillProjectDropdown() {
+      const sel = document.getElementById("q-project");
+      const unlocked = currentDeals.filter((d) => !d.is_locked);
+      sel.innerHTML = unlocked.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+    }
+
+    function renderTable() {
+      const thead = document.getElementById("deals-head");
+      const tbody = document.getElementById("deals-body");
+      const isSub = effectiveRole() === "subcontractor";
+
+      if (isSub) {
+        thead.innerHTML = `
+          <tr>
+            <th>Property</th>
+            <th>County</th>
+            <th>Year</th>
+            <th>Acres / Lots</th>
+            <th class="num">Hard Cost Budget</th>
+            <th>Status</th>
+          </tr>`;
+        tbody.innerHTML = currentDeals.map((d) => {
+          const c = calcCases(d);
+          const yr = cleanYear(d.record_year);
+          const yearBadge = d.is_locked
+            ? `<span class="badge amber">CY ${yr} Locked</span>`
+            : `<span class="badge blue">CY ${yr}</span>`;
+          return `
+            <tr>
+              <td><strong>${d.name}</strong></td>
+              <td>${d.county}</td>
+              <td>${yearBadge}</td>
+              <td>${d.acres} ac / ${d.lots} lots</td>
+              <td class="num"><strong>${fmt(c.base.hard)}</strong></td>
+              <td><span class="badge green">Scope Open</span></td>
+            </tr>`;
+        }).join("");
+        return;
+      }
+
+      thead.innerHTML = `
+        <tr>
+          <th>Property</th>
+          <th>County</th>
+          <th>Year</th>
+          <th>Acres / Lots</th>
+          <th class="num">Land</th>
+          <th class="num">Hard Cost</th>
+          <th class="num">Carry + Soft</th>
+          <th class="num">All-In Cost</th>
+          <th class="num">Stress Check</th>
+          <th>Action</th>
+        </tr>`;
+
+      tbody.innerHTML = currentDeals.map((d) => {
+        const c = calcCases(d);
+        const yr = cleanYear(d.record_year);
+        const yearBadge = d.is_locked
+          ? `<span class="badge amber">CY ${yr} Locked</span>`
+          : `<span class="badge blue">CY ${yr}</span>`;
+        const actionBtn = d.is_locked
+          ? `<button class="small" type="button" disabled title="Locked record">Locked</button>`
+          : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+
+        if (activeCase === "all") {
+          return `
+            <tr>
+              <td><strong>${d.name}</strong></td>
+              <td>${d.county}</td>
+              <td>${yearBadge}</td>
+              <td>${d.acres} ac / ${d.lots} lots</td>
+              <td class="num">${fmt(c.base.land)}</td>
+              <td class="num">${fmt(c.base.hard)}</td>
+              <td class="num">${fmt(c.base.carrySoft)}</td>
+              <td class="num"><strong>${fmt(c.base.allIn)}</strong></td>
+              <td class="num case-box">
+                <div><strong>Downside:</strong> ${fmt(c.downside.allIn)}</div>
+                <div><strong>Ask Stress:</strong> ${fmt(c.seller_ask.allIn)}</div>
+              </td>
+              <td>${actionBtn}</td>
+            </tr>`;
+        }
+
+        const picked = c[activeCase];
+        const delta = picked.allIn - c.base.allIn;
+        const deltaHtml = delta === 0
+          ? `<span class="badge green">Baseline</span>`
+          : `<span class="badge red">+${fmt(delta)} vs Base</span>`;
+
+        return `
+          <tr>
+            <td><strong>${d.name}</strong></td>
+            <td>${d.county}</td>
+            <td>${yearBadge}</td>
+            <td>${d.acres} ac / ${d.lots} lots</td>
+            <td class="num">${fmt(picked.land)}</td>
+            <td class="num">${fmt(picked.hard)}</td>
+            <td class="num">${fmt(picked.carrySoft)}</td>
+            <td class="num"><strong>${fmt(picked.allIn)}</strong></td>
+            <td class="num">${deltaHtml}</td>
+            <td>${actionBtn}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    function prefillQuote(projectId) {
+      document.getElementById("q-project").value = projectId;
+      document.getElementById("q-amount").focus();
+      document.getElementById("quote-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    document.getElementById("login-form").addEventListener("submit", signIn);
+    document.getElementById("view-as").addEventListener("change", (e) => {
+      previewRole = e.target.value;
+      applyRoleUI();
+    });
+
+    ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateAutoYield);
+      document.getElementById(id).addEventListener("change", updateAutoYield);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCase = btn.dataset.case;
+        renderTable();
+      });
+    });
+
+    document.getElementById("deal-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      updateAutoYield();
+      const status = document.getElementById("deal-status");
+      status.className = "status";
+      status.textContent = "Saving...";
+      const { error } = await sb.from("projects").insert([{
+        workspace_id: activeWorkspaceId,
+        name: document.getElementById("d-name").value.trim(),
+        county: document.getElementById("d-county").value,
+        record_year: Number(document.getElementById("d-year").value),
+        is_locked: false,
+        acres: Number(document.getElementById("d-acres").value),
+        lots: Number(document.getElementById("d-lots").value),
+        desktop_land_bid: Number(document.getElementById("d-land").value),
+        desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
+        ltc_pct: Number(document.getElementById("d-ltc").value),
+        debt_ir_pct: Number(document.getElementById("d-ir").value),
+        hold_months: Number(document.getElementById("d-hold").value),
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Deal added!";
+      e.target.reset();
+      updateAutoYield();
+      await loadDeals();
+    });
+
+    document.getElementById("quote-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("quote-status");
+      status.className = "status";
+      status.textContent = "Applying...";
+      const project_id = document.getElementById("q-project").value;
+      const category = document.getElementById("q-category").value;
+      const true_quote_amount = Number(document.getElementById("q-amount").value);
+
+      const targetDeal = currentDeals.find((d) => d.project_id === project_id);
+      if (!targetDeal || targetDeal.is_locked) {
+        status.className = "status err";
+        status.textContent = "Cannot override a locked record.";
+        return;
+      }
+
+      await sb.from("project_quotes")
+        .update({ is_active_override: false })
+        .eq("project_id", project_id)
+        .eq("category", category);
+
+      const { error } = await sb.from("project_quotes").insert([{
+        project_id,
+        category,
+        true_quote_amount,
+        is_active_override: true
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Override applied!";
+      document.getElementById("q-amount").value = "";
+      await loadDeals();
+    });
+
+    document.getElementById("org-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("org-status");
+      status.className = "status";
+      status.textContent = "Updating...";
+      const { error } = await sb.from("org_settings").update({
+        downside_lot_pct: Number(document.getElementById("o-down-lot").value),
+        downside_hard_pct: Number(document.getElementById("o-down-hard").value),
+        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value),
+        target_margin_pct: Number(document.getElementById("o-margin").value),
+        min_dscr: Number(document.getElementById("o-dscr").value),
+      }).eq("workspace_id", activeWorkspaceId);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Defaults saved!";
+      await loadDeals();
+    });
+
+    updateAutoYield();
+    checkSession();
+  </script>
+</body>
+</html>
