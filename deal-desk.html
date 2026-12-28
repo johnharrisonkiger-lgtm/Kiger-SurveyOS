@@ -45,6 +45,10 @@
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
     .card-header h2 { margin: 0; font-size: 18px; }
     .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .stamp {
+      margin-top: 8px; padding: 8px 12px; border-radius: 6px;
+      background: #f8fafc; border: 1px solid var(--border); color: var(--slate); font-size: 12px;
+    }
     .login-box { max-width: 380px; margin: 80px auto; }
     label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
     input, select {
@@ -89,6 +93,7 @@
       background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d;
       padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
     }
+    footer { max-width: 1280px; margin: 0 auto 28px; padding: 0 20px; color: var(--muted); font-size: 12px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -142,6 +147,9 @@
         </div>
         <div id="search-status" class="status" style="margin-top:8px;"></div>
         <div id="gis-map"></div>
+        <div class="stamp">
+          <strong>Illustrative Concept Only - Not a Survey.</strong> Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit.
+        </div>
       </div>
 
       <!-- Pipeline Table -->
@@ -151,7 +159,12 @@
             <h2>Active Piedmont Triad Pipeline</h2>
             <p class="sub" id="status">Loading live deals from Supabase...</p>
           </div>
-          <button class="secondary" type="button" onclick="loadDeals()">Refresh</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="secondary small" type="button" onclick="exportSnapshot()">Export JSON</button>
+            <button class="secondary small" type="button" onclick="document.getElementById('import-file').click()">Import JSON</button>
+            <input id="import-file" type="file" accept="application/json" class="hidden" onchange="importSnapshot(event)" />
+            <button class="secondary small" type="button" onclick="loadDeals()">Refresh</button>
+          </div>
         </div>
 
         <div id="case-tabs" class="tabs">
@@ -169,7 +182,7 @@
         </div>
       </div>
 
-      <!-- Phase 3: Site Notes & Subcontractor Bids (Visible to ALL roles) -->
+      <!-- Site Notes & Subcontractor Bids (Visible to ALL roles) -->
       <div id="notes-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <div>
@@ -214,10 +227,11 @@
                 <th>Note / Field Update</th>
                 <th class="num">Bid Amount</th>
                 <th>Logged By</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="notes-body">
-              <tr><td colspan="5" style="color:var(--muted);">Loading notes...</td></tr>
+              <tr><td colspan="6" style="color:var(--muted);">Loading notes...</td></tr>
             </tbody>
           </table>
         </div>
@@ -328,6 +342,10 @@
     </div>
   </main>
 
+  <footer>
+    Provenance: Parcels via NC OneMap ArcGIS REST | Imagery via Esri | Snapshot backups are local JSON exports (Desktop Est. Only).
+  </footer>
+
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
@@ -336,6 +354,7 @@
     let currentDeals = [];
     let currentNotes = [];
     let currentUserEmail = "";
+    let currentUserId = "";
     let activeWorkspaceId = null;
     let activeCase = "base";
     let userRole = "admin";
@@ -363,6 +382,62 @@
       perc_soil: '<span class="badge amber">Perc / Soil</span>',
       issue: '<span class="badge red">Flag</span>'
     }[t] || `<span class="badge blue">${t}</span>`);
+
+    function exportSnapshot() {
+      const payload = {
+        exported_at: new Date().toISOString(),
+        workspace_id: activeWorkspaceId,
+        deals: currentDeals,
+        notes: currentNotes
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kiger-land-studio-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importSnapshot(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const status = document.getElementById("status");
+      try {
+        const parsed = JSON.parse(await file.text());
+        const deals = Array.isArray(parsed.deals) ? parsed.deals : [];
+        if (!deals.length || !activeWorkspaceId) {
+          status.textContent = "Snapshot had no deals to import.";
+          return;
+        }
+        const rows = deals.map((d) => ({
+          workspace_id: activeWorkspaceId,
+          name: d.name,
+          county: d.county || "Forsyth",
+          record_year: Number(cleanYear(d.record_year)) || 2026,
+          is_locked: Boolean(d.is_locked),
+          source_type: "manual",
+          acres: Number(d.acres) || 1,
+          lots: Number(d.lots) || 1,
+          desktop_land_bid: Number(d.base_land_cost) || 100000,
+          desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000,
+          ltc_pct: 65,
+          debt_ir_pct: 7.5,
+          hold_months: 12
+        }));
+        const { error } = await sb.from("projects").insert(rows);
+        if (error) {
+          status.textContent = "Import error: " + error.message;
+          return;
+        }
+        status.textContent = `Imported ${rows.length} snapshot deal(s).`;
+        await loadDeals();
+      } catch (err) {
+        status.textContent = "Invalid JSON file.";
+      } finally {
+        event.target.value = "";
+      }
+    }
 
     function initGISMap() {
       if (gisMap || typeof L === "undefined") return;
@@ -530,6 +605,7 @@
       const { data: { session } } = await sb.auth.getSession();
       if (session) {
         currentUserEmail = session.user.email;
+        currentUserId = session.user.id;
         document.getElementById("auth-view").classList.add("hidden");
         document.getElementById("app-view").classList.remove("hidden");
         document.getElementById("user-bar").classList.remove("hidden");
@@ -612,6 +688,19 @@
       sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
     }
 
+    async function deleteNote(noteId) {
+      const { error } = await sb.from("project_notes").delete().eq("id", noteId);
+      const status = document.getElementById("note-status");
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.className = "status";
+      status.textContent = "Note deleted.";
+      await loadNotes();
+    }
+
     async function loadNotes() {
       const tbody = document.getElementById("notes-body");
       if (!tbody) return;
@@ -622,23 +711,31 @@
         .limit(50);
 
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Run the 15_source_type_default_and_notes SQL snippet in Supabase to enable notes (${error.message}).</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Run the 15_source_type_default_and_notes SQL snippet in Supabase to enable notes (${error.message}).</td></tr>`;
         return;
       }
       currentNotes = data || [];
       if (!currentNotes.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No site notes logged yet. Post the first one above.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No site notes logged yet. Post the first one above.</td></tr>`;
         return;
       }
       const dealNames = Object.fromEntries(currentDeals.map((d) => [d.project_id, d.name]));
-      tbody.innerHTML = currentNotes.map((n) => `
-        <tr>
-          <td><strong>${dealNames[n.project_id] || "Parcel"}</strong></td>
-          <td>${noteTypeLabel(n.note_type)}</td>
-          <td>${n.note_text}</td>
-          <td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td>
-          <td style="font-size:12px;color:var(--muted);">${n.author_email || "Member"}<br/>${new Date(n.created_at).toLocaleDateString()}</td>
-        </tr>`).join("");
+      const canDeleteAny = userRole === "admin" || userRole === "owner";
+      tbody.innerHTML = currentNotes.map((n) => {
+        const allowDelete = canDeleteAny || n.author_id === currentUserId;
+        const delBtn = allowDelete
+          ? `<button class="small" type="button" onclick="deleteNote('${n.id}')">Delete</button>`
+          : `<span style="color:var(--muted);font-size:12px;">-</span>`;
+        return `
+          <tr>
+            <td><strong>${dealNames[n.project_id] || "Parcel"}</strong></td>
+            <td>${noteTypeLabel(n.note_type)}</td>
+            <td>${n.note_text}</td>
+            <td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td>
+            <td style="font-size:12px;color:var(--muted);">${n.author_email || "Member"}<br/>${new Date(n.created_at).toLocaleDateString()}</td>
+            <td>${delBtn}</td>
+          </tr>`;
+      }).join("");
     }
 
     function renderTable() {
@@ -777,114 +874,3 @@
         workspace_id: activeWorkspaceId,
         name: document.getElementById("d-name").value.trim(),
         county: document.getElementById("d-county").value,
-        record_year: Number(document.getElementById("d-year").value),
-        is_locked: false,
-        source_type: document.getElementById("d-source").value || "manual",
-        acres: Number(document.getElementById("d-acres").value),
-        lots: rawLots > 0 ? rawLots : 1,
-        desktop_land_bid: Number(document.getElementById("d-land").value),
-        desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
-        ltc_pct: Number(document.getElementById("d-ltc").value),
-        debt_ir_pct: Number(document.getElementById("d-ir").value),
-        hold_months: Number(document.getElementById("d-hold").value),
-      }]);
-      if (error) {
-        status.className = "status err";
-        status.textContent = error.message;
-        return;
-      }
-      status.textContent = "Deal added!";
-      e.target.reset();
-      document.getElementById("d-source").value = "manual";
-      updateAutoYield();
-      await loadDeals();
-    });
-
-    document.getElementById("note-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const status = document.getElementById("note-status");
-      status.className = "status";
-      status.textContent = "Posting...";
-      const bidRaw = document.getElementById("n-bid").value.trim();
-      const { error } = await sb.from("project_notes").insert([{
-        workspace_id: activeWorkspaceId,
-        project_id: document.getElementById("n-project").value,
-        author_email: currentUserEmail,
-        note_type: document.getElementById("n-type").value,
-        bid_amount: bidRaw ? Number(bidRaw) : null,
-        note_text: document.getElementById("n-text").value.trim()
-      }]);
-      if (error) {
-        status.className = "status err";
-        status.textContent = error.message;
-        return;
-      }
-      status.textContent = "Note posted!";
-      document.getElementById("n-bid").value = "";
-      document.getElementById("n-text").value = "";
-      await loadNotes();
-    });
-
-    document.getElementById("quote-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const status = document.getElementById("quote-status");
-      status.className = "status";
-      status.textContent = "Applying...";
-      const project_id = document.getElementById("q-project").value;
-      const category = document.getElementById("q-category").value;
-      const true_quote_amount = Number(document.getElementById("q-amount").value);
-
-      const targetDeal = currentDeals.find((d) => d.project_id === project_id);
-      if (!targetDeal || targetDeal.is_locked) {
-        status.className = "status err";
-        status.textContent = "Cannot override a locked record.";
-        return;
-      }
-
-      await sb.from("project_quotes")
-        .update({ is_active_override: false })
-        .eq("project_id", project_id)
-        .eq("category", category);
-
-      const { error } = await sb.from("project_quotes").insert([{
-        project_id,
-        category,
-        true_quote_amount,
-        is_active_override: true
-      }]);
-      if (error) {
-        status.className = "status err";
-        status.textContent = error.message;
-        return;
-      }
-      status.textContent = "Override applied!";
-      document.getElementById("q-amount").value = "";
-      await loadDeals();
-    });
-
-    document.getElementById("org-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const status = document.getElementById("org-status");
-      status.className = "status";
-      status.textContent = "Updating...";
-      const { error } = await sb.from("org_settings").update({
-        downside_lot_pct: Number(document.getElementById("o-down-lot").value),
-        downside_hard_pct: Number(document.getElementById("o-down-hard").value),
-        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value),
-        target_margin_pct: Number(document.getElementById("o-margin").value),
-        min_dscr: Number(document.getElementById("o-dscr").value),
-      }).eq("workspace_id", activeWorkspaceId);
-      if (error) {
-        status.className = "status err";
-        status.textContent = error.message;
-        return;
-      }
-      status.textContent = "Defaults saved!";
-      await loadDeals();
-    });
-
-    updateAutoYield();
-    checkSession();
-  </script>
-</body>
-</html>
