@@ -247,7 +247,6 @@
         </div>
       </div>
 
-      <!-- Dual-Mode Site Designer & NC 15A NCAC 18E Septic / County Cap Audit -->
       <div id="designer-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Site Designer &amp; County Rule Audit</h2>
@@ -319,7 +318,6 @@
         </div>
       </div>
 
-      <!-- Poorvu Deal Thesis & Hidden Risk Matrix -->
       <div id="thesis-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Deal Thesis (Poorvu) &amp; Risk Matrix</h2>
@@ -378,7 +376,6 @@
         </form>
       </div>
 
-      <!-- Role-Scoped Deal-Room Brief Generator -->
       <div id="brief-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Curated Deal-Room Brief</h2>
@@ -555,10 +552,54 @@
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
     let fundingDrawsByProject = {}, intelByProject = {}, thesisByProject = {};
     let designerMode = "auto";
+    let currentDeals = [], currentNotes = [], currentUserEmail = "", currentUserId = "";
+    let activeWorkspaceId = null, activeCase = "base", userRole = "admin", previewRole = "actual";
+    let gisMap = null, gisMarker = null;
+    const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
 
     const keyFor = (prefix) => `kls_${prefix}_${activeWorkspaceId || "default"}`;
     const loadObj = (prefix) => { try { return JSON.parse(localStorage.getItem(keyFor(prefix)) || "{}"); } catch (_) { return {}; } };
     const saveObj = (prefix, obj) => { try { localStorage.setItem(keyFor(prefix), JSON.stringify(obj)); } catch (_) {} };
+    const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
+    const effectiveRole = () => (previewRole === "subcontractor" ? "subcontractor" : userRole);
+
+    function showAuthError(msg) { const el = document.getElementById("auth-error"); if (el) el.textContent = msg || ""; }
+    window.addEventListener("error", (ev) => {
+      const msg = ev && ev.message ? ev.message : "";
+      if (msg.includes("message port") || msg.includes("FrameDoesNotExist")) return;
+      showAuthError(msg);
+    });
+    window.addEventListener("unhandledrejection", (ev) => {
+      const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "";
+      if (reason) showAuthError(reason);
+    });
+
+    let sb = null;
+    function initSupabase() {
+      if (sb) return sb;
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        showAuthError("Supabase SDK failed to load.");
+        return null;
+      }
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+      });
+      sb.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || !session) {
+          renderLoggedOut();
+        } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          renderSession(session);
+        }
+      });
+      return sb;
+    }
+
+    function renderLoggedOut() {
+      document.getElementById("auth-view").classList.remove("hidden");
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("user-bar").classList.add("hidden");
+    }
 
     function loadFavoriteCountiesLocal() {
       try {
@@ -613,31 +654,6 @@
       renderFavoriteChips();
     }
 
-    function showAuthError(msg) { const el = document.getElementById("auth-error"); if (el) el.textContent = msg || ""; }
-    window.addEventListener("error", (ev) => {
-      const msg = ev && ev.message ? ev.message : "";
-      if (msg.includes("message port") || msg.includes("FrameDoesNotExist")) return;
-      showAuthError(msg);
-    });
-
-    let sb = null;
-    try {
-      if (window.supabase && typeof window.supabase.createClient === "function") {
-        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-        });
-      }
-    } catch (err) { showAuthError(err.message || String(err)); }
-
-    let currentDeals = [], currentNotes = [], currentUserEmail = "", currentUserId = "";
-    let activeWorkspaceId = null, activeCase = "base", userRole = "admin", previewRole = "actual";
-    let gisMap = null, gisMarker = null;
-    const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
-
-    const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-    const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
-    const effectiveRole = () => (previewRole === "subcontractor" ? "subcontractor" : userRole);
-
     const noteTypeLabel = (t) => ({
       site_note: '<span class="badge blue">Site Note</span>',
       sub_bid: '<span class="badge green">Sub Bid</span>',
@@ -658,23 +674,24 @@
       };
     }
 
+    function bucketNetOwed(draws, bucket) {
+      const owed = draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
+      const paid = draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+      return Math.max(0, owed - paid);
+    }
+
+    function activeDeal() {
+      const pid = document.getElementById("uw-deal")?.value;
+      return currentDeals.find((d) => d.project_id === pid) || currentDeals[0] || null;
+    }
+
     function syncAllDealSelectors(pid) {
       if (!pid) return;
       ["uw-deal", "fs-deal", "in-deal", "th-deal"].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.value !== pid) el.value = pid;
       });
-      renderUnderwriting();
-      renderFundingStack();
-      renderIntel();
-      renderThesis();
-      renderSiteDesigner();
-      renderBrief();
-    }
-
-    function activeDeal() {
-      const pid = document.getElementById("uw-deal")?.value;
-      return currentDeals.find((d) => d.project_id === pid) || currentDeals[0] || null;
+      renderUnderwriting(); renderFundingStack(); renderIntel(); renderThesis(); renderSiteDesigner(); renderBrief();
     }
 
     function setDesignerMode(mode) {
@@ -685,8 +702,7 @@
     }
 
     function renderSiteDesigner() {
-      const d = activeDeal();
-      if (!d) return;
+      const d = activeDeal(); if (!d) return;
       const roadLf = Math.max(0, Number(document.getElementById("sd-road-lf").value) || 0);
       const slope = Number(document.getElementById("sd-slope").value) || 0;
       const culverts = Math.max(0, Number(document.getElementById("sd-culverts").value) || 0);
@@ -694,31 +710,23 @@
       const dieselPct = Number(document.getElementById("sd-diesel").value) || 0;
       const bufferFt = Number(document.getElementById("sd-buffer").value) || 50;
       const ssurgoFlag = document.getElementById("lyr-ssurgo")?.checked;
-
-      const mult = (designerMode === "auto" ? 0.92 : 1.0) * (1 + dieselPct / 100);
-      const roadCost = (roadLf * 115 + culverts * 8500) * mult;
+      const roadCost = (roadLf * 115 + culverts * 8500) * (designerMode === "auto" ? 0.92 : 1.0) * (1 + dieselPct / 100);
       const lots = Math.max(1, Number(d.lots) || 1);
-      const trigger = lots > minorCap ? "Major Subdiv" : "Minor Subdiv";
-      const slopeWarn = slope > 12 ? "Slope >12%" : (bufferFt < 50 ? "Buffer <50ft" : (ssurgoFlag ? "SSURGO Audit" : "Clear"));
-
       document.getElementById("sd-road-cost").textContent = fmt(roadCost);
       document.getElementById("sd-septic-zones").textContent = `${lots} Primary + ${lots} Rep`;
-      document.getElementById("sd-trigger").textContent = trigger;
-      document.getElementById("sd-gate").textContent = slopeWarn;
+      document.getElementById("sd-trigger").textContent = lots > minorCap ? "Major Subdiv" : "Minor Subdiv";
+      document.getElementById("sd-gate").textContent = slope > 12 ? "Slope >12%" : (bufferFt < 50 ? "Buffer <50ft" : (ssurgoFlag ? "SSURGO Audit" : "Clear"));
     }
 
     function renderThesis() {
-      const d = activeDeal();
-      if (!d) return;
+      const d = activeDeal(); if (!d) return;
       const rec = thesisByProject[d.project_id] || {};
       document.getElementById("th-prop").value = rec.prop || "";
       document.getElementById("th-cap").value = rec.cap || "";
       document.getElementById("th-players").value = rec.players || "";
       document.getElementById("th-ext").value = rec.ext || "";
       document.getElementById("th-status").textContent = "";
-
-      const c = calcCases(d);
-      const lots = Math.max(1, Number(d.lots) || 1);
+      const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1);
       const risks = [
         ["Perc / Rock Shelf (18E)", "High", Math.round(c.base.hard * 0.15), "Option period + licensed soil scientist auger"],
         ["Minor/Major Sub Cap", lots > 5 ? "Med" : "Low", lots > 5 ? 45000 : 0, "Confirm county/ETJ road & stormwater rules"],
@@ -730,79 +738,50 @@
     }
 
     function saveThesis() {
-      const d = activeDeal();
-      if (!d) return;
+      const d = activeDeal(); if (!d) return;
       thesisByProject[d.project_id] = {
-        prop: document.getElementById("th-prop").value.trim(),
-        cap: document.getElementById("th-cap").value.trim(),
-        players: document.getElementById("th-players").value.trim(),
-        ext: document.getElementById("th-ext").value.trim()
+        prop: document.getElementById("th-prop").value.trim(), cap: document.getElementById("th-cap").value.trim(),
+        players: document.getElementById("th-players").value.trim(), ext: document.getElementById("th-ext").value.trim()
       };
       saveObj("thesis", thesisByProject);
       document.getElementById("th-status").textContent = "Thesis saved!";
     }
 
     function renderBrief() {
-      const d = activeDeal();
-      const out = document.getElementById("brief-out");
+      const d = activeDeal(), out = document.getElementById("brief-out");
       if (!d || !out) return;
       const role = document.getElementById("br-role")?.value || "developer";
-      const c = calcCases(d);
-      const draws = fundingDrawsByProject[d.project_id] || [];
-      const owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) =>
-        s + Math.max(0, draws.filter((x) => x.bucket === b && x.status === "owed").reduce((a, x) => a + Number(x.amount || 0), 0)
-          - draws.filter((x) => x.bucket === b && x.status === "paid").reduce((a, x) => a + Number(x.amount || 0), 0)), 0);
+      const c = calcCases(d), draws = fundingDrawsByProject[d.project_id] || [];
+      const owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) => s + bucketNetOwed(draws, b), 0);
       const stamp = "Stamp: Illustrative Concept Only - Not a Survey.";
-
-      if (role === "sub") {
-        out.textContent = `${d.name} (${d.county}) | ${d.acres} ac / ${d.lots} lots | Hard Budget: ${fmt(c.base.hard)} | ${stamp}`;
-      } else if (role === "field") {
-        out.textContent = `${d.name} (${d.county}) | Road LF: ${document.getElementById("sd-road-lf").value} | Slope: ${document.getElementById("sd-slope").value}% | Hard: ${fmt(c.base.hard)} | ${stamp}`;
-      } else if (role === "lender") {
-        out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Owed Stack: ${fmt(owed)} | ${stamp}`;
-      } else if (role === "lp") {
-        out.textContent = `${d.name} (${d.county}) | Base All-In: ${fmt(c.base.allIn)} | Upside All-In: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
-      } else {
-        out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Upside: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
-      }
+      if (role === "sub") out.textContent = `${d.name} (${d.county}) | ${d.acres} ac / ${d.lots} lots | Hard Budget: ${fmt(c.base.hard)} | ${stamp}`;
+      else if (role === "field") out.textContent = `${d.name} (${d.county}) | Road LF: ${document.getElementById("sd-road-lf").value} | Slope: ${document.getElementById("sd-slope").value}% | Hard: ${fmt(c.base.hard)} | ${stamp}`;
+      else if (role === "lender") out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Owed Stack: ${fmt(owed)} | ${stamp}`;
+      else if (role === "lp") out.textContent = `${d.name} (${d.county}) | Base All-In: ${fmt(c.base.allIn)} | Upside All-In: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
+      else out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Upside: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
     }
 
-    function copyBrief() {
-      const txt = document.getElementById("brief-out")?.textContent || "";
-      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
-    }
-
-    function toggleAgentDrawer() {
-      document.getElementById("agent-drawer").classList.toggle("hidden");
-    }
+    function copyBrief() { const txt = document.getElementById("brief-out")?.textContent || ""; if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {}); }
+    function toggleAgentDrawer() { document.getElementById("agent-drawer").classList.toggle("hidden"); }
 
     function runAgentPreset(kind) {
-      const d = activeDeal();
-      const out = document.getElementById("agent-out");
-      if (!d) return;
+      const d = activeDeal(), out = document.getElementById("agent-out"); if (!d) return;
       if (kind === "stress") {
-        document.getElementById("o-down-hard").value = 15;
-        document.getElementById("sd-diesel").value = 10;
+        document.getElementById("o-down-hard").value = 15; document.getElementById("sd-diesel").value = 10;
         activeCase = "downside";
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.case === "downside"));
-        renderTable();
-        out.textContent = `Applied +15% Conservative hard cost & +10% diesel index to ${d.name}.`;
+        document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.classList.toggle("active", b.dataset.case === "downside"));
+        renderTable(); out.textContent = `Applied +15% Conservative hard cost & +10% diesel index to ${d.name}.`;
       } else {
-        document.getElementById("sd-diesel").value = 0;
-        document.getElementById("sd-slope").value = 6;
-        renderSiteDesigner();
-        out.textContent = `Reset site designer indices for ${d.name}.`;
+        document.getElementById("sd-diesel").value = 0; document.getElementById("sd-slope").value = 6;
+        renderSiteDesigner(); out.textContent = `Reset site designer indices for ${d.name}.`;
       }
     }
 
-    function setAltitude(zoom) {
-      if (gisMap) gisMap.setZoom(zoom);
-    }
+    function setAltitude(zoom) { if (gisMap) gisMap.setZoom(zoom); }
 
     function renderIntel() {
-      const sel = document.getElementById("in-deal");
-      if (!sel || !currentDeals.length) return;
-      const rec = intelByProject[sel.value] || {};
+      const d = activeDeal(); if (!d) return;
+      const rec = intelByProject[d.project_id] || {};
       document.getElementById("in-zoning").value = rec.zoning || "clear";
       document.getElementById("in-velocity").value = rec.velocity || "normal";
       document.getElementById("in-catalyst").value = rec.catalyst || "";
@@ -810,16 +789,9 @@
       document.getElementById("in-status").textContent = "";
     }
 
-    function bucketNetOwed(draws, bucket) {
-      const owed = draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
-      const paid = draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
-      return Math.max(0, owed - paid);
-    }
-
     function renderFundingStack() {
-      const sel = document.getElementById("fs-deal"), tbody = document.getElementById("fs-body");
-      if (!sel || !tbody || !currentDeals.length) return;
-      const d = currentDeals.find((x) => x.project_id === sel.value) || currentDeals[0];
+      const d = activeDeal(), tbody = document.getElementById("fs-body");
+      if (!d || !tbody) return;
       const draws = fundingDrawsByProject[d.project_id] || [];
       const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry");
       const paidTotal = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
@@ -838,11 +810,8 @@
 
     function deleteDraw(projectId, idx) {
       const list = fundingDrawsByProject[projectId] || [];
-      list.splice(idx, 1);
-      fundingDrawsByProject[projectId] = list;
-      saveObj("draws", fundingDrawsByProject);
-      renderFundingStack();
-      renderBrief();
+      list.splice(idx, 1); fundingDrawsByProject[projectId] = list;
+      saveObj("draws", fundingDrawsByProject); renderFundingStack(); renderBrief();
     }
 
     function renderUnderwriting() {
@@ -877,21 +846,15 @@
     }
 
     function exportSnapshot() {
-      const payload = {
-        exported_at: new Date().toISOString(), workspace_id: activeWorkspaceId,
-        favorite_counties: favoriteCounties, funding_draws: fundingDrawsByProject,
-        submarket_intel: intelByProject, thesis: thesisByProject, deals: currentDeals, notes: currentNotes
-      };
+      const payload = { exported_at: new Date().toISOString(), workspace_id: activeWorkspaceId, favorite_counties: favoriteCounties, funding_draws: fundingDrawsByProject, submarket_intel: intelByProject, thesis: thesisByProject, deals: currentDeals, notes: currentNotes };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
+      const url = URL.createObjectURL(blob); const a = document.createElement("a");
       a.href = url; a.download = `kiger-land-studio-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
       a.click(); URL.revokeObjectURL(url);
     }
 
     async function importSnapshot(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file || !sb) return;
+      const file = event.target.files && event.target.files[0]; if (!file || !sb) return;
       try {
         const parsed = JSON.parse(await file.text());
         if (parsed.funding_draws) { fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws }; saveObj("draws", fundingDrawsByProject); }
@@ -903,8 +866,7 @@
             workspace_id: activeWorkspaceId, name: d.name, county: d.county || "Forsyth",
             record_year: Number(cleanYear(d.record_year)) || 2026, is_locked: Boolean(d.is_locked),
             source_type: "manual", acres: Number(d.acres) || 1, lots: Number(d.lots) || 1,
-            desktop_land_bid: Number(d.base_land_cost) || 100000,
-            desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000,
+            desktop_land_bid: Number(d.base_land_cost) || 100000, desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000,
             ltc_pct: 65, debt_ir_pct: 7.5, hold_months: 12
           })));
           await loadDeals();
@@ -982,4 +944,240 @@
     }
 
     async function parsePropertySearch() {
-      const raw = document.getElementById("
+      const raw = document.getElementById("p-search").value.trim(); if (!raw) return;
+      let address = raw, isLink = false;
+      if (raw.startsWith("http")) {
+        isLink = true;
+        const slug = new URL(raw).pathname.split("/").filter((s) => s && s !== "homedetails" && s !== "property" && !s.endsWith("_zpid"))[0] || "";
+        address = decodeURIComponent(slug).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || raw;
+      }
+      document.getElementById("d-name").value = address; document.getElementById("d-source").value = isLink ? "listing_link" : "gis_parcel";
+      try {
+        const hits = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address + ", NC")}`)).json();
+        if (hits && hits[0] && gisMap) {
+          const ll = [Number(hits[0].lat), Number(hits[0].lon)]; gisMap.setView(ll, 16);
+          if (gisMarker) gisMap.removeLayer(gisMarker);
+          gisMarker = L.marker(ll).addTo(gisMap).bindPopup(`<strong>${address}</strong>`).openPopup();
+        }
+      } catch (_) {}
+    }
+
+    function openExternalMap(which) {
+      const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC");
+      const url = which === "deeds" ? "https://www.nconemap.gov/" : which === "fema" ? "https://msc.fema.gov/portal/home" : `https://www.google.com/maps/search/?api=1&query=${q}`;
+      window.open(url, "_blank", "noopener");
+    }
+
+    function applyRoleUI() {
+      const isSub = effectiveRole() === "subcontractor";
+      document.getElementById("role-pill").textContent = effectiveRole().toUpperCase();
+      ["sub-banner", "search-card", "uw-card", "designer-card", "stack-card", "thesis-card", "intel-card", "brief-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", idx === 0 ? !isSub : isSub);
+      });
+      renderTable();
+      if (!isSub) { initGISMap(); setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 200); }
+    }
+
+    async function renderSession(session) {
+      if (!session) { renderLoggedOut(); return; }
+      showAuthError("");
+      currentUserEmail = session.user.email || ""; currentUserId = session.user.id || "";
+      document.getElementById("auth-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      document.getElementById("user-bar").classList.remove("hidden");
+      document.getElementById("user-email").textContent = currentUserEmail;
+      try {
+        const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
+        userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
+      } catch (_) { userRole = "admin"; }
+      applyRoleUI();
+      await loadDeals();
+    }
+
+    async function checkSession() {
+      const client = initSupabase();
+      if (!client) return;
+      const { data: { session }, error } = await client.auth.getSession();
+      if (error) { showAuthError(error.message); return; }
+      await renderSession(session);
+    }
+
+    async function signIn(e) {
+      if (e) e.preventDefault();
+      showAuthError("");
+      const client = initSupabase();
+      if (!client) return;
+      const btn = document.getElementById("login-btn"); btn.disabled = true; btn.textContent = "Signing in...";
+      try {
+        const { data, error } = await client.auth.signInWithPassword({
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value
+        });
+        if (error) { showAuthError(error.message); return; }
+        if (!data || !data.session) { showAuthError("No session returned."); return; }
+        await renderSession(data.session);
+      } catch (err) {
+        showAuthError(err && err.message ? err.message : "Sign-in failed.");
+      } finally { btn.disabled = false; btn.textContent = "Sign In"; }
+    }
+
+    async function signOut() {
+      const client = initSupabase();
+      if (client) await client.auth.signOut();
+      previewRole = "actual"; document.getElementById("view-as").value = "actual";
+      renderLoggedOut();
+    }
+
+    async function loadDeals() {
+      const status = document.getElementById("status");
+      try {
+        const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
+        if (error) { status.textContent = error.message; return; }
+        currentDeals = data || [];
+        if (currentDeals.length > 0) {
+          activeWorkspaceId = currentDeals[0].workspace_id;
+          if (Array.isArray(currentDeals[0].favorite_counties) && currentDeals[0].favorite_counties.length) favoriteCounties = currentDeals[0].favorite_counties;
+          fillOrgForm(currentDeals[0]);
+        } else {
+          const { data: ws } = await sb.from("workspaces").select("id").limit(1);
+          if (ws && ws[0]) activeWorkspaceId = ws[0].id;
+        }
+        loadFavoriteCountiesLocal();
+        fundingDrawsByProject = loadObj("draws"); intelByProject = loadObj("intel"); thesisByProject = loadObj("thesis");
+        populateTerritorySelect();
+        status.textContent = `${currentDeals.length} deal(s)`;
+        const opts = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county}, ${d.lots} lots)</option>`).join("");
+        ["uw-deal", "fs-deal", "in-deal", "th-deal"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = opts; });
+        document.getElementById("q-project").innerHTML = currentDeals.filter((d) => !d.is_locked).map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+        document.getElementById("n-project").innerHTML = opts;
+        renderTable(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderThesis(); renderSiteDesigner(); renderBrief();
+        await loadNotes();
+      } catch (err) {
+        status.textContent = err && err.message ? err.message : "Pipeline load error.";
+      }
+    }
+
+    function fillOrgForm(d) {
+      document.getElementById("o-down-lot").value = d.downside_lot_pct ?? 0;
+      document.getElementById("o-down-hard").value = d.downside_hard_pct ?? 0;
+      document.getElementById("o-ask-land").value = d.seller_ask_land_pct ?? 0;
+      document.getElementById("o-margin").value = d.target_margin_pct ?? 0;
+      document.getElementById("o-dscr").value = d.min_dscr ?? 1.25;
+    }
+
+    async function deleteNote(noteId) { const { error } = await sb.from("project_notes").delete().eq("id", noteId); if (!error) await loadNotes(); }
+
+    async function loadNotes() {
+      const tbody = document.getElementById("notes-body");
+      const { data, error } = await sb.from("project_notes").select("*").order("created_at", { ascending: false }).limit(50);
+      if (error) { tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`; return; }
+      currentNotes = data || [];
+      if (!currentNotes.length) { tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No notes.</td></tr>`; return; }
+      const dealNames = Object.fromEntries(currentDeals.map((d) => [d.project_id, d.name]));
+      const canDeleteAny = userRole === "admin" || userRole === "owner";
+      tbody.innerHTML = currentNotes.map((n) => `
+        <tr><td><strong>${dealNames[n.project_id] || "Parcel"}</strong></td><td>${noteTypeLabel(n.note_type)}</td><td>${n.note_text}</td><td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td><td style="font-size:12px;color:var(--muted);">${n.author_email || "Member"}</td><td>${(canDeleteAny || n.author_id === currentUserId) ? `<button class="small" type="button" onclick="deleteNote('${n.id}')">Delete</button>` : "-"}</td></tr>
+      `).join("");
+    }
+
+    function renderTable() {
+      const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
+      const offMarketOnly = document.getElementById("offmarket-only")?.checked;
+      const rows = offMarketOnly ? currentDeals.filter((d) => Number(d.acres) >= 10 && Number(d.acres) <= 30) : currentDeals;
+      const isSub = effectiveRole() === "subcontractor";
+      if (isSub) {
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Year</th><th>Acres / Lots</th><th class="num">Hard Cost</th><th>Status</th></tr>`;
+        tbody.innerHTML = rows.map((d) => `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td><span class="badge blue">CY ${cleanYear(d.record_year)}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(calcCases(d).base.hard)}</strong></td><td><span class="badge green">Open</span></td></tr>`).join("");
+        return;
+      }
+      if (activeCase === "all") {
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Action</th></tr>`;
+        tbody.innerHTML = rows.map((d) => {
+          const c = calcCases(d), consD = c.downside.allIn - c.base.allIn, upD = c.seller_ask.allIn - c.base.allIn;
+          const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+          return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num total-col">${fmt(c.base.allIn)}</td><td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consD >= 0 ? "+" : ""}${fmt(consD)}</span></td><td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upD >= 0 ? "+" : ""}${fmt(upD)}</span></td><td>${btn}</td></tr>`;
+        }).join("");
+        return;
+      }
+      const label = { base: "Base All-In", downside: "Conservative All-In", seller_ask: "Upside All-In" }[activeCase];
+      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${label}</th><th class="num">Delta vs Base</th><th>Action</th></tr>`;
+      tbody.innerHTML = rows.map((d) => {
+        const c = calcCases(d), p = c[activeCase], delta = p.allIn - c.base.allIn;
+        const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+        const vHtml = activeCase === "base" ? `<span style="color:var(--muted);font-size:12px;">Base</span>` : (delta <= 0 ? `<span class="badge green">${fmt(delta)}</span>` : `<span class="badge red">+${fmt(delta)}</span>`);
+        return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(p.land)}</td><td class="num">${fmt(p.hard)}</td><td class="num">${fmt(p.carrySoft)}</td><td class="num total-col">${fmt(p.allIn)}</td><td class="num">${vHtml}</td><td>${btn}</td></tr>`;
+      }).join("");
+    }
+
+    function prefillQuote(projectId) { document.getElementById("q-project").value = projectId; document.getElementById("q-amount").focus(); }
+
+    document.getElementById("login-form").addEventListener("submit", signIn);
+    document.getElementById("view-as").addEventListener("change", (e) => { previewRole = e.target.value; applyRoleUI(); });
+    ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => document.getElementById(id).addEventListener("change", syncOverlays));
+    ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateAutoYield);
+      document.getElementById(id).addEventListener("change", updateAutoYield);
+    });
+    document.querySelectorAll(".tab-btn[data-case]").forEach((btn) => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active"); activeCase = btn.dataset.case; renderTable();
+    }));
+
+    document.getElementById("intel-form").addEventListener("submit", (e) => {
+      e.preventDefault(); const d = activeDeal(); if (!d) return;
+      intelByProject[d.project_id] = { zoning: document.getElementById("in-zoning").value, velocity: document.getElementById("in-velocity").value, catalyst: document.getElementById("in-catalyst").value.trim(), notes: document.getElementById("in-notes").value.trim() };
+      saveObj("intel", intelByProject); document.getElementById("in-status").textContent = "Intel saved!";
+    });
+
+    document.getElementById("draw-form").addEventListener("submit", (e) => {
+      e.preventDefault(); const d = activeDeal(), amt = Number(document.getElementById("fs-amount").value); if (!d || !amt) return;
+      fundingDrawsByProject[d.project_id] = [{ bucket: document.getElementById("fs-bucket").value, status: document.getElementById("fs-status").value, amount: amt, memo: document.getElementById("fs-memo").value.trim() }, ...(fundingDrawsByProject[d.project_id] || [])];
+      saveObj("draws", fundingDrawsByProject);
+      document.getElementById("fs-amount").value = ""; document.getElementById("fs-memo").value = ""; document.getElementById("fs-msg").textContent = "Draw logged!";
+      renderFundingStack(); renderBrief();
+    });
+
+    document.getElementById("deal-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); updateAutoYield();
+      const rawLots = Number(document.getElementById("d-lots").value);
+      const { error } = await sb.from("projects").insert([{
+        workspace_id: activeWorkspaceId, name: document.getElementById("d-name").value.trim(), county: document.getElementById("d-county").value,
+        record_year: Number(document.getElementById("d-year").value), is_locked: false, source_type: document.getElementById("d-source").value || "manual",
+        acres: Number(document.getElementById("d-acres").value), lots: rawLots > 0 ? rawLots : 1,
+        desktop_land_bid: Number(document.getElementById("d-land").value), desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
+        ltc_pct: Number(document.getElementById("d-ltc").value), debt_ir_pct: Number(document.getElementById("d-ir").value), hold_months: Number(document.getElementById("d-hold").value)
+      }]);
+      const st = document.getElementById("deal-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Deal added!";
+      if (!error) { e.target.reset(); populateTerritorySelect(); updateAutoYield(); await loadDeals(); }
+    });
+
+    document.getElementById("note-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); const bidRaw = document.getElementById("n-bid").value.trim();
+      const { error } = await sb.from("project_notes").insert([{ workspace_id: activeWorkspaceId, project_id: document.getElementById("n-project").value, author_email: currentUserEmail, note_type: document.getElementById("n-type").value, bid_amount: bidRaw ? Number(bidRaw) : null, note_text: document.getElementById("n-text").value.trim() }]);
+      const st = document.getElementById("note-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Posted!";
+      if (!error) { document.getElementById("n-bid").value = ""; document.getElementById("n-text").value = ""; await loadNotes(); }
+    });
+
+    document.getElementById("quote-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); const pid = document.getElementById("q-project").value, cat = document.getElementById("q-category").value, amt = Number(document.getElementById("q-amount").value);
+      await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", pid).eq("category", cat);
+      const { error } = await sb.from("project_quotes").insert([{ project_id: pid, category: cat, true_quote_amount: amt, is_active_override: true }]);
+      const st = document.getElementById("quote-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Applied!";
+      if (!error) { document.getElementById("q-amount").value = ""; await loadDeals(); }
+    });
+
+    document.getElementById("org-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.from("org_settings").update({
+        downside_lot_pct: Number(document.getElementById("o-down-lot").value), downside_hard_pct: Number(document.getElementById("o-down-hard").value),
+        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value), target_margin_pct: Number(document.getElementById("o-margin").value), min_dscr: Number(document.getElementById("o-dscr").value)
+      }).eq("workspace_id", activeWorkspaceId);
+      const st = document.getElementById("org-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Saved!";
+      if (!error) await loadDeals();
+    });
+
+    populateTerritorySelect(); updateAutoYield(); checkSession();
+  </script>
+</body>
+</html>
