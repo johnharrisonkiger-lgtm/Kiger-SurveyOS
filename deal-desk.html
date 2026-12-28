@@ -148,6 +148,29 @@
   body[data-active-view="scout"] .active-deal-bar { display: none !important; }
   #gis-map, .leaflet-container { min-height: 440px !important; height: 440px !important; width: 100% !important; }
 </style>
+<style id="kigerSandboxTabStyle">
+  nav.topnav { flex-wrap: nowrap; gap: 4px; }
+  nav.topnav button { padding: 5px 7px; font-size: 11px; white-space: nowrap; }
+  #kigerSandboxView { display: none; padding: 14px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin: 12px; }
+  body[data-kiger-view="sandbox"] #kigerSandboxView { display: block; }
+  body[data-kiger-view="sandbox"] main,
+  body[data-kiger-view="sandbox"] .workspace,
+  body[data-kiger-view="sandbox"] #app-content { display: none !important; }
+  .kiger-sb-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .kiger-sb-toolbar button { padding: 6px 10px; border-radius: 6px; border: 1px solid #1e3a8a; background: #eff6ff; color: #1e3a8a; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .kiger-sb-toolbar button.primary { background: #1e3a8a; color: #fff; }
+  .kiger-sb-toolbar button.active-tool { background: #0f172a; color: #f8fafc; border-color: #0f172a; }
+  .kiger-sb-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+  #kiger-sb-map { height: 480px; width: 100%; border: 1px solid #94a3b8; border-radius: 8px; }
+  .kiger-sb-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; }
+  .kiger-sb-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .kiger-sb-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; }
+  .kiger-sb-kpi span { display: block; font-size: 10px; color: #475569; text-transform: uppercase; font-weight: 700; }
+  .kiger-sb-kpi strong { font-size: 14px; color: #0f172a; }
+  .kiger-sb-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; margin-left: 6px; }
+  .kiger-sb-lot-list { max-height: 170px; overflow: auto; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 8px; padding-top: 6px; }
+  .kiger-sb-lot-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+</style>
 </head>
 <body>
   <header>
@@ -1172,6 +1195,312 @@
     activateView(m ? m[1] : "scout");
     wakeMap();
   });
+})();
+</script>
+<script id="kigerSandboxTabEngine">
+(function () {
+  const STORE_KEY = "kiger_site_sandbox_v2";
+  let sbMap = null;
+  let mode = "inspect";
+  let roadPts = [];
+  let manualLots = [];
+  let roadLayer = null;
+  let lotsLayer = null;
+  let boundaryLayer = null;
+  let contextLayer = null;
+
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function saveState(patch) {
+    const next = Object.assign({}, loadState(), patch, { updatedAt: new Date().toISOString() });
+    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  function getDrawnBoundary() {
+    if (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3) {
+      return drawPoints.map(function (p) { return [p.lat, p.lng]; });
+    }
+    const st = loadState();
+    if (Array.isArray(st.boundary) && st.boundary.length >= 3) return st.boundary;
+    return null;
+  }
+
+  function polyAreaAcres(coords) {
+    if (!coords || coords.length < 3) return 0;
+    const R = 6378137;
+    const toRad = function (d) { return d * Math.PI / 180; };
+    const lat0 = toRad(coords.reduce(function (s, p) { return s + p[0]; }, 0) / coords.length);
+    let area = 0;
+    for (let i = 0; i < coords.length; i++) {
+      const a = coords[i], b = coords[(i + 1) % coords.length];
+      area += (R * toRad(a[1]) * Math.cos(lat0)) * (R * toRad(b[0])) - (R * toRad(b[1]) * Math.cos(lat0)) * (R * toRad(a[0]));
+    }
+    return Math.abs(area) * 0.5 / 4046.8564224;
+  }
+
+  function roadLengthFt(pts) {
+    if (!sbMap || !pts || pts.length < 2) return 0;
+    let meters = 0;
+    for (let i = 1; i < pts.length; i++) {
+      meters += sbMap.distance(pts[i - 1], pts[i]);
+    }
+    return Math.round(meters * 3.28084);
+  }
+
+  function ensureSandboxDom() {
+    const nav = document.querySelector("nav.topnav");
+    if (nav && !document.getElementById("kigerSandboxNavBtn")) {
+      const scoutBtn = nav.querySelector("button[data-tab=\"scout\"]");
+      const btn = document.createElement("button");
+      btn.id = "kigerSandboxNavBtn";
+      btn.type = "button";
+      btn.setAttribute("data-tab", "sandbox");
+      btn.textContent = "1.5 Site Sandbox";
+      if (scoutBtn && scoutBtn.nextSibling) nav.insertBefore(btn, scoutBtn.nextSibling);
+      else nav.appendChild(btn);
+    }
+
+    if (document.getElementById("kigerSandboxView")) return;
+    const view = document.createElement("section");
+    view.id = "kigerSandboxView";
+    view.innerHTML = [
+      "<div class=\"kiger-sb-toolbar\">",
+      "  <strong>Site Sandbox Builder</strong><span class=\"kiger-sb-badge\">Conceptual (Unverified Until Finalized)</span>",
+      "  <button type=\"button\" id=\"sbToolRoad\">Draw Road Spine</button>",
+      "  <button type=\"button\" id=\"sbToolLot\">Add Manual Lot</button>",
+      "  <button type=\"button\" id=\"sbAutoSplit\">Auto-Split Into Lots</button>",
+      "  <button type=\"button\" id=\"sbPullContext\">Load Surrounding Parcels</button>",
+      "  <button type=\"button\" id=\"sbClear\">Clear Roads & Lots</button>",
+      "  <label style=\"margin-left:auto;font-size:12px;display:flex;align-items:center;gap:5px;\"><input type=\"checkbox\" id=\"sbNoAutoPush\"> Don't Auto-Push Price</label>",
+      "  <button type=\"button\" class=\"primary\" id=\"sbPushDeal\">Push Design to Deal</button>",
+      "</div>",
+      "<div class=\"kiger-sb-grid\">",
+      "  <div id=\"kiger-sb-map\"></div>",
+      "  <div class=\"kiger-sb-card\">",
+      "    <div style=\"font-weight:700;margin-bottom:6px;\">Live Engineering Take-Off</div>",
+      "    <div style=\"display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;\">",
+      "      <label>Road $/LF <input id=\"sbRoadRate\" type=\"number\" value=\"115\" style=\"width:100%;\"></label>",
+      "      <label>Utility $/Lot <input id=\"sbUtilRate\" type=\"number\" value=\"9200\" style=\"width:100%;\"></label>",
+      "      <label>Est. Market $/ac <input id=\"sbMarketAc\" type=\"number\" value=\"22000\" style=\"width:100%;\"></label>",
+      "      <label>Grading % <input id=\"sbGradePct\" type=\"number\" value=\"12\" style=\"width:100%;\"></label>",
+      "    </div>",
+      "    <div class=\"kiger-sb-kpis\">",
+      "      <div class=\"kiger-sb-kpi\"><span>Drawn Acres</span><strong id=\"sbKpiAc\">0.00 ac</strong></div>",
+      "      <div class=\"kiger-sb-kpi\"><span>Manual / Split Lots</span><strong id=\"sbKpiLots\">0 lots</strong></div>",
+      "      <div class=\"kiger-sb-kpi\"><span>Road Spine</span><strong id=\"sbKpiRoadLf\">0 LF</strong></div>",
+      "      <div class=\"kiger-sb-kpi\"><span>Est. Dev Cost</span><strong id=\"sbKpiDev\">$0</strong></div>",
+      "    </div>",
+      "    <textarea id=\"sbNotes\" rows=\"3\" placeholder=\"Engineer notes: road tie-in, drainage swales, soils, wetlands setback...\" style=\"width:100%;font-size:12px;padding:6px;\"></textarea>",
+      "    <div class=\"kiger-sb-lot-list\" id=\"sbLotList\"></div>",
+      "  </div>",
+      "</div>"
+    ].join("");
+    document.body.insertBefore(view, document.querySelector("footer") || null);
+
+    ["sbToolRoad", "sbToolLot"].forEach(function (id) {
+      document.getElementById(id).addEventListener("click", function () {
+        mode = id === "sbToolRoad" ? "road" : "lot";
+        document.getElementById("sbToolRoad").classList.toggle("active-tool", mode === "road");
+        document.getElementById("sbToolLot").classList.toggle("active-tool", mode === "lot");
+      });
+    });
+
+    document.getElementById("sbAutoSplit").addEventListener("click", autoSplitBoundary);
+    document.getElementById("sbPullContext").addEventListener("click", loadSurroundingParcels);
+    document.getElementById("sbClear").addEventListener("click", function () {
+      roadPts = [];
+      manualLots = [];
+      renderLayers();
+      recalcTakeoff(false);
+    });
+    document.getElementById("sbPushDeal").addEventListener("click", function () {
+      recalcTakeoff(true);
+    });
+    ["sbRoadRate", "sbUtilRate", "sbMarketAc", "sbGradePct"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", function () {
+        recalcTakeoff(!document.getElementById("sbNoAutoPush").checked);
+      });
+    });
+    document.getElementById("sbNotes").addEventListener("input", function (e) {
+      saveState({ notes: e.target.value });
+    });
+  }
+
+  function initSandboxMap() {
+    ensureSandboxDom();
+    if (typeof L === "undefined") return;
+    if (!sbMap) {
+      sbMap = L.map("kiger-sb-map").setView([36.0726, -80.2442], 14);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Esri | NC OneMap"
+      }).addTo(sbMap);
+      roadLayer = L.layerGroup().addTo(sbMap);
+      lotsLayer = L.layerGroup().addTo(sbMap);
+      boundaryLayer = L.layerGroup().addTo(sbMap);
+      contextLayer = L.layerGroup().addTo(sbMap);
+
+      sbMap.on("click", function (e) {
+        if (mode === "road") {
+          roadPts.push([e.latlng.lat, e.latlng.lng]);
+          renderLayers();
+          recalcTakeoff(!document.getElementById("sbNoAutoPush").checked);
+        } else if (mode === "lot") {
+          const dLat = 0.00055, dLng = 0.00072;
+          const poly = [
+            [e.latlng.lat - dLat, e.latlng.lng - dLng],
+            [e.latlng.lat - dLat, e.latlng.lng + dLng],
+            [e.latlng.lat + dLat, e.latlng.lng + dLng],
+            [e.latlng.lat + dLat, e.latlng.lng - dLng]
+          ];
+          manualLots.push({ name: "Lot " + (manualLots.length + 1), coords: poly, estAcres: 1.0 });
+          renderLayers();
+          recalcTakeoff(!document.getElementById("sbNoAutoPush").checked);
+        }
+      });
+    }
+
+    const st = loadState();
+    if (Array.isArray(st.roadPts)) roadPts = st.roadPts;
+    if (Array.isArray(st.manualLots)) manualLots = st.manualLots;
+    if (st.notes && document.getElementById("sbNotes")) document.getElementById("sbNotes").value = st.notes;
+
+    const poly = getDrawnBoundary();
+    if (poly) {
+      saveState({ boundary: poly });
+      boundaryLayer.clearLayers();
+      const lPoly = L.polygon(poly, { color: "#1d4ed8", weight: 3, fillOpacity: 0.12 }).addTo(boundaryLayer);
+      sbMap.fitBounds(lPoly.getBounds().pad(0.35));
+    }
+    renderLayers();
+    recalcTakeoff(false);
+    setTimeout(function () { sbMap.invalidateSize(true); }, 120);
+  }
+
+  function loadSurroundingParcels() {
+    if (!sbMap || typeof L === "undefined" || !L.esri) return;
+    contextLayer.clearLayers();
+    const b = sbMap.getBounds();
+    const lyr = L.esri.dynamicMapLayer({
+      url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
+      opacity: 0.65,
+      useCors: true
+    });
+    lyr.addTo(contextLayer);
+    sbMap.fitBounds(b);
+  }
+
+  function autoSplitBoundary() {
+    const poly = getDrawnBoundary();
+    if (!poly || !sbMap) return;
+    const lPoly = L.polygon(poly);
+    const b = lPoly.getBounds();
+    const ac = Math.max(1, polyAreaAcres(poly));
+    const count = Math.min(24, Math.max(2, Math.round(ac * 0.8)));
+    const cols = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count / cols);
+    const dLat = (b.getNorth() - b.getSouth()) / rows;
+    const dLng = (b.getEast() - b.getWest()) / cols;
+    manualLots = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (manualLots.length >= count) break;
+        const lat0 = b.getSouth() + r * dLat;
+        const lng0 = b.getWest() + c * dLng;
+        const coords = [
+          [lat0, lng0],
+          [lat0, lng0 + dLng * 0.92],
+          [lat0 + dLat * 0.92, lng0 + dLng * 0.92],
+          [lat0 + dLat * 0.92, lng0]
+        ];
+        manualLots.push({ name: "Lot " + (manualLots.length + 1), coords: coords, estAcres: Number((ac / count).toFixed(2)) });
+      }
+    }
+    if (roadPts.length < 2) {
+      roadPts = [
+        [(b.getNorth() + b.getSouth()) / 2, b.getWest()],
+        [(b.getNorth() + b.getSouth()) / 2, b.getEast()]
+      ];
+    }
+    renderLayers();
+    recalcTakeoff(!document.getElementById("sbNoAutoPush").checked);
+  }
+
+  function renderLayers() {
+    if (!roadLayer || !lotsLayer) return;
+    roadLayer.clearLayers();
+    lotsLayer.clearLayers();
+    if (roadPts.length >= 2) {
+      L.polyline(roadPts, { color: "#f59e0b", weight: 5, dashArray: "8,5" }).addTo(roadLayer);
+    }
+    manualLots.forEach(function (lot, idx) {
+      L.polygon(lot.coords, { color: "#16a34a", weight: 2, fillOpacity: 0.22 })
+        .bindTooltip(lot.name || ("Lot " + (idx + 1)))
+        .addTo(lotsLayer);
+    });
+    const list = document.getElementById("sbLotList");
+    if (list) {
+      list.innerHTML = manualLots.map(function (lot, i) {
+        return "<div class=\"kiger-sb-lot-row\"><span>" + lot.name + " (" + (lot.estAcres || 1) + " ac)</span><button type=\"button\" data-del-lot=\"" + i + "\">Remove</button></div>";
+      }).join("") || "<div>No manual lots placed yet.</div>";
+    }
+  }
+
+  function recalcTakeoff(pushToForm) {
+    const poly = getDrawnBoundary();
+    const ac = poly ? polyAreaAcres(poly) : 0;
+    const lotsCount = manualLots.length;
+    const lf = roadLengthFt(roadPts);
+    const roadRate = Number(document.getElementById("sbRoadRate")?.value) || 115;
+    const utilRate = Number(document.getElementById("sbUtilRate")?.value) || 9200;
+    const gradePct = (Number(document.getElementById("sbGradePct")?.value) || 0) / 100;
+    const baseInfra = lf * roadRate + lotsCount * utilRate;
+    const devCost = Math.round(baseInfra * (1 + gradePct));
+    const hardPerLot = lotsCount > 0 ? Math.round((devCost / lotsCount) / 100) * 100 : 0;
+
+    if (document.getElementById("sbKpiAc")) document.getElementById("sbKpiAc").textContent = ac.toFixed(2) + " ac";
+    if (document.getElementById("sbKpiLots")) document.getElementById("sbKpiLots").textContent = lotsCount + " lots";
+    if (document.getElementById("sbKpiRoadLf")) document.getElementById("sbKpiRoadLf").textContent = lf.toLocaleString() + " LF";
+    if (document.getElementById("sbKpiDev")) document.getElementById("sbKpiDev").textContent = "$" + devCost.toLocaleString();
+
+    saveState({ roadPts: roadPts, manualLots: manualLots, devCost: devCost, hardPerLot: hardPerLot });
+
+    if (pushToForm) {
+      const acresInp = document.getElementById("d-acres");
+      const lotsInp = document.getElementById("d-lots");
+      const hardInp = document.getElementById("d-hard");
+      if (acresInp && ac > 0) { acresInp.value = ac.toFixed(2); acresInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (lotsInp && lotsCount > 0) { lotsInp.value = lotsCount; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (hardInp && hardPerLot > 0) { hardInp.removeAttribute("step"); hardInp.value = hardPerLot; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (typeof updateAutoYield === "function") updateAutoYield();
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    const delBtn = e.target.closest("[data-del-lot]");
+    if (delBtn) {
+      const idx = Number(delBtn.getAttribute("data-del-lot"));
+      manualLots.splice(idx, 1);
+      renderLayers();
+      recalcTakeoff(!document.getElementById("sbNoAutoPush").checked);
+      return;
+    }
+    const navBtn = e.target.closest("nav.topnav button[data-tab]");
+    if (!navBtn) return;
+    const tab = navBtn.getAttribute("data-tab");
+    if (tab === "sandbox") {
+      e.preventDefault();
+      document.body.setAttribute("data-kiger-view", "sandbox");
+      document.querySelectorAll("nav.topnav button").forEach(function (b) { b.classList.toggle("active", b === navBtn); });
+      initSandboxMap();
+    } else {
+      document.body.removeAttribute("data-kiger-view");
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", ensureSandboxDom);
 })();
 </script>
 </body>
