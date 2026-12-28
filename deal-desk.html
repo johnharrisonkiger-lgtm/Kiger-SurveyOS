@@ -119,6 +119,21 @@
     footer { max-width: 1420px; margin: 18px auto 12px; padding: 0 18px; color: var(--slate); font-size: 11.5px; }
     .hidden { display: none !important; }
     @media print { header, nav, .context-bar, .agent-fab, .agent-drawer, .no-print { display: none !important; } body { background: #fff; padding: 0; } .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; } }
+  
+    .settings-wrap { position: relative; display: inline-flex; align-items: center; }
+    .settings-menu { display: none; position: absolute; right: 0; top: 115%; min-width: 230px; background: #fff; color: #0f172a; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 28px rgba(15,23,42,0.22); padding: 6px; z-index: 1200; }
+    .settings-wrap.open .settings-menu { display: flex; flex-direction: column; gap: 2px; }
+    .settings-menu button { background: transparent; color: #0f172a; border: none; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .settings-menu button:hover { background: var(--carolina-soft); color: var(--navy); }
+    .stage-stepper { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; width: 100%; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11px; }
+    .stage-step { padding: 4px 10px; border-radius: 999px; background: #e2e8f0; color: #334155; font-weight: 700; cursor: pointer; transition: all 0.15s ease; }
+    .stage-step:hover { filter: brightness(0.95); }
+    .stage-step.active { background: var(--navy); color: #fff; }
+    .stage-step.done { background: var(--green-bg); color: var(--green); }
+    .stage-step-arrow { color: var(--muted); font-weight: 700; user-select: none; }
+    .gate-warning-banner { display: none; width: 100%; margin-top: 6px; padding: 7px 11px; border-radius: 6px; background: var(--amber-bg); border: 1px solid #f59e0b; color: var(--amber); font-size: 11.5px; font-weight: 600; }
+    .gate-warning-banner.visible { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
   </style>
 </head>
 <body>
@@ -1012,5 +1027,81 @@
 
     populateStageFilter(); populateTerritorySelect(); updateAutoYield(); checkSession();
   </script>
+
+<script>
+  function toggleSettingsMenu(e) {
+    e.stopPropagation();
+    const wrap = document.getElementById("settingsWrap");
+    if (wrap) wrap.classList.toggle("open");
+  }
+  function closeSettingsMenu() {
+    const wrap = document.getElementById("settingsWrap");
+    if (wrap) wrap.classList.remove("open");
+  }
+  function openStageOrOrg(tabName) {
+    if (typeof switchTab === "function") switchTab(tabName);
+  }
+  document.addEventListener("click", closeSettingsMenu);
+
+  (function mountChronologicalOS() {
+    const ctx = document.querySelector(".context-bar");
+    if (!ctx || document.getElementById("kigerStageStepper")) return;
+
+    const stages = [
+      ["scout", "1. Scout & Map"],
+      ["desk", "2. Underwrite & Gates"],
+      ["costs", "3. Costs & Bids"],
+      ["capital", "4. Capital & Draws"],
+      ["report", "5. Rollup & Memo"]
+    ];
+
+    const bar = document.createElement("div");
+    bar.id = "kigerStageStepper";
+    bar.className = "stage-stepper";
+    bar.innerHTML = stages.map(([id, label], idx) =>
+      `<span class="stage-step" data-step="${id}" onclick="openStageOrOrg('${id}')">${label}</span>` +
+      (idx < stages.length - 1 ? `<span class="stage-step-arrow">→</span>` : "")
+    ).join("");
+    ctx.appendChild(bar);
+
+    const warn = document.createElement("div");
+    warn.id = "kigerGateWarning";
+    warn.className = "gate-warning-banner";
+    ctx.appendChild(warn);
+
+    const sync = () => {
+      const activeBtn = document.querySelector("nav.topnav button.active");
+      const cur = activeBtn ? activeBtn.getAttribute("data-tab") : "scout";
+      const order = stages.map(s => s[0]);
+      const idx = order.indexOf(cur);
+
+      bar.querySelectorAll(".stage-step").forEach((el, i) => {
+        el.classList.toggle("done", idx >= 0 && i < idx);
+        el.classList.toggle("active", i === idx);
+      });
+
+      // Stage-gate warning check for Costs & Capital stages
+      const ctxText = ctx.innerText || "";
+      const isPass = /\bPASS\b/.test(ctxText);
+      const gateMatch = ctxText.match(/Gates:\s*(\d+)\/(\d+)/);
+      const gatesOpen = gateMatch ? Number(gateMatch[1]) < Number(gateMatch[2]) : false;
+
+      if ((cur === "costs" || cur === "capital") && (isPass || gatesOpen)) {
+        const reasons = [];
+        if (isPass) reasons.push("Deal verdict is currently PASS");
+        if (gatesOpen) reasons.push(`Stage gates incomplete (${gateMatch[1]}/${gateMatch[2]})`);
+        warn.innerHTML =
+          `<span>⚠ Gate Check: ${reasons.join(" · ")}. Complete gates in Stage 2 or use Admin Override before committing capital.</span>` +
+          `<button type="button" onclick="openStageOrOrg('desk')" style="padding:3px 9px;border-radius:6px;border:1px solid #92400e;background:#fff;color:#92400e;font-weight:700;font-size:11px;cursor:pointer;">Go to Stage 2</button>`;
+        warn.classList.add("visible");
+      } else {
+        warn.classList.remove("visible");
+      }
+    };
+
+    setInterval(sync, 250);
+  })();
+</script>
+
 </body>
 </html>
