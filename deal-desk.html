@@ -66,7 +66,7 @@
       border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
     }
     button.secondary { background: #e5e7eb; color: #111827; }
-    button.small { padding: 5px 10px; font-size: 12px; background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
+    button.small { padding: 4px 9px; font-size: 11.5px; background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .tab-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
@@ -124,6 +124,7 @@
       background: #fff; border: 1px solid var(--border); border-radius: 12px;
       box-shadow: 0 12px 28px rgba(0,0,0,0.16); padding: 16px; z-index: 999;
     }
+    .act-group { display: inline-flex; gap: 4px; flex-wrap: nowrap; }
     footer { max-width: 1280px; margin: 0 auto 36px; padding: 0 20px; color: var(--muted); font-size: 12px; }
     .hidden { display: none !important; }
   </style>
@@ -181,7 +182,8 @@
           <label class="layer-check"><input id="lyr-fema" type="checkbox" /> FEMA Flood</label>
           <label class="layer-check"><input id="lyr-nwi" type="checkbox" /> NWI Wetlands</label>
           <label class="layer-check"><input id="lyr-ncdeq" type="checkbox" /> NCDEQ Waters</label>
-          <label class="layer-check"><input id="lyr-ssurgo" type="checkbox" onchange="renderSiteDesigner()" /> SSURGO Soil Flag</label>
+          <label class="layer-check"><input id="lyr-buffers" type="checkbox" checked onchange="renderBufferRings()" /> 50/100ft Rings</label>
+          <label class="layer-check"><input id="lyr-ssurgo" type="checkbox" onchange="renderSiteDesigner()" /> SSURGO Flag</label>
           <button type="button" class="secondary small" onclick="clearOverlays()">Clear Overlays</button>
           <span id="layer-status" style="color:var(--muted);margin-left:auto;">Parcels active</span>
         </div>
@@ -199,9 +201,15 @@
         </div>
         <div class="form-grid">
           <label>Lot Comp Price ($) <input id="uw-lot-price" type="number" step="1000" value="85000" oninput="renderUnderwriting()" /></label>
+          <label>New Home Price ($) <input id="uw-home-price" type="number" step="5000" value="380000" oninput="renderUnderwriting()" /></label>
           <label>Selling Friction (%) <input id="uw-friction" type="number" step="0.5" value="7" oninput="renderUnderwriting()" /></label>
           <label>Debt IR (%) <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="renderUnderwriting()" /></label>
           <label>Hold Months <input id="uw-hold" type="number" min="1" value="12" oninput="renderUnderwriting()" /></label>
+          <label style="justify-content:center;">
+            <span style="display:flex;align-items:center;gap:6px;margin-top:14px;">
+              <input id="uw-staggered" type="checkbox" style="width:auto;" onchange="renderUnderwriting()" /> Staggered (Mo 7-12)
+            </span>
+          </label>
         </div>
         <div class="kpi-grid">
           <div class="kpi"><span>Gross Revenue</span><strong id="kpi-gross">$0</strong></div>
@@ -223,7 +231,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <label style="flex-direction:row;align-items:center;gap:6px;margin:0;font-size:12px;">
               <input id="offmarket-only" type="checkbox" style="width:auto;" onchange="renderTable()" />
-              Off-Market Flag (10-30ac)
+              Off-Market (10-30ac)
             </label>
             <button class="secondary small" type="button" onclick="exportSnapshot()">Export JSON</button>
             <button class="secondary small" type="button" onclick="document.getElementById('import-file').click()">Import JSON</button>
@@ -554,7 +562,7 @@
     let designerMode = "auto";
     let currentDeals = [], currentNotes = [], currentUserEmail = "", currentUserId = "";
     let activeWorkspaceId = null, activeCase = "base", userRole = "admin", previewRole = "actual";
-    let gisMap = null, gisMarker = null;
+    let gisMap = null, gisMarker = null, lastLatLng = null, bufferLayerGroup = null;
     const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
 
     const keyFor = (prefix) => `kls_${prefix}_${activeWorkspaceId || "default"}`;
@@ -586,11 +594,8 @@
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
       });
       sb.auth.onAuthStateChange((event, session) => {
-        if (event === "SIGNED_OUT" || !session) {
-          renderLoggedOut();
-        } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-          renderSession(session);
-        }
+        if (event === "SIGNED_OUT" || !session) renderLoggedOut();
+        else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") renderSession(session);
       });
       return sb;
     }
@@ -737,14 +742,20 @@
       `).join("");
     }
 
-    function saveThesis() {
+    async function saveThesis() {
       const d = activeDeal(); if (!d) return;
-      thesisByProject[d.project_id] = {
+      const row = {
+        project_id: d.project_id, workspace_id: activeWorkspaceId,
         prop: document.getElementById("th-prop").value.trim(), cap: document.getElementById("th-cap").value.trim(),
         players: document.getElementById("th-players").value.trim(), ext: document.getElementById("th-ext").value.trim()
       };
-      saveObj("thesis", thesisByProject);
-      document.getElementById("th-status").textContent = "Thesis saved!";
+      thesisByProject[d.project_id] = row; saveObj("thesis", thesisByProject);
+      const st = document.getElementById("th-status");
+      if (sb) {
+        const { error } = await sb.from("project_thesis").upsert([row], { onConflict: "project_id" });
+        st.className = error ? "status err" : "status";
+        st.textContent = error ? "Saved locally (" + error.message + ")" : "Thesis synced!";
+      } else st.textContent = "Thesis saved locally!";
     }
 
     function renderBrief() {
@@ -808,10 +819,13 @@
       `).join("");
     }
 
-    function deleteDraw(projectId, idx) {
+    async function deleteDraw(projectId, idx) {
       const list = fundingDrawsByProject[projectId] || [];
+      const removed = list[idx];
       list.splice(idx, 1); fundingDrawsByProject[projectId] = list;
-      saveObj("draws", fundingDrawsByProject); renderFundingStack(); renderBrief();
+      saveObj("draws", fundingDrawsByProject);
+      if (sb && removed && removed.id) await sb.from("project_draws").delete().eq("id", removed.id);
+      renderFundingStack(); renderBrief();
     }
 
     function renderUnderwriting() {
@@ -819,16 +833,22 @@
       if (!d || !hbuBox) return;
       const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1), acres = Number(d.acres) || 0;
       const lotPrice = Math.max(0, Number(document.getElementById("uw-lot-price").value) || 0);
+      const homePrice = Math.max(1, Number(document.getElementById("uw-home-price").value) || 380000);
       const frictionPct = Math.max(0, Number(document.getElementById("uw-friction").value) || 0);
       const debtIr = Math.max(0, Number(document.getElementById("uw-debt-ir").value) || 0);
-      const holdMonths = Math.max(1, Number(document.getElementById("uw-hold").value) || 12);
+      const baseHold = Math.max(1, Number(document.getElementById("uw-hold").value) || 12);
+      const staggered = document.getElementById("uw-staggered")?.checked;
+      const effHold = staggered ? baseHold + 2.5 : baseHold;
       const targetMargin = Number(d.target_margin_pct || 18);
       const grossRev = lots * lotPrice, netRev = grossRev * (1 - frictionPct / 100), netProfit = netRev - c.base.allIn;
-      const marginPct = netRev > 0 ? (netProfit / netRev) * 100 : 0, years = holdMonths / 12;
+      const marginPct = netRev > 0 ? (netProfit / netRev) * 100 : 0, years = effHold / 12;
       const unlevIrr = c.base.allIn > 0 ? (Math.pow(Math.max(0.01, netRev / c.base.allIn), 1 / years) - 1) * 100 : 0;
       const equity = Math.max(1, c.base.allIn * 0.35);
       const levIrr = (Math.pow(Math.max(0.01, (equity + netProfit) / equity), 1 / years) - 1) * 100;
       const residualLand = Math.max(0, netRev - c.base.hard - c.base.carrySoft - (netRev * (targetMargin / 100)));
+      const lotSharePct = (lotPrice / homePrice) * 100;
+      const taxFlag = effHold > 12 ? "Cap Gains Flag" : "Dealer Ord. Income";
+
       document.getElementById("kpi-gross").textContent = fmt(grossRev);
       document.getElementById("kpi-net").textContent = fmt(netRev);
       document.getElementById("kpi-profit").textContent = fmt(netProfit);
@@ -840,9 +860,27 @@
       hbuBox.innerHTML = [
         chip("Legal", Boolean(d.county)), chip("Physical", acres >= 0.5 && lots >= 1),
         chip(`Feasible (${targetMargin}% + Lev)`, marginPct >= targetMargin && posLev),
-        `<span class="badge ${posLev ? "blue" : "amber"}">${posLev ? "Positive Leverage" : "Negative Leverage"}</span>`,
+        `<span class="badge ${lotSharePct <= 25 ? "green" : "amber"}">Builder Rule: ${lotSharePct.toFixed(1)}%</span>`,
+        `<span class="badge ${posLev ? "blue" : "amber"}">${posLev ? "Positive Lev" : "Negative Lev"}</span>`,
+        `<span class="badge blue">Tax: ${taxFlag}</span>`,
         `<span class="badge blue">HBU: ${lots >= 3 ? "Subdivision" : (acres >= 3 ? "Estate Hold" : "Infill")}</span>`
       ].join("");
+    }
+
+    async function renameDeal(pid, oldName) {
+      const next = prompt("Rename property:", oldName || "");
+      if (!next || !next.trim() || next.trim() === oldName) return;
+      const { error } = await sb.from("projects").update({ name: next.trim() }).eq("id", pid);
+      const st = document.getElementById("status");
+      st.textContent = error ? error.message : `Renamed to ${next.trim()}`;
+      if (!error) await loadDeals();
+    }
+
+    async function toggleLockDeal(pid, currentlyLocked) {
+      const { error } = await sb.from("projects").update({ is_locked: !currentlyLocked }).eq("id", pid);
+      const st = document.getElementById("status");
+      st.textContent = error ? error.message : (!currentlyLocked ? "Record locked" : "Record unlocked");
+      if (!error) await loadDeals();
     }
 
     function exportSnapshot() {
@@ -874,9 +912,19 @@
       } finally { event.target.value = ""; }
     }
 
+    function renderBufferRings() {
+      if (!gisMap) return;
+      if (bufferLayerGroup) { gisMap.removeLayer(bufferLayerGroup); bufferLayerGroup = null; }
+      if (!lastLatLng || !document.getElementById("lyr-buffers")?.checked) return;
+      bufferLayerGroup = L.layerGroup([
+        L.circle(lastLatLng, { radius: 15.24, color: "#075985", weight: 1.5, fillOpacity: 0.08 }),
+        L.circle(lastLatLng, { radius: 30.48, color: "#b45309", weight: 1.2, dashArray: "4 4", fillOpacity: 0.04 })
+      ]).addTo(gisMap);
+    }
+
     function clearOverlays() {
-      ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq", "lyr-ssurgo"].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = false; });
-      syncOverlays(); renderSiteDesigner();
+      ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq", "lyr-ssurgo", "lyr-buffers"].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = false; });
+      syncOverlays(); renderBufferRings(); renderSiteDesigner();
     }
 
     function syncOverlays() {
@@ -915,6 +963,7 @@
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(gisMap);
       syncOverlays();
       gisMap.on("click", function (e) {
+        lastLatLng = e.latlng; renderBufferRings();
         if (!L.esri || typeof L.esri.identifyFeatures !== "function") return;
         L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (error, fc) {
           if (error || !fc || !fc.features || !fc.features.length) return;
@@ -937,10 +986,11 @@
       const gross = Math.max(0, Number(document.getElementById("d-acres").value) || 0);
       const rowPct = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0));
       const minLot = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1);
-      const net = gross * (1 - rowPct / 100), lots = Math.floor(net / minLot);
+      const net = gross * (1 - rowPct / 100), rawLots = Math.floor(net / minLot);
+      const displayLots = rawLots > 0 ? `${rawLots} lot${rawLots === 1 ? "" : "s"}` : "1 lot (min)";
       document.getElementById("calc-net-acres").textContent = net.toFixed(2) + " ac";
-      document.getElementById("calc-auto-lots").textContent = lots + " lot" + (lots === 1 ? "" : "s");
-      if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = lots > 0 ? lots : 1;
+      document.getElementById("calc-auto-lots").textContent = displayLots;
+      if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = rawLots > 0 ? rawLots : 1;
     }
 
     async function parsePropertySearch() {
@@ -955,9 +1005,11 @@
       try {
         const hits = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address + ", NC")}`)).json();
         if (hits && hits[0] && gisMap) {
-          const ll = [Number(hits[0].lat), Number(hits[0].lon)]; gisMap.setView(ll, 16);
+          const ll = [Number(hits[0].lat), Number(hits[0].lon)]; lastLatLng = ll;
+          gisMap.setView(ll, 16);
           if (gisMarker) gisMap.removeLayer(gisMarker);
           gisMarker = L.marker(ll).addTo(gisMap).bindPopup(`<strong>${address}</strong>`).openPopup();
+          renderBufferRings();
         }
       } catch (_) {}
     }
@@ -991,23 +1043,19 @@
         const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
         userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
       } catch (_) { userRole = "admin"; }
-      applyRoleUI();
-      await loadDeals();
+      applyRoleUI(); await loadDeals();
     }
 
     async function checkSession() {
-      const client = initSupabase();
-      if (!client) return;
+      const client = initSupabase(); if (!client) return;
       const { data: { session }, error } = await client.auth.getSession();
       if (error) { showAuthError(error.message); return; }
       await renderSession(session);
     }
 
     async function signIn(e) {
-      if (e) e.preventDefault();
-      showAuthError("");
-      const client = initSupabase();
-      if (!client) return;
+      if (e) e.preventDefault(); showAuthError("");
+      const client = initSupabase(); if (!client) return;
       const btn = document.getElementById("login-btn"); btn.disabled = true; btn.textContent = "Signing in...";
       try {
         const { data, error } = await client.auth.signInWithPassword({
@@ -1017,16 +1065,41 @@
         if (error) { showAuthError(error.message); return; }
         if (!data || !data.session) { showAuthError("No session returned."); return; }
         await renderSession(data.session);
-      } catch (err) {
-        showAuthError(err && err.message ? err.message : "Sign-in failed.");
-      } finally { btn.disabled = false; btn.textContent = "Sign In"; }
+      } catch (err) { showAuthError(err && err.message ? err.message : "Sign-in failed."); }
+      finally { btn.disabled = false; btn.textContent = "Sign In"; }
     }
 
     async function signOut() {
-      const client = initSupabase();
-      if (client) await client.auth.signOut();
-      previewRole = "actual"; document.getElementById("view-as").value = "actual";
-      renderLoggedOut();
+      const client = initSupabase(); if (client) await client.auth.signOut();
+      previewRole = "actual"; document.getElementById("view-as").value = "actual"; renderLoggedOut();
+    }
+
+    async function hydrateRemoteModules() {
+      if (!sb || !activeWorkspaceId) return;
+      try {
+        const { data: dr } = await sb.from("project_draws").select("*").eq("workspace_id", activeWorkspaceId).order("created_at", { ascending: false });
+        if (Array.isArray(dr) && dr.length) {
+          const map = {};
+          dr.forEach((row) => { if (!map[row.project_id]) map[row.project_id] = []; map[row.project_id].push(row); });
+          fundingDrawsByProject = map; saveObj("draws", fundingDrawsByProject);
+        }
+      } catch (_) {}
+      try {
+        const { data: intl } = await sb.from("project_intel").select("*").eq("workspace_id", activeWorkspaceId);
+        if (Array.isArray(intl) && intl.length) {
+          const map = {};
+          intl.forEach((r) => { map[r.project_id] = r; });
+          intelByProject = { ...intelByProject, ...map }; saveObj("intel", intelByProject);
+        }
+      } catch (_) {}
+      try {
+        const { data: th } = await sb.from("project_thesis").select("*").eq("workspace_id", activeWorkspaceId);
+        if (Array.isArray(th) && th.length) {
+          const map = {};
+          th.forEach((r) => { map[r.project_id] = r; });
+          thesisByProject = { ...thesisByProject, ...map }; saveObj("thesis", thesisByProject);
+        }
+      } catch (_) {}
     }
 
     async function loadDeals() {
@@ -1045,6 +1118,7 @@
         }
         loadFavoriteCountiesLocal();
         fundingDrawsByProject = loadObj("draws"); intelByProject = loadObj("intel"); thesisByProject = loadObj("thesis");
+        await hydrateRemoteModules();
         populateTerritorySelect();
         status.textContent = `${currentDeals.length} deal(s)`;
         const opts = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county}, ${d.lots} lots)</option>`).join("");
@@ -1053,9 +1127,7 @@
         document.getElementById("n-project").innerHTML = opts;
         renderTable(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderThesis(); renderSiteDesigner(); renderBrief();
         await loadNotes();
-      } catch (err) {
-        status.textContent = err && err.message ? err.message : "Pipeline load error.";
-      }
+      } catch (err) { status.textContent = err && err.message ? err.message : "Pipeline load error."; }
     }
 
     function fillOrgForm(d) {
@@ -1081,6 +1153,14 @@
       `).join("");
     }
 
+    function actionCell(d) {
+      const safeName = String(d.name || "").replace(/'/g, "\\'");
+      const overrideBtn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+      const lockBtn = `<button class="small" type="button" onclick="toggleLockDeal('${d.project_id}', ${Boolean(d.is_locked)})">${d.is_locked ? "Unlock" : "Lock"}</button>`;
+      const renameBtn = `<button class="small" type="button" onclick="renameDeal('${d.project_id}', '${safeName}')">Rename</button>`;
+      return `<div class="act-group">${overrideBtn}${renameBtn}${lockBtn}</div>`;
+    }
+
     function renderTable() {
       const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
       const offMarketOnly = document.getElementById("offmarket-only")?.checked;
@@ -1092,21 +1172,19 @@
         return;
       }
       if (activeCase === "all") {
-        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Action</th></tr>`;
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Actions</th></tr>`;
         tbody.innerHTML = rows.map((d) => {
           const c = calcCases(d), consD = c.downside.allIn - c.base.allIn, upD = c.seller_ask.allIn - c.base.allIn;
-          const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
-          return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num total-col">${fmt(c.base.allIn)}</td><td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consD >= 0 ? "+" : ""}${fmt(consD)}</span></td><td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upD >= 0 ? "+" : ""}${fmt(upD)}</span></td><td>${btn}</td></tr>`;
+          return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num total-col">${fmt(c.base.allIn)}</td><td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consD >= 0 ? "+" : ""}${fmt(consD)}</span></td><td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upD >= 0 ? "+" : ""}${fmt(upD)}</span></td><td>${actionCell(d)}</td></tr>`;
         }).join("");
         return;
       }
       const label = { base: "Base All-In", downside: "Conservative All-In", seller_ask: "Upside All-In" }[activeCase];
-      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${label}</th><th class="num">Delta vs Base</th><th>Action</th></tr>`;
+      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${label}</th><th class="num">Delta vs Base</th><th>Actions</th></tr>`;
       tbody.innerHTML = rows.map((d) => {
         const c = calcCases(d), p = c[activeCase], delta = p.allIn - c.base.allIn;
-        const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
         const vHtml = activeCase === "base" ? `<span style="color:var(--muted);font-size:12px;">Base</span>` : (delta <= 0 ? `<span class="badge green">${fmt(delta)}</span>` : `<span class="badge red">+${fmt(delta)}</span>`);
-        return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(p.land)}</td><td class="num">${fmt(p.hard)}</td><td class="num">${fmt(p.carrySoft)}</td><td class="num total-col">${fmt(p.allIn)}</td><td class="num">${vHtml}</td><td>${btn}</td></tr>`;
+        return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(p.land)}</td><td class="num">${fmt(p.hard)}</td><td class="num">${fmt(p.carrySoft)}</td><td class="num total-col">${fmt(p.allIn)}</td><td class="num">${vHtml}</td><td>${actionCell(d)}</td></tr>`;
       }).join("");
     }
 
@@ -1124,17 +1202,31 @@
       btn.classList.add("active"); activeCase = btn.dataset.case; renderTable();
     }));
 
-    document.getElementById("intel-form").addEventListener("submit", (e) => {
+    document.getElementById("intel-form").addEventListener("submit", async (e) => {
       e.preventDefault(); const d = activeDeal(); if (!d) return;
-      intelByProject[d.project_id] = { zoning: document.getElementById("in-zoning").value, velocity: document.getElementById("in-velocity").value, catalyst: document.getElementById("in-catalyst").value.trim(), notes: document.getElementById("in-notes").value.trim() };
-      saveObj("intel", intelByProject); document.getElementById("in-status").textContent = "Intel saved!";
+      const row = { project_id: d.project_id, workspace_id: activeWorkspaceId, zoning: document.getElementById("in-zoning").value, velocity: document.getElementById("in-velocity").value, catalyst: document.getElementById("in-catalyst").value.trim(), notes: document.getElementById("in-notes").value.trim() };
+      intelByProject[d.project_id] = row; saveObj("intel", intelByProject);
+      const st = document.getElementById("in-status");
+      if (sb) {
+        const { error } = await sb.from("project_intel").upsert([row], { onConflict: "project_id" });
+        st.className = error ? "status err" : "status";
+        st.textContent = error ? "Saved locally (" + error.message + ")" : "Intel synced!";
+      } else st.textContent = "Intel saved locally!";
     });
 
-    document.getElementById("draw-form").addEventListener("submit", (e) => {
+    document.getElementById("draw-form").addEventListener("submit", async (e) => {
       e.preventDefault(); const d = activeDeal(), amt = Number(document.getElementById("fs-amount").value); if (!d || !amt) return;
-      fundingDrawsByProject[d.project_id] = [{ bucket: document.getElementById("fs-bucket").value, status: document.getElementById("fs-status").value, amount: amt, memo: document.getElementById("fs-memo").value.trim() }, ...(fundingDrawsByProject[d.project_id] || [])];
+      const row = { workspace_id: activeWorkspaceId, project_id: d.project_id, bucket: document.getElementById("fs-bucket").value, status: document.getElementById("fs-status").value, amount: amt, memo: document.getElementById("fs-memo").value.trim() };
+      let savedRow = row;
+      const msg = document.getElementById("fs-msg");
+      if (sb) {
+        const { data, error } = await sb.from("project_draws").insert([row]).select().single();
+        if (!error && data) { savedRow = data; msg.textContent = "Draw synced!"; }
+        else msg.textContent = "Saved locally.";
+      } else msg.textContent = "Draw logged!";
+      fundingDrawsByProject[d.project_id] = [savedRow, ...(fundingDrawsByProject[d.project_id] || [])];
       saveObj("draws", fundingDrawsByProject);
-      document.getElementById("fs-amount").value = ""; document.getElementById("fs-memo").value = ""; document.getElementById("fs-msg").textContent = "Draw logged!";
+      document.getElementById("fs-amount").value = ""; document.getElementById("fs-memo").value = "";
       renderFundingStack(); renderBrief();
     });
 
