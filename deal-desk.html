@@ -141,47 +141,13 @@
     .header-right { gap: 4px; }
 
   </style>
-
-<style id="kigerOsCleanup">
+<style id="kigerOsStyle">
+  #kigerStageStepper { display: none !important; }
   body[data-active-view="scout"] .context-bar,
   body[data-active-view="scout"] #context-bar,
-  body[data-active-view="scout"] .active-deal-bar {
-    display: none !important;
-  }
-  .star-county-box, [data-star-county], #star-county-wrap {
-    display: none !important;
-  }
-  #gis-map, .leaflet-container {
-    min-height: 440px !important;
-    height: 440px !important;
-    width: 100% !important;
-    z-index: 1;
-  }
-  .kiger-sandbox-readout {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-    margin: 10px 0;
-  }
-  .kiger-sandbox-cell {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 8px 10px;
-  }
-  .kiger-sandbox-cell span {
-    display: block;
-    font-size: 10px;
-    text-transform: uppercase;
-    color: #475569;
-    font-weight: 700;
-  }
-  .kiger-sandbox-cell strong {
-    font-size: 14px;
-    color: #0f172a;
-  }
+  body[data-active-view="scout"] .active-deal-bar { display: none !important; }
+  #gis-map, .leaflet-container { min-height: 440px !important; height: 440px !important; width: 100% !important; }
 </style>
-
 </head>
 <body>
   <header>
@@ -1147,247 +1113,66 @@
 </script>
 
 
-
-
 <script id="kigerOsEngine">
 (function () {
   const TARGET_WS = "c08781fd-6695-45b5-911f-57bc8589a4cb";
-  const SANDBOX_STORE_KEY = "kiger_engineer_sandboxes_v1";
-  let parcelPolygonLayer = null;
-  let clippedSubdivisionLayer = null;
-  let contextRingLayer = null;
-  let activeParcelCoords = null;
-  let lastSandboxPayload = null;
+  const nativeFn = "setView";
 
-  function loadSandboxStore() {
-    try { return JSON.parse(localStorage.getItem(SANDBOX_STORE_KEY) || "{}"); }
-    catch (_) { return {}; }
-  }
-
-  function saveSandboxForDeal(key, payload) {
-    const store = loadSandboxStore();
-    store[key || "latest"] = { ...payload, savedAt: new Date().toISOString() };
-    store.latest = store[key || "latest"];
-    localStorage.setItem(SANDBOX_STORE_KEY, JSON.stringify(store));
-  }
-
-  function setInputByLabel(re, val) {
-    const els = Array.from(document.querySelectorAll("label, div, span"));
-    for (const el of els) {
-      if (el.children.length > 1) continue;
-      if (re.test((el.textContent || "").trim())) {
-        const inp = el.querySelector("input") || (el.parentElement && el.parentElement.querySelector("input"));
-        if (inp) {
-          inp.removeAttribute("min");
-          inp.removeAttribute("max");
-          inp.removeAttribute("step");
-          inp.value = String(val);
-          inp.dispatchEvent(new Event("input", { bubbles: true }));
-          inp.dispatchEvent(new Event("change", { bubbles: true }));
-          return true;
-        }
+  function wakeMap() {
+    setTimeout(function () {
+      if (typeof initGISMap === "function") initGISMap();
+      if (typeof gisMap !== "undefined" && gisMap && typeof gisMap.invalidateSize === "function") {
+        gisMap.invalidateSize(true);
       }
-    }
-    return false;
+    }, 140);
   }
 
-  function getNumByLabel(re, fallback) {
-    const els = Array.from(document.querySelectorAll("label, div, span"));
-    for (const el of els) {
-      if (el.children.length > 1) continue;
-      if (re.test((el.textContent || "").trim())) {
-        const inp = el.querySelector("input") || (el.parentElement && el.parentElement.querySelector("input"));
-        if (inp && inp.value !== "") {
-          const n = parseFloat(String(inp.value).replace(/[^0-9.-]/g, ""));
-          if (Number.isFinite(n)) return n;
-        }
-      }
+  function activateView(view) {
+    const target = view || "scout";
+    document.body.setAttribute("data-active-view", target);
+    if (nativeFn && typeof window[nativeFn] === "function") {
+      try { window[nativeFn](target); } catch (_) {}
     }
-    return fallback;
-  }
-
-  function polygonAreaAcres(latlngs) {
-    if (!Array.isArray(latlngs) || latlngs.length < 3) return 0;
-    const R = 6378137;
-    const toRad = (d) => (d * Math.PI) / 180;
-    const lat0 = toRad(latlngs.reduce((s, p) => s + p.lat, 0) / latlngs.length);
-    let area = 0;
-    for (let i = 0; i < latlngs.length; i++) {
-      const p1 = latlngs[i], p2 = latlngs[(i + 1) % latlngs.length];
-      area += (R * toRad(p1.lng) * Math.cos(lat0)) * (R * toRad(p2.lat)) - (R * toRad(p2.lng) * Math.cos(lat0)) * (R * toRad(p1.lat));
-    }
-    return Math.abs(area) * 0.5 / 4046.8564224;
-  }
-
-  function pointInPoly(pt, poly) {
-    let inside = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const xi = poly[i].lng, yi = poly[i].lat, xj = poly[j].lng, yj = poly[j].lat;
-      if (((yi > pt.lat) !== (yj > pt.lat)) && (pt.lng < ((xj - xi) * (pt.lat - yi)) / ((yj - yi) || 1e-12) + xi)) {
-        inside = !inside;
-      }
-    }
-    return inside;
-  }
-
-  function ensureEngineerBox() {
-    if (document.getElementById("kigerEngineerSandboxCard")) return;
-    const host = document.querySelector("#view-costs, [data-view=costs], .main-content, main") || document.body;
-    const card = document.createElement("div");
-    card.id = "kigerEngineerSandboxCard";
-    card.style.cssText = "margin:14px 0;padding:14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;";
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong>Engineer Parcel Sandbox &amp; Cost Breakdown</strong>
-        <button type="button" id="kigerExportEngPacket" style="padding:6px 10px;border-radius:6px;border:1px solid #0f172a;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Export Engineer Packet (JSON)</button>
-      </div>
-      <div id="kigerEngSummary" style="margin-top:8px;font-size:12.5px;color:#334155;">No parcel geometry captured yet. Locate or draw a parcel on Stage 1 and click Apply to Deal.</div>
-      <textarea id="kigerEngNotes" rows="3" placeholder="Engineering notes: access/ROW constraints, culvert/drainage, utility tie-ins, soils/perc flags..." style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;"></textarea>
-    `;
-    host.prepend(card);
-
-    const notesEl = document.getElementById("kigerEngNotes");
-    const store = loadSandboxStore();
-    if (store.latest && store.latest.engineerNotes) notesEl.value = store.latest.engineerNotes;
-    notesEl.addEventListener("input", () => {
-      const s = loadSandboxStore();
-      if (!s.latest) return;
-      s.latest.engineerNotes = notesEl.value;
-      localStorage.setItem(SANDBOX_STORE_KEY, JSON.stringify(s));
+    document.querySelectorAll("nav.topnav button[data-tab]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === target);
     });
-
-    document.getElementById("kigerExportEngPacket").addEventListener("click", () => {
-      const s = loadSandboxStore();
-      const payload = s.latest || lastSandboxPayload || { note: "No parcel geometry saved yet" };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "kiger-engineer-sandbox.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
+    if (target === "scout") wakeMap();
   }
 
-  function renderEngineerSummary(payload) {
-    ensureEngineerBox();
-    const el = document.getElementById("kigerEngSummary");
-    if (!el || !payload) return;
-    el.innerHTML =
-      "<strong>Property:</strong> " + (payload.property || "Unlabeled Parcel") +
-      " | <strong>Parcel:</strong> " + payload.grossAc.toFixed(2) + " ac" +
-      " | <strong>Sellable Lots:</strong> " + payload.sellableLots +
-      " | <strong>Road Spine:</strong> " + payload.roadLf.toLocaleString() + " LF ($" + payload.roadCost.toLocaleString() + ")" +
-      " | <strong>Utilities:</strong> $" + payload.utilCost.toLocaleString() +
-      " | <strong>Total Dev:</strong> $" + payload.totalDevCost.toLocaleString() +
-      " | <strong>Hard/Lot (rounded $100):</strong> $" + payload.hardPerLotRounded.toLocaleString();
-  }
+  window.switchTab = activateView;
+  window.openStageOrOrg = activateView;
 
-  function runClippedSubdivision(coords) {
-    if (typeof gisMap === "undefined" || !gisMap || typeof L === "undefined") return null;
-    const ring = (coords && coords.length >= 3) ? coords : (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3 ? drawPoints.slice() : null);
-    if (!ring) return null;
-
-    activeParcelCoords = ring.map((p) => L.latLng(p.lat || p[0], p.lng || p[1]));
-    [parcelPolygonLayer, clippedSubdivisionLayer, contextRingLayer].forEach((lyr) => {
-      if (lyr && gisMap.hasLayer(lyr)) gisMap.removeLayer(lyr);
-    });
-
-    parcelPolygonLayer = L.polygon(activeParcelCoords, { color: "#0f172a", weight: 3, fillColor: "#2563eb", fillOpacity: 0.14 }).addTo(gisMap);
-    const bounds = parcelPolygonLayer.getBounds();
-    const padLat = (bounds.getNorth() - bounds.getSouth()) * 0.45;
-    const padLng = (bounds.getEast() - bounds.getWest()) * 0.45;
-    contextRingLayer = L.rectangle([[bounds.getSouth() - padLat, bounds.getWest() - padLng], [bounds.getNorth() + padLat, bounds.getEast() + padLng]], {
-      color: "#94a3b8", weight: 1.5, dashArray: "6,6", fill: false
-    }).addTo(gisMap);
-
-    const grossAc = Math.max(0.25, polygonAreaAcres(activeParcelCoords));
-    const rowPct = getNumByLabel(/ROW\s*\/\s*Open\s*%/i, 20);
-    const minLotAc = Math.max(0.2, getNumByLabel(/Min\s*Lot\s*\(ac\)/i, 1.0));
-    const roadLfRate = getNumByLabel(/Road\s*\$\/LF/i, 115);
-    const utilPerLot = getNumByLabel(/Utility\s*\$\/Lot/i, 9200);
-    const targetLots = Math.max(1, Math.floor((grossAc * (1 - rowPct / 100)) / minLotAc));
-
-    const latSpan = bounds.getNorth() - bounds.getSouth();
-    const lngSpan = bounds.getEast() - bounds.getWest();
-    const spineLat = (bounds.getNorth() + bounds.getSouth()) / 2;
-    const spineStart = L.latLng(spineLat, bounds.getWest() + lngSpan * 0.08);
-    const spineEnd = L.latLng(spineLat, bounds.getEast() - lngSpan * 0.08);
-    const roadLf = Math.max(120, Math.round(spineStart.distanceTo(spineEnd) * 3.28084));
-
-    const lotLayers = [];
-    const cols = Math.max(2, Math.ceil(targetLots / 2));
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (lotLayers.length >= targetLots) break;
-        const x0 = bounds.getWest() + (lngSpan * c) / cols;
-        const x1 = bounds.getWest() + (lngSpan * (c + 1)) / cols;
-        const y0 = r === 0 ? spineLat + latSpan * 0.02 : bounds.getSouth() + latSpan * 0.03;
-        const y1 = r === 0 ? bounds.getNorth() - latSpan * 0.03 : spineLat - latSpan * 0.02;
-        const center = L.latLng((y0 + y1) / 2, (x0 + x1) / 2);
-        if (pointInPoly(center, activeParcelCoords)) {
-          const rect = [L.latLng(y0, x0), L.latLng(y0, x1), L.latLng(y1, x1), L.latLng(y1, x0)];
-          lotLayers.push(L.polygon(rect, { color: "#16a34a", weight: 2, fillColor: "#22c55e", fillOpacity: 0.18 }).bindTooltip("Lot " + (lotLayers.length + 1)));
-        }
+  if (typeof sb !== "undefined" && sb && typeof sb.from === "function") {
+    const origFrom = sb.from.bind(sb);
+    sb.from = function (table) {
+      const q = origFrom(table);
+      if (table === "projects" || table === "project_notes") {
+        const origInsert = q.insert.bind(q);
+        q.insert = function (rows) {
+          const list = Array.isArray(rows) ? rows : [rows];
+          return origInsert(list.map(function (r) {
+            return Object.assign({}, r, { workspace_id: r.workspace_id || TARGET_WS });
+          }));
+        };
       }
-    }
-
-    const sellableLots = Math.max(1, lotLayers.length || targetLots);
-    const roadCost = Math.round(roadLf * roadLfRate);
-    const utilCost = Math.round(sellableLots * utilPerLot);
-    const totalDevCost = roadCost + utilCost;
-    const hardPerLotExact = totalDevCost / sellableLots;
-    const hardPerLotRounded = Math.round(hardPerLotExact / 100) * 100;
-
-    clippedSubdivisionLayer = L.layerGroup([
-      L.polyline([spineStart, spineEnd], { color: "#f59e0b", weight: 5, dashArray: "8,6" }),
-      ...lotLayers
-    ]).addTo(gisMap);
-
-    const propName = (document.getElementById("d-name")?.value || document.querySelector("input[placeholder*=\"Oak Ridge\"]")?.value || "Parcel").trim();
-    lastSandboxPayload = {
-      workspaceId: TARGET_WS,
-      property: propName,
-      polygon: activeParcelCoords.map((p) => [p.lat, p.lng]),
-      contextBounds: [[bounds.getSouth() - padLat, bounds.getWest() - padLng], [bounds.getNorth() + padLat, bounds.getEast() + padLng]],
-      grossAc, sellableLots, roadLf, roadLfRate, utilPerLot, roadCost, utilCost, totalDevCost, hardPerLotExact, hardPerLotRounded
+      return q;
     };
-    saveSandboxForDeal(propName, lastSandboxPayload);
-    renderEngineerSummary(lastSandboxPayload);
-    return lastSandboxPayload;
   }
 
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-    if (/^Apply to Deal$/i.test(label)) {
-      setTimeout(() => {
-        const res = runClippedSubdivision(activeParcelCoords);
-        if (!res) return;
-        setInputByLabel(/^Gross Acres$/i, res.grossAc.toFixed(2));
-        setInputByLabel(/^Lots$/i, res.sellableLots);
-        setInputByLabel(/^Hard \/ Lot \(\$\)$/i, res.hardPerLotRounded);
-        if (typeof updateAutoYield === "function") updateAutoYield();
-      }, 90);
-    } else if (/^Auto-Subdivide$/i.test(label) || /^Lock Edges$/i.test(label)) {
-      setTimeout(() => runClippedSubdivision(activeParcelCoords), 90);
-    } else if (/^Add Deal$/i.test(label)) {
-      const propName = (document.getElementById("d-name")?.value || "").trim();
-      if (lastSandboxPayload && propName) saveSandboxForDeal(propName, { ...lastSandboxPayload, property: propName });
+  document.addEventListener("click", function (e) {
+    const navBtn = e.target.closest("nav.topnav button[data-tab]");
+    if (navBtn) {
+      e.preventDefault();
+      activateView(navBtn.getAttribute("data-tab"));
     }
   });
 
-  window.addEventListener("DOMContentLoaded", () => {
-    ensureEngineerBox();
-    const store = loadSandboxStore();
-    if (store.latest) {
-      lastSandboxPayload = store.latest;
-      renderEngineerSummary(store.latest);
-    }
+  window.addEventListener("DOMContentLoaded", function () {
+    const m = location.hash.match(/#\/(scout|desk|costs|capital|report|org)/);
+    activateView(m ? m[1] : "scout");
+    wakeMap();
   });
 })();
 </script>
-
 </body>
 </html>
