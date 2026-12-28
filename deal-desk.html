@@ -141,6 +141,47 @@
     .header-right { gap: 4px; }
 
   </style>
+
+<style id="kigerOsCleanup">
+  body[data-active-view="scout"] .context-bar,
+  body[data-active-view="scout"] #context-bar,
+  body[data-active-view="scout"] .active-deal-bar {
+    display: none !important;
+  }
+  .star-county-box, [data-star-county], #star-county-wrap {
+    display: none !important;
+  }
+  #gis-map, .leaflet-container {
+    min-height: 440px !important;
+    height: 440px !important;
+    width: 100% !important;
+    z-index: 1;
+  }
+  .kiger-sandbox-readout {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .kiger-sandbox-cell {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kiger-sandbox-cell span {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #475569;
+    font-weight: 700;
+  }
+  .kiger-sandbox-cell strong {
+    font-size: 14px;
+    color: #0f172a;
+  }
+</style>
+
 </head>
 <body>
   <header>
@@ -1106,98 +1147,303 @@
 </script>
 
 
-<script id="kigerScoutSync">
-  (function () {
-    function findInputByLabelText(pattern, scope) {
-      const root = scope || document;
-      const labels = Array.from(root.querySelectorAll("label, div, span"));
-      for (const el of labels) {
-        if (el.children.length > 1) continue;
-        const txt = (el.textContent || "").trim();
-        if (pattern.test(txt)) {
-          const parent = el.parentElement;
-          const inp = el.querySelector("input, select") || (parent && parent.querySelector("input, select"));
-          if (inp) return inp;
-        }
-      }
-      return null;
-    }
 
-    function setInputValue(inp, val) {
-      if (!inp || val === undefined || val === null || val === "") return;
-      inp.value = String(val);
-      inp.dispatchEvent(new Event("input", { bubbles: true }));
-      inp.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+<script id="kigerOsEngine">
+(function () {
+  const TARGET_WS = "c08781fd-6695-45b5-911f-57bc8589a4cb";
+  let parcelPolygonLayer = null;
+  let clippedSubdivisionLayer = null;
+  let activeParcelCoords = null;
 
-    function syncLocateAddressToDealForm() {
-      const leftAddr = findInputByLabelText(/^Address or Link$/i);
-      const rightAddr = findInputByLabelText(/^Address \/ Name$/i);
-      if (leftAddr && rightAddr && leftAddr.value.trim()) {
-        setInputValue(rightAddr, leftAddr.value.trim());
-      }
-    }
-
-    function parseMetric(labelRegex) {
-      const cards = Array.from(document.querySelectorAll("div, span"));
-      for (const el of cards) {
-        if (el.children.length > 0) continue;
-        if (labelRegex.test((el.textContent || "").trim())) {
-          const next = el.nextElementSibling || (el.parentElement && el.parentElement.querySelector("strong, b, div:last-child"));
-          if (next) {
-            const num = parseFloat((next.textContent || "").replace(/[^0-9.]/g, ""));
-            return Number.isFinite(num) ? num : 0;
-          }
-        }
-      }
-      return 0;
-    }
-
-    function syncMapNumbersToDealForm() {
-      syncLocateAddressToDealForm();
-      const gross = parseMetric(/^Gross Drawn$/i);
-      const lots = parseMetric(/^Clipped Lots$/i);
-      const devCost = parseMetric(/^Est\. Dev Cost$/i);
-
-      if (gross > 0) setInputValue(findInputByLabelText(/^Gross Acres$/i), gross.toFixed(2));
-      if (lots > 0) {
-        setInputValue(findInputByLabelText(/^Lots$/i), Math.round(lots));
-        if (devCost > 0) {
-          setInputValue(findInputByLabelText(/^Hard \/ Lot \(\$\)$/i), Math.round(devCost / lots));
-        }
-      }
-    }
-
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      const label = (btn.textContent || "").trim();
-      if (/^Locate$/i.test(label)) {
-        setTimeout(syncLocateAddressToDealForm, 100);
-      } else if (/^Apply to Deal$/i.test(label) || /^Auto-Subdivide$/i.test(label)) {
-        setTimeout(syncMapNumbersToDealForm, 150);
+  function hideStarCountyBlock() {
+    document.querySelectorAll("div, section, fieldset").forEach((el) => {
+      if (el.closest("nav, .settings-menu, #gis-map")) return;
+      const t = (el.textContent || "").trim();
+      if (/^Star County\b/i.test(t) && t.length < 240 && el.querySelectorAll("button").length >= 5) {
+        el.style.display = "none";
       }
     });
-  })();
-</script>
+  }
 
-
-
-<script id="kigerNativeSwitchWire">
-  window.switchTab = function(view) {
-    if (typeof setView === "function") {
-      setView(view);
-    }
-    document.querySelectorAll("nav.topnav button[data-tab]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-tab") === view);
-    });
+  function setBodyView(v) {
+    const view = v || "scout";
+    document.body.setAttribute("data-active-view", view);
+    hideStarCountyBlock();
     if (view === "scout") {
       setTimeout(() => {
         if (typeof initGISMap === "function") initGISMap();
-        if (typeof gisMap !== "undefined" && gisMap && gisMap.invalidateSize) gisMap.invalidateSize();
-      }, 150);
+        if (typeof gisMap !== "undefined" && gisMap && gisMap.invalidateSize) {
+          gisMap.invalidateSize(true);
+        }
+      }, 120);
     }
-  };
+  }
+
+  function ensureSandboxReadout() {
+    const mapEl = document.getElementById("gis-map");
+    if (!mapEl || document.getElementById("kigerSandboxReadout")) return;
+    const box = document.createElement("div");
+    box.id = "kigerSandboxReadout";
+    box.className = "kiger-sandbox-readout";
+    box.innerHTML = [
+      ["kiger-m-acres", "Parcel / Drawn Ac", "0.00 ac"],
+      ["kiger-m-lots", "Sellable Lots", "0 lots"],
+      ["kiger-m-roadlf", "Road Spine", "0 LF"],
+      ["kiger-m-roadcost", "Road Cost", "$0"],
+      ["kiger-m-devcost", "Total Dev Cost", "$0"]
+    ].map(([id, lbl, val]) => `<div class="kiger-sandbox-cell"><span>${lbl}</span><strong id="${id}">${val}</strong></div>`).join("");
+    mapEl.parentNode.insertBefore(box, mapEl);
+  }
+
+  function polygonAreaAcres(latlngs) {
+    if (!Array.isArray(latlngs) || latlngs.length < 3) return 0;
+    const R = 6378137;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const lat0 = toRad(latlngs.reduce((s, p) => s + p.lat, 0) / latlngs.length);
+    let area = 0;
+    for (let i = 0; i < latlngs.length; i++) {
+      const p1 = latlngs[i];
+      const p2 = latlngs[(i + 1) % latlngs.length];
+      const x1 = R * toRad(p1.lng) * Math.cos(lat0);
+      const y1 = R * toRad(p1.lat);
+      const x2 = R * toRad(p2.lng) * Math.cos(lat0);
+      const y2 = R * toRad(p2.lat);
+      area += (x1 * y2 - x2 * y1);
+    }
+    return Math.abs(area) * 0.5 / 4046.8564224;
+  }
+
+  function pointInPoly(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].lng, yi = poly[i].lat;
+      const xj = poly[j].lng, yj = poly[j].lat;
+      const intersect = ((yi > pt.lat) !== (yj > pt.lat)) &&
+        (pt.lng < ((xj - xi) * (pt.lat - yi)) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function getNumByLabel(re, fallback) {
+    const els = Array.from(document.querySelectorAll("label, div, span"));
+    for (const el of els) {
+      if (el.children.length > 1) continue;
+      if (re.test((el.textContent || "").trim())) {
+        const inp = el.querySelector("input") || (el.parentElement && el.parentElement.querySelector("input"));
+        if (inp && inp.value !== "") {
+          const n = parseFloat(String(inp.value).replace(/[^0-9.-]/g, ""));
+          if (Number.isFinite(n)) return n;
+        }
+      }
+    }
+    return fallback;
+  }
+
+  function setInputByLabel(re, val) {
+    const els = Array.from(document.querySelectorAll("label, div, span"));
+    for (const el of els) {
+      if (el.children.length > 1) continue;
+      if (re.test((el.textContent || "").trim())) {
+        const inp = el.querySelector("input") || (el.parentElement && el.parentElement.querySelector("input"));
+        if (inp) {
+          inp.value = String(val);
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function runClippedSubdivision(coords) {
+    if (typeof gisMap === "undefined" || !gisMap || typeof L === "undefined") return null;
+    ensureSandboxReadout();
+
+    const ring = (coords && coords.length >= 3)
+      ? coords
+      : (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3)
+        ? drawPoints.slice()
+        : null;
+
+    if (!ring) {
+      const c = gisMap.getCenter();
+      const dLat = 0.0014, dLng = 0.0018;
+      activeParcelCoords = [
+        L.latLng(c.lat - dLat, c.lng - dLng),
+        L.latLng(c.lat - dLat, c.lng + dLng),
+        L.latLng(c.lat + dLat, c.lng + dLng),
+        L.latLng(c.lat + dLat, c.lng - dLng)
+      ];
+    } else {
+      activeParcelCoords = ring.map((p) => L.latLng(p.lat || p[0], p.lng || p[1]));
+    }
+
+    if (parcelPolygonLayer) gisMap.removeLayer(parcelPolygonLayer);
+    if (clippedSubdivisionLayer) gisMap.removeLayer(clippedSubdivisionLayer);
+
+    parcelPolygonLayer = L.polygon(activeParcelCoords, {
+      color: "#0f172a",
+      weight: 3,
+      fillColor: "#1d4ed8",
+      fillOpacity: 0.14
+    }).addTo(gisMap);
+
+    const bounds = parcelPolygonLayer.getBounds();
+    const grossAc = Math.max(0.25, polygonAreaAcres(activeParcelCoords));
+    const rowPct = getNumByLabel(/ROW\s*\/\s*Open\s*%/i, 20);
+    const minLotAc = Math.max(0.2, getNumByLabel(/Min\s*Lot\s*\(ac\)/i, 1.0));
+    const roadLfRate = getNumByLabel(/Road\s*\$\/LF/i, 115);
+    const utilPerLot = getNumByLabel(/Utility\s*\$\/Lot/i, 9200);
+    const minWidthFt = getNumByLabel(/Min\s*Lot\s*Width/i, 120);
+
+    const netAc = grossAc * (1 - rowPct / 100);
+    const lots = Math.max(1, Math.floor(netAc / minLotAc));
+    const latSpan = bounds.getNorth() - bounds.getSouth();
+    const lngSpan = bounds.getEast() - bounds.getWest();
+    const spineLat = (bounds.getNorth() + bounds.getSouth()) / 2;
+
+    const spineStart = L.latLng(spineLat, bounds.getWest() + lngSpan * 0.08);
+    const spineEnd = L.latLng(spineLat, bounds.getEast() - lngSpan * 0.08);
+    const roadLf = Math.max(Math.round(minWidthFt * 1.2), Math.round(spineStart.distanceTo(spineEnd) * 3.28084));
+
+    const lotPolys = [];
+    const cols = Math.max(1, Math.ceil(lots / 2));
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (lotPolys.length >= lots) break;
+        const x0 = bounds.getWest() + (lngSpan * c) / cols;
+        const x1 = bounds.getWest() + (lngSpan * (c + 1)) / cols;
+        const y0 = r === 0 ? spineLat : bounds.getSouth();
+        const y1 = r === 0 ? bounds.getNorth() : spineLat;
+        const rect = [
+          L.latLng(y0, x0),
+          L.latLng(y0, x1),
+          L.latLng(y1, x1),
+          L.latLng(y1, x0)
+        ];
+        const center = L.latLng((y0 + y1) / 2, (x0 + x1) / 2);
+        if (pointInPoly(center, activeParcelCoords) || lotPolys.length === 0) {
+          lotPolys.push(rect);
+        }
+      }
+    }
+
+    const sellableLots = Math.max(1, lotPolys.length);
+    const roadCost = Math.round(roadLf * roadLfRate);
+    const utilCost = Math.round(sellableLots * utilPerLot);
+    const totalDevCost = roadCost + utilCost;
+    const hardPerLot = Math.round(totalDevCost / sellableLots);
+
+    clippedSubdivisionLayer = L.layerGroup([
+      L.polyline([spineStart, spineEnd], { color: "#f59e0b", weight: 5, dashArray: "8,6" }),
+      ...lotPolys.map((poly, idx) =>
+        L.polygon(poly, { color: "#16a34a", weight: 2, fillColor: "#22c55e", fillOpacity: 0.16 })
+          .bindTooltip(`Lot ${idx + 1}`, { permanent: false })
+      )
+    ]).addTo(gisMap);
+
+    gisMap.fitBounds(bounds.pad(0.18));
+
+    document.getElementById("kiger-m-acres").textContent = grossAc.toFixed(2) + " ac";
+    document.getElementById("kiger-m-lots").textContent = sellableLots + " lots";
+    document.getElementById("kiger-m-roadlf").textContent = roadLf.toLocaleString() + " LF";
+    document.getElementById("kiger-m-roadcost").textContent = "$" + roadCost.toLocaleString();
+    document.getElementById("kiger-m-devcost").textContent = "$" + totalDevCost.toLocaleString();
+
+    return { grossAc, sellableLots, roadLf, roadCost, utilCost, totalDevCost, hardPerLot };
+  }
+
+  function applySandboxToDealForm() {
+    const res = runClippedSubdivision(activeParcelCoords);
+    if (!res) return;
+    const addrInp = getNumByLabel ? null : null;
+    const leftAddr = document.querySelector("input[placeholder*=\"Oak Ridge\"], input[id*=\"addr\"], input[id*=\"locate\"]");
+    const rightAddr = document.getElementById("d-name");
+    if (leftAddr && rightAddr && leftAddr.value.trim()) {
+      rightAddr.value = leftAddr.value.trim();
+      rightAddr.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    setInputByLabel(/^Gross Acres$/i, res.grossAc.toFixed(2));
+    setInputByLabel(/^Lots$/i, res.sellableLots);
+    setInputByLabel(/^Hard \/ Lot \(\$\)$/i, res.hardPerLot);
+    if (typeof updateAutoYield === "function") updateAutoYield();
+  }
+
+  // Hook native parcel identification to grab real parcel geometry if Esri returns GeoJSON/rings
+  if (typeof L !== "undefined" && L.esri && L.esri.identifyFeatures) {
+    const origIdentify = L.esri.identifyFeatures;
+    L.esri.identifyFeatures = function (opts) {
+      const req = origIdentify.call(this, opts);
+      const origRun = req.run.bind(req);
+      req.run = function (cb) {
+        return origRun(function (err, fc) {
+          if (!err && fc && fc.features && fc.features.length) {
+            const geom = fc.features[0].geometry;
+            if (geom && geom.rings && geom.rings[0]) {
+              const pts = geom.rings[0].map((xy) => L.latLng(xy[1], xy[0]));
+              runClippedSubdivision(pts);
+            }
+          }
+          if (typeof cb === "function") cb(err, fc);
+        });
+      };
+      return req;
+    };
+  }
+
+  // Enforce workspace_id fallback on every Supabase insert
+  if (typeof sb !== "undefined" && sb && typeof sb.from === "function") {
+    const origFrom = sb.from.bind(sb);
+    sb.from = function (table) {
+      const q = origFrom(table);
+      if (table === "projects" || table === "project_notes") {
+        const origInsert = q.insert.bind(q);
+        q.insert = function (rows) {
+          const fixed = (Array.isArray(rows) ? rows : [rows]).map((r) => ({
+            ...r,
+            workspace_id: r.workspace_id || TARGET_WS
+          }));
+          return origInsert(fixed);
+        };
+      }
+      return q;
+    };
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (btn) {
+      const label = (btn.textContent || "").trim();
+      if (/^Auto-Subdivide$/i.test(label) || /^Lock Edges$/i.test(label)) {
+        setTimeout(() => runClippedSubdivision(activeParcelCoords), 80);
+      } else if (/^Apply to Deal$/i.test(label)) {
+        setTimeout(applySandboxToDealForm, 80);
+      } else if (/^Clear$/i.test(label)) {
+        activeParcelCoords = null;
+        if (parcelPolygonLayer && gisMap) gisMap.removeLayer(parcelPolygonLayer);
+        if (clippedSubdivisionLayer && gisMap) gisMap.removeLayer(clippedSubdivisionLayer);
+      }
+    }
+    const navBtn = e.target.closest("nav.topnav button[data-tab]");
+    if (navBtn) {
+      setBodyView(navBtn.getAttribute("data-tab"));
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const m = location.hash.match(/#\/(scout|desk|costs|capital|report|org)/);
+    setBodyView(m ? m[1] : "scout");
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const m = location.hash.match(/#\/(scout|desk|costs|capital|report|org)/);
+    setBodyView(m ? m[1] : "scout");
+    ensureSandboxReadout();
+    hideStarCountyBlock();
+  });
+})();
 </script>
 
 </body>
