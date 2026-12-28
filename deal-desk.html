@@ -211,10 +211,10 @@
         </div>
 
         <div id="case-tabs" class="tabs">
-          <button class="tab-btn active" type="button" data-case="base">Underwritten Plan</button>
-          <button class="tab-btn" type="button" data-case="downside">Cost Shock</button>
-          <button class="tab-btn" type="button" data-case="seller_ask">Ask Price Test</button>
-          <button class="tab-btn" type="button" data-case="all">Compare All 3</button>
+          <button class="tab-btn active" type="button" data-case="base">Current Plan</button>
+          <button class="tab-btn" type="button" data-case="downside">Cost Spike (+15% Hard)</button>
+          <button class="tab-btn" type="button" data-case="seller_ask">Seller Ask Test</button>
+          <button class="tab-btn" type="button" data-case="all">All 3 Side-by-Side</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -250,7 +250,7 @@
             </label>
             <label>Status
               <select id="fs-status">
-                <option value="owed">Owed (Commitment/Draw)</option>
+                <option value="owed" selected>Owed (Commitment/Draw)</option>
                 <option value="paid">Paid (Disbursed)</option>
               </select>
             </label>
@@ -401,8 +401,8 @@
         </div>
         <form id="org-form">
           <div class="form-grid">
-            <label>Shock Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
-            <label>Shock Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
+            <label>Spike Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
+            <label>Spike Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
             <label>Ask Test Land % <input id="o-ask-land" type="number" step="0.1" required /></label>
             <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
             <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
@@ -1003,7 +1003,7 @@
       }
 
       if (activeCase === "all") {
-        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Plan All-In</th><th class="num">Cost Shock</th><th class="num">Ask Test</th><th>Action</th></tr>`;
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Current Plan</th><th class="num">Cost Spike</th><th class="num">Seller Ask</th><th>Action</th></tr>`;
         tbody.innerHTML = currentDeals.map((d) => {
           const c = calcCases(d);
           const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
@@ -1021,12 +1021,12 @@
       }
 
       const caseMeta = {
-        base: { label: "Plan All-In", deltaLabel: "Plan" },
-        downside: { label: "Shock All-In", deltaLabel: "Shock" },
-        seller_ask: { label: "Ask All-In", deltaLabel: "Ask" }
+        base: { label: "Plan All-In" },
+        downside: { label: "Spike All-In" },
+        seller_ask: { label: "Ask All-In" }
       }[activeCase];
 
-      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Variance</th><th>Action</th></tr>`;
+      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Delta vs Plan</th><th>Action</th></tr>`;
       tbody.innerHTML = currentDeals.map((d) => {
         const c = calcCases(d), picked = c[activeCase], delta = picked.allIn - c.base.allIn;
         const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
