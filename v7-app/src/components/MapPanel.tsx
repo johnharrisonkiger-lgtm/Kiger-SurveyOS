@@ -1,66 +1,138 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import area from "@turf/area";
+import { polygon } from "@turf/helpers";
 
 interface MapPanelProps {
   addressOrLink: string;
-  onAddressChange: (val: string) => void;
-  onApplyLandOverride: (landCost: number) => void;
+  onApplyLandCost: (landCost: number) => void;
 }
 
-const SQ_METERS_PER_ACRE = 4046.8564224;
+function fmtMoney(val: number): string {
+  return `$${Math.round(val).toLocaleString()}`;
+}
 
-function parsePolygonCoords(raw: string): [number, number][] | null {
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length < 3) return null;
-    const coords: [number, number][] = parsed.map((pt) => {
-      if (!Array.isArray(pt) || pt.length < 2) throw new Error("bad pt");
-      return [Number(pt[0]), Number(pt[1])];
+export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+
+  const [points, setPoints] = useState<[number, number][]>([]);
+  const [pricePerAcre, setPricePerAcre] = useState<string>("45000");
+  const [layerMode, setLayerMode] = useState<"satellite" | "street">("satellite");
+  const [status, setStatus] = useState<string>("Click the map to drop parcel boundary corners.");
+
+  const sqft =
+    points.length >= 3
+      ? (() => {
+          const ring = [...points.map(([lat, lng]) => [lng, lat]), [points[0][1], points[0][0]]];
+          try {
+            return area(polygon([ring])) * 10.7639104167;
+          } catch {
+            return 0;
+          }
+        })()
+      : 0;
+
+  const acres = sqft / 43560;
+  const impliedLandCost = acres * (Number(pricePerAcre) || 0);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    // Default center: Winston-Salem / Triad NC
+    const map = L.map(mapContainerRef.current, {
+      center: [36.0999, -80.2442],
+      zoom: 13,
+      zoomControl: true,
     });
-    const first = coords[0];
-    const last = coords[coords.length - 1];
-    if (first[0] !== last[0] || first[1] !== last[1]) {
-      coords.push([first[0], first[1]]);
+
+    const satLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 19,
+      }
+    ).addTo(map);
+
+    const group = L.layerGroup().addTo(map);
+
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      setPoints((prev) => [...prev, [e.latlng.lat, e.latlng.lng]]);
+    });
+
+    mapRef.current = map;
+    layerGroupRef.current = group;
+    tileLayerRef.current = satLayer;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+      tileLayerRef.current = null;
+    };
+  }, []);
+
+  // Swap tile layer when toggling Satellite / Street
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
     }
-    return coords;
-  } catch {
-    return null;
-  }
-}
 
-export function MapPanel({
-  addressOrLink,
-  onAddressChange,
-  onApplyLandOverride,
-}: MapPanelProps) {
-  const [polygonJson, setPolygonJson] = useState(
-    "[[-80.4215,36.0285],[-80.4185,36.0285],[-80.4185,36.0262],[-80.4215,36.0262]]"
-  );
-  const [pricePerAcre, setPricePerAcre] = useState("65000");
-  const [note, setNote] = useState("");
+    const url =
+      layerMode === "satellite"
+        ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-  const coords = parsePolygonCoords(polygonJson);
-  const sqMeters = coords
-    ? area({
-        type: "Polygon",
-        coordinates: [coords],
+    const attribution =
+      layerMode === "satellite" ? "Tiles &copy; Esri" : "&copy; OpenStreetMap contributors";
+
+    tileLayerRef.current = L.tileLayer(url, { attribution, maxZoom: 19 }).addTo(map);
+  }, [layerMode]);
+
+  // Redraw pins and polygon when points change
+  useEffect(() => {
+    const group = layerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    points.forEach((pt, idx) => {
+      L.circleMarker(pt, {
+        radius: 6,
+        color: "#04121f",
+        weight: 2,
+        fillColor: "#38bdf8",
+        fillOpacity: 1,
       })
-    : 0;
-  const acres = sqMeters / SQ_METERS_PER_ACRE;
-  const estimatedLand = acres * (Number(pricePerAcre) || 0);
+        .bindTooltip(`P${idx + 1}`, { direction: "top", offset: [0, -6] })
+        .addTo(group);
+    });
 
-  const mapsSearchUrl = addressOrLink.trim()
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressOrLink.trim())}`
-    : "";
-
-  function handleApplyToDeal() {
-    if (estimatedLand <= 0) {
-      setNote("Enter valid polygon coordinates and price per acre first.");
-      return;
+    if (points.length >= 2) {
+      if (points.length >= 3) {
+        L.polygon(points, {
+          color: "#38bdf8",
+          weight: 2,
+          fillColor: "#38bdf8",
+          fillOpacity: 0.22,
+        }).addTo(group);
+      } else {
+        L.polyline(points, { color: "#38bdf8", weight: 2, dashArray: "6 6" }).addTo(group);
+      }
     }
-    onApplyLandOverride(Math.round(estimatedLand));
-    setNote(`Applied $${Math.round(estimatedLand).toLocaleString()} (${acres.toFixed(2)} ac) to deal Land Cost override.`);
-  }
+  }, [points]);
+
+  const mapsSearchUrl = addressOrLink?.startsWith("http")
+    ? addressOrLink
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        addressOrLink || "Winston-Salem, NC"
+      )}`;
 
   return (
     <section
@@ -73,108 +145,166 @@ export function MapPanel({
         gap: 16,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Parcel Lookup &amp; Turf Acreage</h2>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Interactive Parcel Map &amp; Acreage</h2>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {note || "Paste [lng, lat] parcel ring coordinates to compute acreage with @turf/area."}
+            {status}
           </p>
         </div>
-        {mapsSearchUrl && (
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            onClick={() => setLayerMode((m) => (m === "satellite" ? "street" : "satellite"))}
+            style={{
+              padding: "7px 12px",
+              borderRadius: 8,
+              border: "1px solid var(--border-strong)",
+              background: "var(--panel-2)",
+              color: "var(--text)",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {layerMode === "satellite" ? "Switch to Street" : "Switch to Satellite"}
+          </button>
+          <button
+            type="button"
+            disabled={points.length === 0}
+            onClick={() => setPoints((prev) => prev.slice(0, -1))}
+            style={{
+              padding: "7px 12px",
+              borderRadius: 8,
+              border: "1px solid var(--border-strong)",
+              background: "var(--panel-2)",
+              color: "var(--text)",
+              cursor: points.length === 0 ? "not-allowed" : "pointer",
+              opacity: points.length === 0 ? 0.5 : 1,
+            }}
+          >
+            Undo Pin
+          </button>
+          <button
+            type="button"
+            disabled={points.length === 0}
+            onClick={() => {
+              setPoints([]);
+              setStatus("Cleared parcel boundary. Click the map to drop new pins.");
+            }}
+            style={{
+              padding: "7px 12px",
+              borderRadius: 8,
+              border: "1px solid var(--border-strong)",
+              background: "var(--panel-2)",
+              color: "var(--danger)",
+              cursor: points.length === 0 ? "not-allowed" : "pointer",
+              opacity: points.length === 0 ? 0.5 : 1,
+            }}
+          >
+            Clear
+          </button>
           <a
             href={mapsSearchUrl}
             target="_blank"
             rel="noreferrer"
             style={{
               padding: "7px 12px",
-              borderRadius: 7,
-              border: "1px solid var(--border)",
+              borderRadius: 8,
+              border: "1px solid var(--border-strong)",
+              background: "var(--panel-2)",
               color: "var(--accent)",
               textDecoration: "none",
-              fontSize: 13,
               fontWeight: 600,
+              fontSize: 13,
             }}
           >
             Open in Google Maps
           </a>
-        )}
+        </div>
       </div>
 
-      <div style={{ display: "grid", gap: 8 }}>
-        <label style={{ fontSize: 13, color: "var(--muted)" }}>Address or Listing Link</label>
-        <input
-          type="text"
-          placeholder="e.g., 1200 Stratford Rd, Winston-Salem, NC or parcel URL"
-          value={addressOrLink}
-          onChange={(e) => onAddressChange(e.target.value)}
+      <div
+        ref={mapContainerRef}
+        style={{
+          height: 420,
+          width: "100%",
+          borderRadius: 10,
+          overflow: "hidden",
+          border: "1px solid var(--border-strong)",
+          zIndex: 0,
+        }}
+      />
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+          gap: 12,
+          alignItems: "end",
+        }}
+      >
+        <div
           style={{
-            padding: "9px 12px",
+            padding: 12,
             borderRadius: 8,
-            border: "1px solid var(--border)",
             background: "var(--panel-2)",
-            color: "var(--text)",
+            border: "1px solid var(--border)",
           }}
-        />
-      </div>
+        >
+          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Pins Dropped</div>
+          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{points.length}</div>
+        </div>
 
-      <div style={{ display: "grid", gap: 8 }}>
-        <label style={{ fontSize: 13, color: "var(--muted)" }}>
-          Polygon Coordinates JSON ([lng, lat] pairs)
-        </label>
-        <textarea
-          rows={3}
-          value={polygonJson}
-          onChange={(e) => setPolygonJson(e.target.value)}
+        <div
           style={{
-            padding: "10px 12px",
+            padding: 12,
             borderRadius: 8,
-            border: "1px solid var(--border)",
             background: "var(--panel-2)",
-            color: "var(--text)",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: 12,
+            border: "1px solid var(--border)",
           }}
-        />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, alignItems: "end" }}>
-        <div style={{ background: "var(--panel-2)", border: "1px solid var(--border)", borderRadius: 10, padding: 14 }}>
-          <div style={{ fontSize: 12, color: "var(--muted)" }}>Computed Acreage</div>
-          <div style={{ fontSize: 22, fontWeight: 700 }}>
-            {coords ? `${acres.toFixed(2)} ac` : "Invalid ring"}
+        >
+          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Parcel Area</div>
+          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
+            {acres.toFixed(2)} ac{" "}
+            <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 400 }}>
+              ({Math.round(sqft).toLocaleString()} sqft)
+            </span>
           </div>
         </div>
 
-        <div style={{ display: "grid", gap: 6 }}>
-          <label style={{ fontSize: 12, color: "var(--muted)" }}>Target Land Price / Acre ($)</label>
+        <label style={{ display: "grid", gap: 6 }}>
+          <span style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>
+            Target $/Acre
+          </span>
           <input
             type="number"
             value={pricePerAcre}
             onChange={(e) => setPricePerAcre(e.target.value)}
-            style={{
-              padding: "9px 12px",
-              borderRadius: 8,
-              border: "1px solid var(--border)",
-              background: "var(--panel-2)",
-              color: "var(--text)",
-            }}
+            style={{ width: "100%" }}
           />
-        </div>
+        </label>
 
         <button
           type="button"
-          onClick={handleApplyToDeal}
+          disabled={impliedLandCost <= 0}
+          onClick={() => {
+            const rounded = Math.round(impliedLandCost);
+            onApplyLandCost(rounded);
+            setStatus(`Applied ${fmtMoney(rounded)} (${acres.toFixed(2)} ac) to Land Cost override.`);
+          }}
           style={{
             padding: "10px 14px",
             borderRadius: 8,
             border: "none",
-            background: "var(--accent)",
-            color: "var(--accent-text)",
-            fontWeight: 600,
-            cursor: "pointer",
+            background: impliedLandCost > 0 ? "var(--accent)" : "var(--panel-2)",
+            color: impliedLandCost > 0 ? "var(--accent-text)" : "var(--muted)",
+            fontWeight: 700,
+            cursor: impliedLandCost > 0 ? "pointer" : "not-allowed",
+            height: 40,
           }}
         >
-          Apply {coords ? `$${Math.round(estimatedLand).toLocaleString()}` : ""} to Land Cost
+          {impliedLandCost > 0 ? `Apply ${fmtMoney(impliedLandCost)} to Land` : "Drop 3+ Pins for Value"}
         </button>
       </div>
     </section>

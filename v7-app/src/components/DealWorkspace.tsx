@@ -590,8 +590,7 @@ export function DealWorkspace() {
       {activeTab === "Map" && (
         <MapPanel
           addressOrLink={addressQuery}
-          onAddressChange={setAddressQuery}
-          onApplyLandOverride={(landCost) => setOverrides((prev) => ({ ...prev, landCost }))}
+          onApplyLandCost={(landCost: number) => setOverrides((prev) => ({ ...prev, landCost }))}
         />
       )}
 
