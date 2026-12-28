@@ -7,6 +7,7 @@ import {
 } from "../calc/engine";
 import { supabase } from "../lib/supabase";
 import { ScenariosPanel } from "./ScenariosPanel";
+import { ScopesDrawsPanel } from "./ScopesDrawsPanel";
 
 type TabId =
   | "Map"
@@ -580,7 +581,9 @@ export function DealWorkspace() {
 
       {activeTab === "Scenarios" && <ScenariosPanel baseInput={effectiveInput} />}
 
-      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && (
+      {activeTab === "Scopes & Draws" && <ScopesDrawsPanel dealId={activeDealId} orgId={orgId} />}
+
+      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && activeTab !== "Scopes & Draws" && (
         <section
           style={{
             background: "var(--panel)",
