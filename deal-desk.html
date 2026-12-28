@@ -139,14 +139,20 @@
 <body>
   <header>
     <div class="brand">Kiger Land Studio <span id="brand-company">The Kiger Organization</span></div>
-    <nav id="topnav" class="topnav hidden">
-      <button type="button" data-view="scout" class="active" onclick="setView('scout')">1. Scout</button>
-      <button type="button" data-view="desk" onclick="setView('desk')">2. Deal Desk</button>
-      <button type="button" data-view="costs" onclick="setView('costs')">3. Costs &amp; Vendors</button>
-      <button type="button" data-view="capital" onclick="setView('capital')">4. Waterfall &amp; Earnings</button>
-      <button type="button" data-view="report" onclick="setView('report')">5. Full Metrics</button>
-      <button type="button" data-view="org" onclick="setView('org')">6. Org &amp; Buy-Box</button>
-    </nav>
+    <nav class="topnav">
+    <button data-tab="scout" onclick="switchTab('scout')">1. Scout &amp; Map</button>
+    <button data-tab="desk" onclick="switchTab('desk')">2. Underwrite &amp; Gates</button>
+    <button data-tab="costs" onclick="switchTab('costs')">3. Costs &amp; Bids</button>
+    <button data-tab="capital" onclick="switchTab('capital')">4. Capital &amp; Draws</button>
+    <button data-tab="report" onclick="switchTab('report')">5. Rollup &amp; Memo</button>
+    <div class="settings-wrap" id="settingsWrap">
+      <button type="button" onclick="toggleSettingsMenu(event)">Settings ▾</button>
+      <div class="settings-menu">
+        <button type="button" onclick="openStageOrOrg('org'); closeSettingsMenu();">Company &amp; Buy-Box</button>
+        <button type="button" onclick="openStageOrOrg('org'); closeSettingsMenu();">County Baseline Comps</button>
+      </div>
+    </div>
+  </nav>
     <div id="user-bar" class="header-right hidden">
       <span id="role-pill" class="role-pill">ADMIN</span>
       <select id="view-as" style="width:auto;padding:4px 8px;font-size:12px;">
