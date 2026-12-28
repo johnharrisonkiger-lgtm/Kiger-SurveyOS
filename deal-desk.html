@@ -186,6 +186,14 @@
   .kiger-sb-log-meta { font-size: 10.5px; color: #475569; display: flex; justify-content: space-between; margin-bottom: 2px; }
   .kiger-sb-signoff { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #166534; margin-left: 6px; }
 </style>
+<style id="kigerGcOsStyle">
+  .kiger-gc-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 10px; padding:8px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; font-size:12px; }
+  .kiger-gc-bar button { padding:5px 9px; border-radius:6px; border:1px solid #1e3a8a; background:#fff; color:#1e3a8a; font-weight:700; cursor:pointer; }
+  .kiger-gc-bar button.is-on { background:#0f172a; color:#fff; border-color:#0f172a; }
+  .kiger-dd-card { margin:12px 0; padding:12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; font-size:12px; }
+  .kiger-dd-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; }
+  .kiger-dd-item { background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; }
+</style>
 </head>
 <body>
   <header>
@@ -1700,6 +1708,219 @@
 
   window.addEventListener("DOMContentLoaded", function () {
     setTimeout(populateDealSwitcher, 400);
+  });
+})();
+</script>
+<script id="kigerGcOsEngine">
+(function () {
+  const GC_KEY = "kiger_gc_builder_v1";
+  let gcMode = "none";
+  let gcPts = [];
+  let gcLayer = null;
+  let septicLines = [];
+  let gcParcels = [];
+  let assetMode = "residential";
+
+  function loadGc() {
+    try { return JSON.parse(localStorage.getItem(GC_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function saveGc(patch) {
+    const next = Object.assign({}, loadGc(), patch, { updatedAt: new Date().toISOString() });
+    localStorage.setItem(GC_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  // 1. Real geocoding for Locate button in Section 1
+  async function locateAddress() {
+    const input = document.querySelector("input[placeholder*=\"Oak Ridge\"], input[id*=\"addr\"], input[id*=\"locate\"]");
+    const q = (input && input.value || "").trim();
+    if (!q) return;
+    try {
+      const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(q);
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return;
+      const lat = parseFloat(rows[0].lat);
+      const lon = parseFloat(rows[0].lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      if (typeof gisMap !== "undefined" && gisMap) {
+        gisMap.setView([lat, lon], 16);
+        L.marker([lat, lon]).addTo(gisMap).bindPopup(q).openPopup();
+      }
+      const nameInp = document.getElementById("d-name");
+      if (nameInp && !nameInp.value.trim()) nameInp.value = q;
+      saveGc({ lastQuery: q, center: [lat, lon] });
+    } catch (_) {}
+  }
+
+  function wireLocate() {
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (btn.dataset.kigerLocateWired) return;
+      if (/^Locate$/i.test((btn.textContent || "").trim())) {
+        btn.dataset.kigerLocateWired = "1";
+        btn.addEventListener("click", function () { setTimeout(locateAddress, 60); });
+      }
+    });
+  }
+
+  // 2. GC/Developer Sandbox controls (Septic/Utility line, Splice Parcel, Residential/Commercial mode)
+  function ensureGcUi() {
+    const sbView = document.getElementById("kigerSandboxView");
+    if (!sbView) return;
+
+    if (!document.getElementById("kigerGcBar")) {
+      const bar = document.createElement("div");
+      bar.id = "kigerGcBar";
+      bar.className = "kiger-gc-bar";
+      bar.innerHTML =
+        "<strong>GC Mode:</strong>" +
+        "<select id=\"kigerAssetMode\" style=\"padding:4px 6px;border-radius:6px;border:1px solid #94a3b8;\">" +
+        "  <option value=\"residential\">Residential Subdivision</option>" +
+        "  <option value=\"commercial\">Commercial / Pad Site</option>" +
+        "</select>" +
+        "<button type=\"button\" id=\"gcBtnSplice\">Splice Parcel Poly</button>" +
+        "<button type=\"button\" id=\"gcBtnSeptic\">Draw Septic / Utility Line</button>" +
+        "<button type=\"button\" id=\"gcBtnCommit\">Commit Shape</button>" +
+        "<button type=\"button\" id=\"gcBtnApplyGc\">Apply GC Take-Off to Deal</button>" +
+        "<span id=\"gcSummaryTxt\" style=\"margin-left:auto;font-weight:700;color:#0f172a;\">0 spliced | 0 LF septic</span>";
+      const grid = sbView.querySelector(".kiger-sb-grid");
+      sbView.insertBefore(bar, grid || null);
+
+      document.getElementById("kigerAssetMode").addEventListener("change", function (e) {
+        assetMode = e.target.value;
+        saveGc({ assetMode: assetMode });
+        renderDueDiligenceCard();
+      });
+      document.getElementById("gcBtnSplice").addEventListener("click", function () {
+        gcMode = "parcel"; gcPts = []; toggleGcButtons();
+      });
+      document.getElementById("gcBtnSeptic").addEventListener("click", function () {
+        gcMode = "septic"; gcPts = []; toggleGcButtons();
+      });
+      document.getElementById("gcBtnCommit").addEventListener("click", commitGcShape);
+      document.getElementById("gcBtnApplyGc").addEventListener("click", applyGcToDeal);
+    }
+
+    if (!document.getElementById("kigerDueDiligenceCard")) {
+      const dd = document.createElement("section");
+      dd.id = "kigerDueDiligenceCard";
+      dd.className = "kiger-dd-card";
+      sbView.appendChild(dd);
+    }
+    renderDueDiligenceCard();
+  }
+
+  function toggleGcButtons() {
+    document.getElementById("gcBtnSplice")?.classList.toggle("is-on", gcMode === "parcel");
+    document.getElementById("gcBtnSeptic")?.classList.toggle("is-on", gcMode === "septic");
+  }
+
+  function commitGcShape() {
+    if (gcPts.length < 2) return;
+    if (gcMode === "parcel" && gcPts.length >= 3) {
+      gcParcels.push({ name: "Parcel " + (gcParcels.length + 1), pts: gcPts.slice() });
+    } else if (gcMode === "septic") {
+      septicLines.push({ name: "Line " + (septicLines.length + 1), pts: gcPts.slice() });
+    }
+    gcPts = [];
+    gcMode = "none";
+    toggleGcButtons();
+    saveGc({ gcParcels: gcParcels, septicLines: septicLines });
+    renderGcLayers();
+  }
+
+  function septicFeet() {
+    if (typeof sbMap === "undefined" || !sbMap) return 0;
+    let ft = 0;
+    septicLines.forEach(function (line) {
+      for (let i = 1; i < line.pts.length; i++) {
+        ft += sbMap.distance(line.pts[i - 1], line.pts[i]) * 3.28084;
+      }
+    });
+    return Math.round(ft);
+  }
+
+  function renderGcLayers() {
+    if (typeof sbMap === "undefined" || !sbMap || typeof L === "undefined") return;
+    if (!gcLayer) gcLayer = L.layerGroup().addTo(sbMap);
+    gcLayer.clearLayers();
+    if (gcPts.length >= 2) {
+      L.polyline(gcPts, { color: gcMode === "septic" ? "#0ea5e9" : "#2563eb", dashArray: "4,4", weight: 3 }).addTo(gcLayer);
+    }
+    gcParcels.forEach(function (p) {
+      L.polygon(p.pts, { color: "#15803d", weight: 2.5, fillOpacity: 0.16 }).bindTooltip(p.name).addTo(gcLayer);
+    });
+    septicLines.forEach(function (s) {
+      L.polyline(s.pts, { color: "#0284c7", weight: 4, dashArray: "6,4" }).bindTooltip(s.name + " (Septic/Util)").addTo(gcLayer);
+    });
+    const ft = septicFeet();
+    const txt = document.getElementById("gcSummaryTxt");
+    if (txt) txt.textContent = gcParcels.length + " spliced | " + ft.toLocaleString() + " LF septic/util";
+  }
+
+  function applyGcToDeal() {
+    const lfSeptic = septicFeet();
+    const roadLf = Number((document.getElementById("sbKpiRoadLf")?.textContent || "0").replace(/[^0-9]/g, "")) || 0;
+    const roadRate = Number(document.getElementById("sbRoadRate")?.value) || 115;
+    const utilRate = Number(document.getElementById("sbUtilRate")?.value) || 9200;
+    const gradePct = (Number(document.getElementById("sbGradePct")?.value) || 12) / 100;
+    const lots = Math.max(1, gcParcels.length || Number(document.getElementById("d-lots")?.value) || 1);
+    const totalDev = Math.round((roadLf * roadRate + lots * utilRate + lfSeptic * 42) * (1 + gradePct));
+    const hardPerLot = Math.round((totalDev / lots) / 100) * 100;
+
+    if (!document.getElementById("sbNoAutoPush")?.checked) {
+      const hardInp = document.getElementById("d-hard");
+      const lotsInp = document.getElementById("d-lots");
+      if (lotsInp && gcParcels.length) { lotsInp.value = gcParcels.length; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = hardPerLot; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+    if (document.getElementById("sbKpiDev")) document.getElementById("sbKpiDev").textContent = "$" + totalDev.toLocaleString();
+  }
+
+  function renderDueDiligenceCard() {
+    const el = document.getElementById("kigerDueDiligenceCard");
+    if (!el) return;
+    const county = (document.getElementById("d-county")?.value || "County").trim();
+    const prop = (document.getElementById("d-name")?.value || "Selected Parcel").trim();
+    const isComm = assetMode === "commercial";
+    el.innerHTML =
+      "<div style=\"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;\">" +
+      "<strong>" + prop + " — " + county + " Due Diligence &amp; Infrastructure Checklist (" + (isComm ? "Commercial Template" : "Residential Template") + ")</strong>" +
+      "<span style=\"color:#64748b;font-size:11px;\">Verify official county GIS, recorded plats &amp; covenants before binding contract</span>" +
+      "</div>" +
+      "<div class=\"kiger-dd-grid\">" +
+      "<div class=\"kiger-dd-item\"><strong>Restrictions &amp; Covenants</strong><br>Pull recorded plat, HOA/CC&amp;Rs, easements, and private road maintenance agreements in " + county + " Register of Deeds.</div>" +
+      "<div class=\"kiger-dd-item\">" + (isComm ? "<strong>Commercial Site &amp; Access</strong><br>Verify NCDOT driveway permit, turning radii, fire flow, stormwater detention, and commercial zoning overlays." : "<strong>Septic, Perc &amp; Power</strong><br>Order soil/perc evaluation &amp; repair area reservation, confirm Duke Energy/EMC extension fees, and check well vs. municipal tap.") + "</div>" +
+      "<div class=\"kiger-dd-item\"><strong>Zoning &amp; Yield Guardrails</strong><br>Confirm minimum lot size, front/side/rear setbacks, floodplain/watershed buffers, and density caps before locking bid.</div>" +
+      "</div>";
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("nav.topnav button[data-tab=\"sandbox\"]")) {
+      setTimeout(function () {
+        ensureGcUi();
+        if (typeof sbMap !== "undefined" && sbMap && !sbMap._kigerGcClickBound) {
+          sbMap._kigerGcClickBound = true;
+          sbMap.on("click", function (ev) {
+            if (gcMode === "parcel" || gcMode === "septic") {
+              gcPts.push([ev.latlng.lat, ev.latlng.lng]);
+              renderGcLayers();
+            }
+          });
+        }
+        renderGcLayers();
+      }, 260);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    const st = loadGc();
+    if (Array.isArray(st.gcParcels)) gcParcels = st.gcParcels;
+    if (Array.isArray(st.septicLines)) septicLines = st.septicLines;
+    if (st.assetMode) assetMode = st.assetMode;
+    wireLocate();
+    setTimeout(ensureGcUi, 450);
   });
 })();
 </script>
