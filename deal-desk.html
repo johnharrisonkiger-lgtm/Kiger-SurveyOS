@@ -1186,24 +1186,22 @@
 </script>
 
 
-<script id="kigerMapKeepAlive">
-  (function () {
-    function wakeMaps() {
-      // Force any Leaflet container to stay visible if its parent tab is active
-      document.querySelectorAll(".leaflet-container").forEach((el) => {
-        if (!el.style.minHeight) el.style.minHeight = "380px";
-      });
-      // Trigger window resize so Leaflet recalculates tile bounds
-      window.dispatchEvent(new Event("resize"));
+
+<script id="kigerNativeSwitchWire">
+  window.switchTab = function(view) {
+    if (typeof setView === "function") {
+      setView(view);
     }
-    document.addEventListener("click", (e) => {
-      if (e.target.closest("nav.topnav button, #kigerStageStepper .stage-step")) {
-        setTimeout(wakeMaps, 80);
-        setTimeout(wakeMaps, 250);
-      }
+    document.querySelectorAll("nav.topnav button[data-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === view);
     });
-    window.addEventListener("load", () => setTimeout(wakeMaps, 200));
-  })();
+    if (view === "scout") {
+      setTimeout(() => {
+        if (typeof initGISMap === "function") initGISMap();
+        if (typeof gisMap !== "undefined" && gisMap && gisMap.invalidateSize) gisMap.invalidateSize();
+      }, 150);
+    }
+  };
 </script>
 
 </body>
