@@ -9,6 +9,64 @@ interface MapPanelProps {
   onApplyLandCost: (landCost: number) => void;
 }
 
+type ZoningKey =
+  | "res_infill"
+  | "multifamily"
+  | "commercial"
+  | "industrial"
+  | "raw_ag";
+
+const DEFAULT_ZONING_BENCHMARKS: Record<
+  ZoningKey,
+  { label: string; defaultPricePerAcre: number; hint: string }
+> = {
+  res_infill: {
+    label: "Residential Infill",
+    defaultPricePerAcre: 65000,
+    hint: "Suburban/urban single-family or townhome lots with public water/sewer nearby",
+  },
+  multifamily: {
+    label: "Multifamily",
+    defaultPricePerAcre: 140000,
+    hint: "Higher-density zoning; verify units-per-acre cap and utility capacity",
+  },
+  commercial: {
+    label: "Commercial / Retail",
+    defaultPricePerAcre: 225000,
+    hint: "Corridor frontage, traffic count, and curb-cut access drive wide variance",
+  },
+  industrial: {
+    label: "Industrial / Flex",
+    defaultPricePerAcre: 95000,
+    hint: "Highway proximity, flat topo, and 3-phase power matter most",
+  },
+  raw_ag: {
+    label: "Raw / Agricultural",
+    defaultPricePerAcre: 18000,
+    hint: "Large unimproved tracts; discount for septic, well, or grading costs",
+  },
+};
+
+const STORAGE_KEY = "kiger_surveyos_zoning_benchmarks_v1";
+
+function loadSavedBenchmarks(): Record<ZoningKey, number> {
+  const base: Record<ZoningKey, number> = {
+    res_infill: DEFAULT_ZONING_BENCHMARKS.res_infill.defaultPricePerAcre,
+    multifamily: DEFAULT_ZONING_BENCHMARKS.multifamily.defaultPricePerAcre,
+    commercial: DEFAULT_ZONING_BENCHMARKS.commercial.defaultPricePerAcre,
+    industrial: DEFAULT_ZONING_BENCHMARKS.industrial.defaultPricePerAcre,
+    raw_ag: DEFAULT_ZONING_BENCHMARKS.raw_ag.defaultPricePerAcre,
+  };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<Record<ZoningKey, number>>;
+    return { ...base, ...parsed };
+  } catch {
+    return base;
+  }
+}
+
 function fmtMoney(val: number): string {
   return `$${Math.round(val).toLocaleString()}`;
 }
@@ -20,9 +78,15 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   const [points, setPoints] = useState<[number, number][]>([]);
-  const [pricePerAcre, setPricePerAcre] = useState<string>("45000");
+  const [zoning, setZoning] = useState<ZoningKey>("res_infill");
+  const [benchmarks, setBenchmarks] = useState<Record<ZoningKey, number>>(loadSavedBenchmarks);
+  const [pricePerAcre, setPricePerAcre] = useState<string>(() =>
+    String(loadSavedBenchmarks().res_infill)
+  );
   const [layerMode, setLayerMode] = useState<"satellite" | "street">("satellite");
-  const [status, setStatus] = useState<string>("Click the map to drop parcel boundary corners.");
+  const [status, setStatus] = useState<string>(
+    "Click the map to drop parcel corners. Drag any pin to adjust."
+  );
 
   const sqft =
     points.length >= 3
@@ -39,11 +103,9 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
   const acres = sqft / 43560;
   const impliedLandCost = acres * (Number(pricePerAcre) || 0);
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    // Default center: Winston-Salem / Triad NC
     const map = L.map(mapContainerRef.current, {
       center: [36.0999, -80.2442],
       zoom: 13,
@@ -52,10 +114,7 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
 
     const satLayer = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      {
-        attribution: "Tiles &copy; Esri",
-        maxZoom: 19,
-      }
+      { attribution: "Tiles &copy; Esri", maxZoom: 19 }
     ).addTo(map);
 
     const group = L.layerGroup().addTo(map);
@@ -76,7 +135,6 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
     };
   }, []);
 
-  // Swap tile layer when toggling Satellite / Street
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -96,27 +154,10 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
     tileLayerRef.current = L.tileLayer(url, { attribution, maxZoom: 19 }).addTo(map);
   }, [layerMode]);
 
-  // Redraw pins and polygon when points change
   useEffect(() => {
     const group = layerGroupRef.current;
     if (!group) return;
     group.clearLayers();
-
-    points.forEach((pt, idx) => {
-      const icon = L.divIcon({
-        className: "kiger-pin",
-        html: `<div style="width:14px;height:14px;border-radius:50%;background:#38bdf8;border:2px solid #04121f;box-shadow:0 0 0 2px rgba(56,189,248,0.4);cursor:grab;"></div>`,
-        iconSize: [14, 14],
-        iconAnchor: [7, 7],
-      });
-      const marker = L.marker(pt, { icon, draggable: true })
-        .bindTooltip(`P${idx + 1} (drag)`, { direction: "top", offset: [0, -8] })
-        .addTo(group);
-      marker.on("drag", (ev) => {
-        const ll = (ev.target as L.Marker).getLatLng();
-        setPoints((prev) => prev.map((p, i) => (i === idx ? [ll.lat, ll.lng] : p)));
-      });
-    });
 
     if (points.length >= 2) {
       if (points.length >= 3) {
@@ -125,12 +166,55 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
           weight: 2,
           fillColor: "#38bdf8",
           fillOpacity: 0.22,
+          interactive: false,
         }).addTo(group);
       } else {
-        L.polyline(points, { color: "#38bdf8", weight: 2, dashArray: "6 6" }).addTo(group);
+        L.polyline(points, {
+          color: "#38bdf8",
+          weight: 2,
+          dashArray: "6 6",
+          interactive: false,
+        }).addTo(group);
       }
     }
+
+    points.forEach((pt, idx) => {
+      const icon = L.divIcon({
+        className: "kiger-pin",
+        html: `<div style="width:14px;height:14px;border-radius:50%;background:#38bdf8;border:2px solid #04121f;box-shadow:0 0 0 2px rgba(56,189,248,0.4);cursor:grab;"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+      });
+
+      const marker = L.marker(pt, { icon, draggable: true })
+        .bindTooltip(`P${idx + 1}`, { direction: "top", offset: [0, -8] })
+        .addTo(group);
+
+      marker.on("drag", (ev) => {
+        const ll = (ev.target as L.Marker).getLatLng();
+        setPoints((prev) => prev.map((p, i) => (i === idx ? [ll.lat, ll.lng] : p)));
+      });
+    });
   }, [points]);
+
+  function handleZoningChange(next: ZoningKey) {
+    setZoning(next);
+    setPricePerAcre(String(benchmarks[next]));
+    setStatus(`Loaded ${DEFAULT_ZONING_BENCHMARKS[next].label} benchmark (${fmtMoney(benchmarks[next])}/ac).`);
+  }
+
+  function handleSaveBenchmark() {
+    const val = Number(pricePerAcre);
+    if (!Number.isFinite(val) || val <= 0) return;
+    const updated = { ...benchmarks, [zoning]: val };
+    setBenchmarks(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore storage errors
+    }
+    setStatus(`Saved ${fmtMoney(val)}/ac as your default for ${DEFAULT_ZONING_BENCHMARKS[zoning].label}.`);
+  }
 
   const mapsSearchUrl = addressOrLink?.startsWith("http")
     ? addressOrLink
@@ -151,10 +235,8 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Interactive Parcel Map &amp; Acreage</h2>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {status}
-          </p>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Interactive Parcel Map &amp; Zoning Comps</h2>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>{status}</p>
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -248,26 +330,7 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
           alignItems: "end",
         }}
       >
-        <div
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            background: "var(--panel-2)",
-            border: "1px solid var(--border)",
-          }}
-        >
-          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Pins Dropped</div>
-          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{points.length}</div>
-        </div>
-
-        <div
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            background: "var(--panel-2)",
-            border: "1px solid var(--border)",
-          }}
-        >
+        <div style={{ padding: 12, borderRadius: 8, background: "var(--panel-2)", border: "1px solid var(--border)" }}>
           <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Parcel Area</div>
           <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
             {acres.toFixed(2)} ac{" "}
@@ -279,14 +342,50 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
 
         <label style={{ display: "grid", gap: 6 }}>
           <span style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>
-            Target $/Acre
+            Zoning / Use
           </span>
-          <input
-            type="number"
-            value={pricePerAcre}
-            onChange={(e) => setPricePerAcre(e.target.value)}
-            style={{ width: "100%" }}
-          />
+          <select
+            value={zoning}
+            onChange={(e) => handleZoningChange(e.target.value as ZoningKey)}
+            style={{ width: "100%", height: 40 }}
+          >
+            {(Object.keys(DEFAULT_ZONING_BENCHMARKS) as ZoningKey[]).map((key) => (
+              <option key={key} value={key}>
+                {DEFAULT_ZONING_BENCHMARKS[key].label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          <span style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>
+            Comp $/Acre
+          </span>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input
+              type="number"
+              value={pricePerAcre}
+              onChange={(e) => setPricePerAcre(e.target.value)}
+              style={{ width: "100%", height: 40 }}
+            />
+            <button
+              type="button"
+              onClick={handleSaveBenchmark}
+              title="Save as your default $/acre for this zoning"
+              style={{
+                padding: "0 10px",
+                borderRadius: 8,
+                border: "1px solid var(--border-strong)",
+                background: "var(--panel-2)",
+                color: "var(--text)",
+                fontWeight: 600,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Save
+            </button>
+          </div>
         </label>
 
         <button
@@ -295,7 +394,9 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
           onClick={() => {
             const rounded = Math.round(impliedLandCost);
             onApplyLandCost(rounded);
-            setStatus(`Applied ${fmtMoney(rounded)} (${acres.toFixed(2)} ac) to Land Cost override.`);
+            setStatus(
+              `Applied ${fmtMoney(rounded)} (${acres.toFixed(2)} ac · ${DEFAULT_ZONING_BENCHMARKS[zoning].label}) to Land Cost.`
+            );
           }}
           style={{
             padding: "10px 14px",
@@ -311,6 +412,10 @@ export function MapPanel({ addressOrLink, onApplyLandCost }: MapPanelProps) {
           {impliedLandCost > 0 ? `Apply ${fmtMoney(impliedLandCost)} to Land` : "Drop 3+ Pins for Value"}
         </button>
       </div>
+
+      <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
+        <strong>{DEFAULT_ZONING_BENCHMARKS[zoning].label}:</strong> {DEFAULT_ZONING_BENCHMARKS[zoning].hint}
+      </p>
     </section>
   );
 }
