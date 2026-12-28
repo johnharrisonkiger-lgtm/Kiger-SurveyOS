@@ -194,6 +194,16 @@
   .kiger-dd-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; }
   .kiger-dd-item { background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; }
 </style>
+<style id="kigerArchLabStyle">
+  .kiger-arch-card { margin: 12px 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; font-size: 12px; }
+  .kiger-arch-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .kiger-arch-grid label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; color: #334155; }
+  .kiger-arch-grid input, .kiger-arch-grid select { padding: 5px 7px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12px; background: #f8fafc; }
+  .kiger-eng-lab { margin-top: 10px; padding: 10px; border: 1px dashed #64748b; border-radius: 8px; background: #f8fafc; }
+  .kiger-eng-flags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .kiger-eng-flags label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; background: #fff; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; }
+  .kiger-arch-out { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px; font-weight: 700; color: #0f172a; }
+</style>
 </head>
 <body>
   <header>
@@ -1921,6 +1931,156 @@
     if (st.assetMode) assetMode = st.assetMode;
     wireLocate();
     setTimeout(ensureGcUi, 450);
+  });
+})();
+</script>
+<script id="kigerArchLabEngine">
+(function () {
+  const ARCH_KEY = "kiger_building_arch_v1";
+  const TYPOLOGIES = {
+    cottage_1story: { label: "1-Story Residential / Cottage", stories: 1, baseSqft: 240, corePct: 0.04, struct: "Light Frame / SIP", found: "Slab / Crawlspace", crane: 0 },
+    retail_pad:     { label: "Low-Rise Commercial / Retail Pad", stories: 1, baseSqft: 295, corePct: 0.06, struct: "Tilt-Wall / Steel", found: "Spread Footings", crane: 1 },
+    podium_mid:     { label: "Mid-Rise Podium (4-8F)", stories: 6, baseSqft: 390, corePct: 0.14, struct: "Concrete Podium + Steel", found: "Drilled Piers / Mat", crane: 2 },
+    tower_high:     { label: "High-Rise / Skyscraper (25F+)", stories: 30, baseSqft: 560, corePct: 0.22, struct: "Core-Wall + Outriggers", found: "Rock-Socketed Caissons", crane: 4 }
+  };
+
+  function loadArch() {
+    try { return JSON.parse(localStorage.getItem(ARCH_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function saveArch(data) {
+    localStorage.setItem(ARCH_KEY, JSON.stringify(Object.assign({}, data, { updatedAt: new Date().toISOString() })));
+  }
+
+  function calcArchTakeoff() {
+    const typeKey = document.getElementById("archTypology")?.value || "retail_pad";
+    const preset = TYPOLOGIES[typeKey] || TYPOLOGIES.retail_pad;
+    const stories = Math.max(1, Number(document.getElementById("archStories")?.value) || preset.stories);
+    const footprint = Math.max(500, Number(document.getElementById("archFootprint")?.value) || 12000);
+    const corePct = Math.min(0.4, Math.max(0.02, (Number(document.getElementById("archCorePct")?.value) || preset.corePct * 100) / 100));
+
+    const flags = {
+      windTunnel: Boolean(document.getElementById("flagWind")?.checked),
+      ssi: Boolean(document.getElementById("flagSsi")?.checked),
+      seismic: Boolean(document.getElementById("flagSeismic")?.checked),
+      cranePlan: Boolean(document.getElementById("flagCrane")?.checked),
+      mepHeadroom: Boolean(document.getElementById("flagMep")?.checked)
+    };
+
+    const gfa = footprint * stories;
+    const verticalMult = 1 + Math.max(0, stories - preset.stories) * 0.025;
+    let flagMult = 1.0;
+    if (flags.windTunnel) flagMult += 0.06;
+    if (flags.ssi) flagMult += 0.09;
+    if (flags.seismic) flagMult += 0.07;
+    if (flags.cranePlan) flagMult += 0.04;
+    if (flags.mepHeadroom) flagMult += 0.05;
+
+    const coreFactor = 1 + corePct * 0.65;
+    const estTotal = Math.round(gfa * preset.baseSqft * verticalMult * coreFactor * flagMult);
+    const model = {
+      typeKey, stories, footprint, gfa, corePct,
+      struct: preset.struct, found: preset.found, flags, estTotal
+    };
+    saveArch(model);
+
+    const out = document.getElementById("archOutput");
+    if (out) {
+      out.textContent =
+        "GFA: " + gfa.toLocaleString() + " SF | " +
+        "Structure: " + preset.struct + " | " +
+        "Foundation: " + preset.found + " | " +
+        "Conceptual Bldg Cost: $" + estTotal.toLocaleString() + " (Mult " + (verticalMult * coreFactor * flagMult).toFixed(2) + "x)";
+    }
+
+    if (!document.getElementById("sbNoAutoPush")?.checked) {
+      const hardInp = document.getElementById("d-hard");
+      const lots = Math.max(1, Number(document.getElementById("d-lots")?.value) || 1);
+      if (hardInp && estTotal > 0) {
+        hardInp.removeAttribute("step");
+        hardInp.value = Math.round((estTotal / lots) / 100) * 100;
+        hardInp.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  }
+
+  function ensureArchCard() {
+    if (document.getElementById("kigerArchCard")) return;
+    const host = document.getElementById("kigerSandboxView") || document.querySelector("#view-costs, main") || document.body;
+    const card = document.createElement("section");
+    card.id = "kigerArchCard";
+    card.className = "kiger-arch-card";
+    card.innerHTML =
+      "<div style=\"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;\">" +
+      "<strong>Building Architecture &amp; Structural Takeoff (Residential to High-Rise)</strong>" +
+      "<span style=\"font-size:11px;color:#64748b;\">Shared schema: asset_mode + typology + engineer lab</span>" +
+      "</div>" +
+      "<div class=\"kiger-arch-grid\">" +
+      "<label>Typology<select id=\"archTypology\">" +
+      Object.keys(TYPOLOGIES).map(function (k) {
+        return "<option value=\"" + k + "\">" + TYPOLOGIES[k].label + "</option>";
+      }).join("") +
+      "</select></label>" +
+      "<label>Stories<input id=\"archStories\" type=\"number\" min=\"1\" max=\"120\" value=\"1\"></label>" +
+      "<label>Footprint (SF)<input id=\"archFootprint\" type=\"number\" min=\"500\" step=\"500\" value=\"12000\"></label>" +
+      "<label>Core / Shaft %<input id=\"archCorePct\" type=\"number\" min=\"2\" max=\"40\" value=\"6\"></label>" +
+      "</div>" +
+      "<div class=\"kiger-eng-lab\">" +
+      "<strong style=\"font-size:11.5px;\">Engineer Lab (Commercial / Extreme Envelope Overrides)</strong>" +
+      "<div class=\"kiger-eng-flags\">" +
+      "<label><input id=\"flagWind\" type=\"checkbox\"> Wind Tunnel / Vortex Damping (+6%)</label>" +
+      "<label><input id=\"flagSsi\" type=\"checkbox\"> Soil-Structure / Caissons (+9%)</label>" +
+      "<label><input id=\"flagSeismic\" type=\"checkbox\"> Seismic Base Isolation (+7%)</label>" +
+      "<label><input id=\"flagCrane\" type=\"checkbox\"> Multi-Crane / Hoist Logistics (+4%)</label>" +
+      "<label><input id=\"flagMep\" type=\"checkbox\"> Heavy MEP / Riser Headroom (+5%)</label>" +
+      "</div>" +
+      "</div>" +
+      "<div id=\"archOutput\" class=\"kiger-arch-out\"></div>";
+
+    const dd = document.getElementById("kigerDueDiligenceCard");
+    if (dd && dd.parentNode) dd.parentNode.insertBefore(card, dd);
+    else host.appendChild(card);
+
+    const saved = loadArch();
+    if (saved.typeKey) document.getElementById("archTypology").value = saved.typeKey;
+    if (saved.stories) document.getElementById("archStories").value = saved.stories;
+    if (saved.footprint) document.getElementById("archFootprint").value = saved.footprint;
+    if (saved.corePct) document.getElementById("archCorePct").value = Math.round(saved.corePct * 100);
+    if (saved.flags) {
+      document.getElementById("flagWind").checked = Boolean(saved.flags.windTunnel);
+      document.getElementById("flagSsi").checked = Boolean(saved.flags.ssi);
+      document.getElementById("flagSeismic").checked = Boolean(saved.flags.seismic);
+      document.getElementById("flagCrane").checked = Boolean(saved.flags.cranePlan);
+      document.getElementById("flagMep").checked = Boolean(saved.flags.mepHeadroom);
+    }
+
+    ["archTypology", "archStories", "archFootprint", "archCorePct", "flagWind", "flagSsi", "flagSeismic", "flagCrane", "flagMep"]
+      .forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("change", function () {
+          if (id === "archTypology") {
+            const p = TYPOLOGIES[el.value];
+            if (p) {
+              document.getElementById("archStories").value = p.stories;
+              document.getElementById("archCorePct").value = Math.round(p.corePct * 100);
+            }
+          }
+          calcArchTakeoff();
+        });
+      });
+
+    calcArchTakeoff();
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("nav.topnav button[data-tab]")) {
+      setTimeout(ensureArchCard, 200);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(ensureArchCard, 450);
   });
 })();
 </script>
