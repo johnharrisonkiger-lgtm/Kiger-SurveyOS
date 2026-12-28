@@ -1109,5 +1109,86 @@
   })();
 </script>
 
+
+<script id="kigerTabBridge">
+  (function () {
+    const aliasMap = {
+      scout: ["scout", "map", "parcel"],
+      desk: ["desk", "deals", "underwrite", "pipeline"],
+      costs: ["costs", "vendors", "budget", "bids"],
+      capital: ["capital", "waterfall", "draws", "earnings"],
+      report: ["report", "metrics", "summary", "rollup"],
+      org: ["org", "settings", "buybox", "company"]
+    };
+
+    function activateTab(key) {
+      const candidates = aliasMap[key] || [key];
+
+      // 1. Try native switch functions if present
+      for (const fnName of ["switchTab", "setActiveTab", "openTab", "renderTab"]) {
+        if (typeof window[fnName] === "function") {
+          for (const k of candidates) {
+            try {
+              window[fnName](k);
+              break;
+            } catch (_) {}
+          }
+        }
+      }
+
+      // 2. Also match any real tab sections / panels by id or data-tab
+      const panels = Array.from(document.querySelectorAll("[data-panel], [id^=tab-], [id^=panel-], section[data-tab]"));
+      if (panels.length) {
+        let matched = false;
+        panels.forEach((el) => {
+          const id = (el.id || "").toLowerCase();
+          const dp = (el.getAttribute("data-panel") || el.getAttribute("data-tab") || "").toLowerCase();
+          const hit = candidates.some((c) => id.endsWith("-" + c) || dp === c);
+          if (hit) matched = true;
+        });
+        if (matched) {
+          panels.forEach((el) => {
+            const id = (el.id || "").toLowerCase();
+            const dp = (el.getAttribute("data-panel") || el.getAttribute("data-tab") || "").toLowerCase();
+            const hit = candidates.some((c) => id.endsWith("-" + c) || dp === c);
+            el.style.display = hit ? "" : "none";
+            el.classList.toggle("active", hit);
+          });
+        }
+      }
+
+      // 3. Sync active button styling across topnav and stepper
+      document.querySelectorAll("nav.topnav button[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-tab") === key);
+      });
+      document.querySelectorAll("#kigerStageStepper .stage-step[data-step]").forEach((step) => {
+        step.classList.toggle("active", step.getAttribute("data-step") === key);
+      });
+
+      // 4. Update hash so reloads/links stay in sync
+      if (location.hash !== "#/" + key) {
+        history.replaceState(null, "", "#/" + key);
+      }
+    }
+
+    window.switchTab = activateTab;
+    window.openStageOrOrg = activateTab;
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("nav.topnav button[data-tab]");
+      if (btn) {
+        e.preventDefault();
+        activateTab(btn.getAttribute("data-tab"));
+        return;
+      }
+      const step = e.target.closest("#kigerStageStepper .stage-step[data-step]");
+      if (step) {
+        e.preventDefault();
+        activateTab(step.getAttribute("data-step"));
+      }
+    });
+  })();
+</script>
+
 </body>
 </html>
