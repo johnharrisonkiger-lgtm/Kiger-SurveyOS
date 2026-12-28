@@ -49,6 +49,13 @@
       margin-top: 8px; padding: 8px 12px; border-radius: 6px;
       background: #f8fafc; border: 1px solid var(--border); color: var(--slate); font-size: 12px;
     }
+    .layer-bar {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      margin-top: 12px; padding: 10px 12px; background: #f8fafc;
+      border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px;
+    }
+    .layer-check { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 600; color: var(--slate); cursor: pointer; }
+    .layer-check input { width: auto; margin: 0; }
     .login-box { max-width: 390px; margin: 80px auto; }
     label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
     input, select {
@@ -78,7 +85,7 @@
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
     .search-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .search-bar label { flex: 1; min-width: 260px; }
-    #gis-map { height: 340px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 14px; background: #e2e8f0; }
+    #gis-map { height: 360px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; background: #e2e8f0; }
     .yield-box {
       background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
       padding: 12px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 16px;
@@ -136,6 +143,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="secondary small" onclick="openExternalMap('gmaps')">Google Maps</button>
             <button type="button" class="secondary small" onclick="openExternalMap('onemap')">NC OneMap</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('fema')">FEMA MSC</button>
           </div>
         </div>
         <div class="search-bar">
@@ -143,6 +151,13 @@
             <input id="p-search" placeholder="e.g. 120 Oak Ridge Rd, Kernersville, NC or https://www.zillow.com/..." />
           </label>
           <button type="button" onclick="parsePropertySearch()">Search &amp; Pre-Fill</button>
+        </div>
+        <div class="layer-bar">
+          <label class="layer-check"><input id="lyr-parcels" type="checkbox" checked /> NC OneMap Parcels</label>
+          <label class="layer-check"><input id="lyr-fema" type="checkbox" /> FEMA NFHL Floodplains</label>
+          <label class="layer-check"><input id="lyr-nwi" type="checkbox" /> NWI Wetlands</label>
+          <label class="layer-check"><input id="lyr-ncdeq" type="checkbox" /> NCDEQ Surface Waters</label>
+          <span id="layer-status" style="color:var(--muted);margin-left:auto;">Overlays ready (toggle to inspect)</span>
         </div>
         <div id="search-status" class="status" style="margin-top:8px;"></div>
         <div id="gis-map"></div>
@@ -339,12 +354,19 @@
   </main>
 
   <footer>
-    Provenance: Parcels via NC OneMap ArcGIS REST | Imagery via Esri | Snapshot backups are local JSON exports (Desktop Est. Only).
+    Provenance: Parcels via NC OneMap | Floodplains via FEMA NFHL | Wetlands via NWI | Waters via NCDEQ | Imagery via Esri (Desktop Est. Only).
   </footer>
 
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
+
+    const OVERLAY_URLS = {
+      parcels: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
+      fema: "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer",
+      nwi: "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer",
+      ncdeq: "https://services.nconemap.gov/secure/rest/services/NCDEQ/Hydro_Surface_Waters/MapServer"
+    };
 
     function showAuthError(msg) {
       const el = document.getElementById("auth-error");
@@ -385,6 +407,7 @@
     let previewRole = "actual";
     let gisMap = null;
     let gisMarker = null;
+    const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
 
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
     const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
@@ -463,6 +486,58 @@
       }
     }
 
+    function syncOverlays() {
+      if (!gisMap || !L.esri || typeof L.esri.dynamicMapLayer !== "function") return;
+      const config = [
+        { key: "parcels", id: "lyr-parcels", opacity: 0.72, label: "NC OneMap Parcels" },
+        { key: "fema", id: "lyr-fema", opacity: 0.45, label: "FEMA NFHL" },
+        { key: "nwi", id: "lyr-nwi", opacity: 0.45, label: "NWI Wetlands" },
+        { key: "ncdeq", id: "lyr-ncdeq", opacity: 0.55, label: "NCDEQ Waters" }
+      ];
+      const activeNames = [];
+      const failedNames = [];
+
+      config.forEach((cfg) => {
+        const checked = document.getElementById(cfg.id)?.checked;
+        if (checked) {
+          if (!layers[cfg.key]) {
+            try {
+              layers[cfg.key] = L.esri.dynamicMapLayer({
+                url: OVERLAY_URLS[cfg.key],
+                opacity: cfg.opacity,
+                useCors: true
+              });
+              layers[cfg.key].on("requesterror", () => {
+                failedNames.push(cfg.label);
+                updateLayerStatus(activeNames, failedNames);
+              });
+            } catch (_) {
+              failedNames.push(cfg.label);
+            }
+          }
+          if (layers[cfg.key] && !gisMap.hasLayer(layers[cfg.key])) {
+            layers[cfg.key].addTo(gisMap);
+          }
+          activeNames.push(cfg.label);
+        } else if (layers[cfg.key] && gisMap.hasLayer(layers[cfg.key])) {
+          gisMap.removeLayer(layers[cfg.key]);
+        }
+      });
+      updateLayerStatus(activeNames, failedNames);
+    }
+
+    function updateLayerStatus(activeNames, failedNames) {
+      const el = document.getElementById("layer-status");
+      if (!el) return;
+      if (failedNames.length) {
+        el.textContent = `Fallback notice: ${failedNames.join(", ")} endpoint delayed/blocked`;
+      } else if (activeNames.length) {
+        el.textContent = `Active: ${activeNames.join(" + ")}`;
+      } else {
+        el.textContent = "Satellite base only";
+      }
+    }
+
     function initGISMap() {
       if (gisMap || typeof L === "undefined") return;
       try {
@@ -471,13 +546,7 @@
           attribution: "Imagery © Esri | Parcels © NC OneMap"
         }).addTo(gisMap);
 
-        if (L.esri && typeof L.esri.dynamicMapLayer === "function") {
-          L.esri.dynamicMapLayer({
-            url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
-            opacity: 0.72,
-            useCors: true
-          }).addTo(gisMap);
-        }
+        syncOverlays();
 
         gisMap.on("click", function (e) {
           const status = document.getElementById("search-status");
@@ -488,9 +557,7 @@
             status.textContent = "Parcel identify plugin unavailable; enter address and acres manually.";
             return;
           }
-          L.esri.identifyFeatures({
-            url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer"
-          })
+          L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels })
             .on(gisMap)
             .at(e.latlng)
             .run(function (error, featureCollection) {
@@ -619,7 +686,9 @@
       const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC");
       const url = which === "onemap"
         ? "https://www.nconemap.gov/"
-        : `https://www.google.com/maps/search/?api=1&query=${q}`;
+        : which === "fema"
+          ? "https://msc.fema.gov/portal/home"
+          : `https://www.google.com/maps/search/?api=1&query=${q}`;
       window.open(url, "_blank", "noopener");
     }
 
@@ -921,6 +990,10 @@
     document.getElementById("view-as").addEventListener("change", (e) => {
       previewRole = e.target.value;
       applyRoleUI();
+    });
+
+    ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", syncOverlays);
     });
 
     ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => {
