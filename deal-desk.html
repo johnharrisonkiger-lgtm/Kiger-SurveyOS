@@ -171,6 +171,15 @@
   .kiger-sb-lot-list { max-height: 170px; overflow: auto; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 8px; padding-top: 6px; }
   .kiger-sb-lot-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
 </style>
+<style id="kigerParcelOsStyle">
+  .kiger-sb-toolbar { gap: 6px; }
+  .kiger-sb-toolbar button.active-draw { background: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
+  .kiger-parcel-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  .kiger-parcel-table th, .kiger-parcel-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  .kiger-parcel-table th { background: #0f172a; color: #fff; font-size: 11px; }
+  .kiger-parcel-table input, .kiger-parcel-table select { width: 100%; font-size: 11.5px; padding: 3px 4px; }
+  #kigerParcelRollupCard { margin: 12px 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+</style>
 </head>
 <body>
   <header>
@@ -1501,6 +1510,337 @@
   });
 
   window.addEventListener("DOMContentLoaded", ensureSandboxDom);
+})();
+</script>
+<script id="kigerParcelOsEngine">
+(function () {
+  const STORE_KEY = "kiger_custom_parcel_os_v1";
+  const COUNTY_COMPS = {
+    "Forsyth": { landPerAc: 24000, lotExit: 115000, roadLf: 118, utilLot: 9400 },
+    "Guilford": { landPerAc: 22500, lotExit: 110000, roadLf: 115, utilLot: 9200 },
+    "Davie": { landPerAc: 26000, lotExit: 132000, roadLf: 122, utilLot: 9800 },
+    "Davidson": { landPerAc: 19500, lotExit: 98000, roadLf: 112, utilLot: 8900 },
+    "Alamance": { landPerAc: 18000, lotExit: 92000, roadLf: 110, utilLot: 8800 },
+    "Randolph": { landPerAc: 16500, lotExit: 86000, roadLf: 108, utilLot: 8600 },
+    "Stokes": { landPerAc: 15000, lotExit: 82000, roadLf: 114, utilLot: 9300 }
+  };
+
+  const TOPO_MULT = {
+    "flat": { label: "Flat / Cleared (1.0x)", cost: 1.0, value: 1.0 },
+    "rolling": { label: "Rolling / Light Timber (1.18x)", cost: 1.18, value: 1.06 },
+    "steep": { label: "Steep / Grading (1.42x)", cost: 1.42, value: 0.94 },
+    "wetland": { label: "Wetland / Creek Buffer (1.55x)", cost: 1.55, value: 0.85 }
+  };
+
+  let drawMode = "none";
+  let draftPts = [];
+  let draftLayer = null;
+  let roadSegments = []; // [{ pts: [[lat,lng]...], widthFt: 50 }]
+  let customParcels = []; // [{ id, name, coords, acres, topo, compExit, roadShareLf, devCost, exitValue }]
+  let osMap = null;
+  let overlayGroup = null;
+
+  function loadStore() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function saveStore(patch) {
+    const next = Object.assign({}, loadStore(), patch, { updatedAt: new Date().toISOString() });
+    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  function polyAcres(coords) {
+    if (!coords || coords.length < 3) return 0;
+    const R = 6378137;
+    const toRad = function (d) { return d * Math.PI / 180; };
+    const lat0 = toRad(coords.reduce(function (s, p) { return s + p[0]; }, 0) / coords.length);
+    let area = 0;
+    for (let i = 0; i < coords.length; i++) {
+      const a = coords[i], b = coords[(i + 1) % coords.length];
+      area += (R * toRad(a[1]) * Math.cos(lat0)) * (R * toRad(b[0])) - (R * toRad(b[1]) * Math.cos(lat0)) * (R * toRad(a[0]));
+    }
+    return Math.abs(area) * 0.5 / 4046.8564224;
+  }
+
+  function segLengthFt(pts) {
+    if (!osMap || !pts || pts.length < 2) return 0;
+    let m = 0;
+    for (let i = 1; i < pts.length; i++) m += osMap.distance(pts[i - 1], pts[i]);
+    return Math.round(m * 3.28084);
+  }
+
+  function getCountyComp() {
+    const county = (document.getElementById("d-county")?.value || "Forsyth").trim();
+    return Object.assign({ county: county }, COUNTY_COMPS[county] || COUNTY_COMPS.Forsyth);
+  }
+
+  function ensureControls() {
+    const sbToolbar = document.querySelector(".kiger-sb-toolbar");
+    if (sbToolbar && !document.getElementById("kigerDrawParcelBtn")) {
+      const pBtn = document.createElement("button");
+      pBtn.type = "button";
+      pBtn.id = "kigerDrawParcelBtn";
+      pBtn.textContent = "Draw Custom Parcel";
+      const finishBtn = document.createElement("button");
+      finishBtn.type = "button";
+      finishBtn.id = "kigerFinishParcelBtn";
+      finishBtn.textContent = "Finish Parcel";
+      const roadSegBtn = document.createElement("button");
+      roadSegBtn.type = "button";
+      roadSegBtn.id = "kigerDrawRoadSegBtn";
+      roadSegBtn.textContent = "Draw Scaled Road";
+      const finishRoadBtn = document.createElement("button");
+      finishRoadBtn.type = "button";
+      finishRoadBtn.id = "kigerFinishRoadBtn";
+      finishRoadBtn.textContent = "Finish Road";
+      const autoCompBtn = document.createElement("button");
+      autoCompBtn.type = "button";
+      autoCompBtn.id = "kigerApplyCountyCompsBtn";
+      autoCompBtn.textContent = "Load County Comps";
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.id = "kigerUndoPtBtn";
+      undoBtn.textContent = "Undo Corner";
+
+      sbToolbar.insertBefore(pBtn, sbToolbar.firstChild.nextSibling);
+      sbToolbar.insertBefore(finishBtn, pBtn.nextSibling);
+      sbToolbar.insertBefore(roadSegBtn, finishBtn.nextSibling);
+      sbToolbar.insertBefore(finishRoadBtn, roadSegBtn.nextSibling);
+      sbToolbar.insertBefore(autoCompBtn, finishRoadBtn.nextSibling);
+      sbToolbar.insertBefore(undoBtn, finishRoadBtn.nextSibling);
+
+      pBtn.addEventListener("click", function () { setMode("parcel"); });
+      roadSegBtn.addEventListener("click", function () { setMode("road"); });
+      undoBtn.addEventListener("click", function () { draftPts.pop(); renderOverlay(); });
+      finishBtn.addEventListener("click", commitParcel);
+      finishRoadBtn.addEventListener("click", commitRoad);
+      autoCompBtn.addEventListener("click", applyCountyCompsToInputs);
+    }
+
+    const host = document.querySelector("#view-costs, [data-view=costs], .main-content, main") || document.body;
+    if (!document.getElementById("kigerParcelRollupCard")) {
+      const card = document.createElement("section");
+      card.id = "kigerParcelRollupCard";
+      card.innerHTML =
+        "<div style=\"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;\">" +
+        "<strong>Per-Parcel Engineering Rollup (Custom Drawn Parcels &amp; County Comps)</strong>" +
+        "<span id=\"kigerRollupTotals\" style=\"font-size:12px;font-weight:700;color:#0f172a;\">0 parcels | $0 dev | $0 exit</span>" +
+        "</div>" +
+        "<div id=\"kigerParcelTableWrap\"></div>";
+      host.prepend(card);
+    }
+  }
+
+  function setMode(nextMode) {
+    drawMode = nextMode;
+    draftPts = [];
+    document.getElementById("kigerDrawParcelBtn")?.classList.toggle("active-draw", nextMode === "parcel");
+    document.getElementById("kigerDrawRoadSegBtn")?.classList.toggle("active-draw", nextMode === "road");
+    renderOverlay();
+  }
+
+  function applyCountyCompsToInputs() {
+    const comp = getCountyComp();
+    const roadInp = document.getElementById("sbRoadRate");
+    const utilInp = document.getElementById("sbUtilRate");
+    const mktInp = document.getElementById("sbMarketAc");
+    if (roadInp) roadInp.value = comp.roadLf;
+    if (utilInp) utilInp.value = comp.utilLot;
+    if (mktInp) mktInp.value = comp.landPerAc;
+    customParcels.forEach(function (p) {
+      if (!p.compExitManual) p.compExit = comp.lotExit;
+    });
+    recalcAll();
+  }
+
+  function commitParcel() {
+    if (draftPts.length < 3) return;
+    const comp = getCountyComp();
+    const coords = draftPts.slice();
+    const acres = Number(polyAcres(coords).toFixed(2));
+    const idx = customParcels.length + 1;
+    customParcels.push({
+      id: "parcel-" + Date.now() + "-" + idx,
+      name: "Parcel " + idx,
+      coords: coords,
+      acres: acres,
+      topo: "rolling",
+      compExit: comp.lotExit,
+      compExitManual: false
+    });
+    draftPts = [];
+    drawMode = "none";
+    document.getElementById("kigerDrawParcelBtn")?.classList.remove("active-draw");
+    recalcAll();
+  }
+
+  function commitRoad() {
+    if (draftPts.length < 2) return;
+    const rowWidth = Number(document.getElementById("d-row-pct")?.value) ? 50 : 50;
+    roadSegments.push({ pts: draftPts.slice(), widthFt: rowWidth });
+    draftPts = [];
+    drawMode = "none";
+    document.getElementById("kigerDrawRoadSegBtn")?.classList.remove("active-draw");
+    recalcAll();
+  }
+
+  function attachMap() {
+    const mapInstance = window.sbMap || window.gisMap;
+    if (!mapInstance || typeof L === "undefined") return;
+    osMap = mapInstance;
+    if (!overlayGroup) {
+      overlayGroup = L.layerGroup().addTo(osMap);
+      osMap.on("click", function (e) {
+        if (drawMode === "parcel" || drawMode === "road") {
+          draftPts.push([e.latlng.lat, e.latlng.lng]);
+          renderOverlay();
+        }
+      });
+    }
+    renderOverlay();
+  }
+
+  function renderOverlay() {
+    if (!overlayGroup || typeof L === "undefined") return;
+    overlayGroup.clearLayers();
+    if (draftLayer && osMap.hasLayer(draftLayer)) osMap.removeLayer(draftLayer);
+
+    if (draftPts.length >= 2) {
+      const styleOpts = drawMode === "parcel"
+        ? { color: "#2563eb", dashArray: "5,5", weight: 2.5 }
+        : { color: "#f59e0b", weight: 4 };
+      draftLayer = L.polyline(draftPts, styleOpts).addTo(overlayGroup);
+    }
+
+    customParcels.forEach(function (p) {
+      const poly = L.polygon(p.coords, {
+        color: "#16a34a",
+        weight: 2.5,
+        fillColor: "#22c55e",
+        fillOpacity: 0.2
+      }).bindTooltip(p.name + " (" + p.acres + " ac, " + (TOPO_MULT[p.topo]?.label.split(" ")[0] || p.topo) + ")");
+      poly.addTo(overlayGroup);
+    });
+
+    roadSegments.forEach(function (seg, i) {
+      const ft = segLengthFt(seg.pts);
+      L.polyline(seg.pts, { color: "#d97706", weight: 6 })
+        .bindTooltip("Road " + (i + 1) + ": " + ft.toLocaleString() + " LF")
+        .addTo(overlayGroup);
+    });
+  }
+
+  function recalcAll() {
+    const comp = getCountyComp();
+    const roadRate = Number(document.getElementById("sbRoadRate")?.value) || comp.roadLf;
+    const utilRate = Number(document.getElementById("sbUtilRate")?.value) || comp.utilLot;
+    const totalRoadLf = roadSegments.reduce(function (s, seg) { return s + segLengthFt(seg.pts); }, 0);
+    const totalRoadCost = totalRoadLf * roadRate;
+    const count = Math.max(1, customParcels.length);
+    const roadPerParcel = customParcels.length > 0 ? totalRoadCost / count : 0;
+
+    let totalDev = 0;
+    let totalExit = 0;
+    let totalAcres = 0;
+
+    customParcels.forEach(function (p) {
+      const tm = TOPO_MULT[p.topo] || TOPO_MULT.rolling;
+      const parcelUtil = utilRate * tm.cost;
+      const parcelRoad = roadPerParcel * tm.cost;
+      p.devCost = Math.round(parcelUtil + parcelRoad);
+      p.exitValue = Math.round((Number(p.compExit) || comp.lotExit) * tm.value);
+      totalDev += p.devCost;
+      totalExit += p.exitValue;
+      totalAcres += Number(p.acres) || 0;
+    });
+
+    const hardPerLot = customParcels.length > 0 ? Math.round((totalDev / customParcels.length) / 100) * 100 : 0;
+    const noAutoPush = Boolean(document.getElementById("sbNoAutoPush")?.checked);
+
+    if (!noAutoPush && customParcels.length > 0) {
+      const acresInp = document.getElementById("d-acres");
+      const lotsInp = document.getElementById("d-lots");
+      const hardInp = document.getElementById("d-hard");
+      if (acresInp) { acresInp.value = totalAcres.toFixed(2); acresInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (lotsInp) { lotsInp.value = customParcels.length; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = hardPerLot; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+
+    if (document.getElementById("sbKpiAc")) document.getElementById("sbKpiAc").textContent = totalAcres.toFixed(2) + " ac";
+    if (document.getElementById("sbKpiLots")) document.getElementById("sbKpiLots").textContent = customParcels.length + " parcels";
+    if (document.getElementById("sbKpiRoadLf")) document.getElementById("sbKpiRoadLf").textContent = totalRoadLf.toLocaleString() + " LF";
+    if (document.getElementById("sbKpiDev")) document.getElementById("sbKpiDev").textContent = "$" + totalDev.toLocaleString();
+
+    saveStore({ customParcels: customParcels, roadSegments: roadSegments, totalRoadLf: totalRoadLf, totalDev: totalDev, totalExit: totalExit, county: comp.county });
+    renderOverlay();
+    renderParcelTable(totalDev, totalExit, totalRoadLf, comp.county);
+  }
+
+  function renderParcelTable(totalDev, totalExit, totalRoadLf, county) {
+    const wrap = document.getElementById("kigerParcelTableWrap");
+    const totals = document.getElementById("kigerRollupTotals");
+    if (totals) {
+      totals.textContent = customParcels.length + " parcels | " + totalRoadLf.toLocaleString() + " LF road | $" + totalDev.toLocaleString() + " dev | $" + totalExit.toLocaleString() + " comp exit (" + county + ")";
+    }
+    if (!wrap) return;
+    if (!customParcels.length) {
+      wrap.innerHTML = "<p style=\"font-size:12px;color:#475569;margin:8px 0 0;\">No custom parcels drawn yet. Use 1.5 Site Sandbox -> Draw Custom Parcel + Draw Scaled Road to build Parcel 1, Parcel 2, etc.</p>";
+      return;
+    }
+    const rows = customParcels.map(function (p, i) {
+      const opts = Object.keys(TOPO_MULT).map(function (k) {
+        return "<option value=\"" + k + "\"" + (p.topo === k ? " selected" : "") + ">" + TOPO_MULT[k].label + "</option>";
+      }).join("");
+      return "<tr>" +
+        "<td><input data-p-name=\"" + i + "\" value=\"" + p.name + "\"></td>" +
+        "<td><input type=\"number\" step=\"0.05\" data-p-acres=\"" + i + "\" value=\"" + p.acres + "\"></td>" +
+        "<td><select data-p-topo=\"" + i + "\">" + opts + "</select></td>" +
+        "<td><input type=\"number\" step=\"1000\" data-p-comp=\"" + i + "\" value=\"" + p.compExit + "\"></td>" +
+        "<td>$" + (p.devCost || 0).toLocaleString() + "</td>" +
+        "<td>$" + (p.exitValue || 0).toLocaleString() + "</td>" +
+        "<td><button type=\"button\" data-p-del=\"" + i + "\">Delete</button></td>" +
+        "</tr>";
+    }).join("");
+    wrap.innerHTML = "<table class=\"kiger-parcel-table\"><thead><tr><th>Parcel</th><th>Acres</th><th>Topography / Constraint</th><th>County Comp Exit ($)</th><th>Est. Dev Cost</th><th>Est. Exit Value</th><th>Action</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  }
+
+  document.addEventListener("input", function (e) {
+    const t = e.target;
+    if (t.matches("[data-p-name]")) { customParcels[Number(t.dataset.pName)].name = t.value; recalcAll(); }
+    if (t.matches("[data-p-acres]")) { customParcels[Number(t.dataset.pAcres)].acres = Number(t.value) || 0; recalcAll(); }
+    if (t.matches("[data-p-topo]")) { customParcels[Number(t.dataset.pTopo)].topo = t.value; recalcAll(); }
+    if (t.matches("[data-p-comp]")) { const p = customParcels[Number(t.dataset.pComp)]; p.compExit = Number(t.value) || 0; p.compExitManual = true; recalcAll(); }
+  });
+
+  document.addEventListener("click", function (e) {
+    const del = e.target.closest("[data-p-del]");
+    if (del) { customParcels.splice(Number(del.dataset.pDel), 1); recalcAll(); return; }
+
+    // Auto-handoff from Add Deal to 1.5 Site Sandbox so user moves straight into site design
+    const btn = e.target.closest("button");
+    if (btn && /^Add Deal$/i.test((btn.textContent || "").trim())) {
+      const addr = document.getElementById("d-name")?.value || "";
+      const county = document.getElementById("d-county")?.value || "Forsyth";
+      saveStore({ activeProperty: addr, county: county });
+      setTimeout(function () {
+        const sbNav = document.querySelector("nav.topnav button[data-tab=\"sandbox\"]");
+        if (sbNav) sbNav.click();
+      }, 450);
+    }
+
+    if (e.target.closest("nav.topnav button[data-tab]")) {
+      setTimeout(function () { ensureControls(); attachMap(); recalcAll(); }, 180);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    const st = loadStore();
+    if (Array.isArray(st.customParcels)) customParcels = st.customParcels;
+    if (Array.isArray(st.roadSegments)) roadSegments = st.roadSegments;
+    ensureControls();
+    setTimeout(function () { attachMap(); applyCountyCompsToInputs(); }, 350);
+  });
 })();
 </script>
 </body>
