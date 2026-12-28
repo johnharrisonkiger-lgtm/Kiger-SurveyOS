@@ -6,6 +6,7 @@ import {
   type UnderwriteInput,
 } from "../calc/engine";
 import { supabase } from "../lib/supabase";
+import { ScenariosPanel } from "./ScenariosPanel";
 
 type TabId =
   | "Map"
@@ -159,11 +160,11 @@ export function DealWorkspace() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <input
             type="text"
-            placeholder="Search address or paste property link"
+            placeholder="Address or property link"
             value={addressQuery}
             onChange={(e) => setAddressQuery(e.target.value)}
             style={{
-              width: 300,
+              width: 260,
               padding: "9px 12px",
               borderRadius: 8,
               border: "1px solid var(--border)",
@@ -373,7 +374,9 @@ export function DealWorkspace() {
         </section>
       )}
 
-      {activeTab !== "Inputs" && activeTab !== "Underwriting" && (
+      {activeTab === "Scenarios" && <ScenariosPanel baseInput={effectiveInput} />}
+
+      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && (
         <section
           style={{
             background: "var(--panel)",
@@ -384,7 +387,7 @@ export function DealWorkspace() {
         >
           <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>{activeTab}</h2>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
-            Phase 1 shell active. Next up: Supabase persistence, 3-scenario comparison, and Turf/map parcel layers.
+            Phase 1 shell active. Next up: Supabase persistence and Turf/map parcel layers.
           </p>
         </section>
       )}
