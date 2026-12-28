@@ -13,14 +13,15 @@ interface ScopeRow {
 interface ScopesDrawsPanelProps {
   dealId: string | null;
   orgId: string | null;
+  userRole?: "owner" | "analyst" | "subcontractor" | null;
 }
 
 function fmtMoney(val: number): string {
   return `$${Math.round(val).toLocaleString()}`;
 }
 
-export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
-  const [role, setRole] = useState<"owner" | "analyst" | "subcontractor" | null>(null);
+export function ScopesDrawsPanel({ dealId, orgId, userRole }: ScopesDrawsPanelProps) {
+  const [role, setRole] = useState<"owner" | "analyst" | "subcontractor" | null>(userRole ?? null);
   const [scopes, setScopes] = useState<ScopeRow[]>([]);
   const [trade, setTrade] = useState("");
   const [budget, setBudget] = useState("");
@@ -28,26 +29,52 @@ export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const isSub = role === "subcontractor";
   const canManage = role === "owner" || role === "analyst";
 
   useEffect(() => {
     let cancelled = false;
     async function loadRoleAndScopes() {
-      if (!orgId) return;
       setLoading(true);
-      const { data: authData } = await supabase.auth.getUser();
-      const uid = authData.user?.id;
+      let resolvedRole = userRole ?? null;
 
-      if (uid) {
-        const { data: memberRow } = await supabase
-          .from("org_members")
-          .select("role")
-          .eq("org_id", orgId)
-          .eq("user_id", uid)
-          .maybeSingle();
-        if (!cancelled && memberRow?.role) {
-          setRole(memberRow.role as "owner" | "analyst" | "subcontractor");
+      if (!resolvedRole && orgId) {
+        const { data: authData } = await supabase.auth.getUser();
+        const uid = authData.user?.id;
+        if (uid) {
+          const { data: memberRow } = await supabase
+            .from("org_members")
+            .select("role")
+            .eq("org_id", orgId)
+            .eq("user_id", uid)
+            .maybeSingle();
+          if (memberRow?.role) {
+            resolvedRole = memberRow.role as "owner" | "analyst" | "subcontractor";
+          }
         }
+      }
+
+      if (!cancelled) {
+        setRole(resolvedRole);
+      }
+
+      // Subcontractors query their assigned scopes directly (RLS filters to assigned_sub_user_id = auth.uid())
+      if (resolvedRole === "subcontractor") {
+        const { data: rows, error } = await supabase
+          .from("deal_scopes")
+          .select("id, deal_id, trade, budget, draw_pct, assigned_sub_user_id")
+          .order("trade", { ascending: true });
+
+        if (!cancelled) {
+          setLoading(false);
+          if (error) {
+            setStatus(`Could not load assigned scopes: ${error.message}`);
+          } else {
+            setScopes((rows ?? []) as ScopeRow[]);
+            setStatus("");
+          }
+        }
+        return;
       }
 
       if (!dealId) {
@@ -78,7 +105,7 @@ export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [dealId, orgId]);
+  }, [dealId, orgId, userRole]);
 
   async function handleAddScope(e: React.FormEvent) {
     e.preventDefault();
@@ -122,7 +149,7 @@ export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
     setScopes((prev) => prev.map((s) => (s.id === row.id ? { ...s, draw_pct: nextPct } : s)));
   }
 
-  if (!dealId) {
+  if (!isSub && !dealId) {
     return (
       <section
         style={{
@@ -154,9 +181,11 @@ export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Scopes &amp; Draws</h2>
+          <h2 style={{ margin: 0, fontSize: 17 }}>
+            {isSub ? "Assigned Trade Scopes" : "Scopes & Draws"}
+          </h2>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {status || (role === "subcontractor" ? "Subcontractor view: assigned scopes only." : `Role: ${role ?? "member"} — RLS enforces subcontractor isolation.`)}
+            {status || (isSub ? "Subcontractor view: assigned scopes only. Deal economics are hidden." : `Role: ${role ?? "member"} — RLS enforces subcontractor isolation.`)}
           </p>
         </div>
         {canManage && (
@@ -218,7 +247,9 @@ export function ScopesDrawsPanel({ dealId, orgId }: ScopesDrawsPanelProps) {
       {loading ? (
         <p style={{ color: "var(--muted)", fontSize: 14 }}>Loading scopes...</p>
       ) : scopes.length === 0 ? (
-        <p style={{ color: "var(--muted)", fontSize: 14 }}>No scopes logged for this deal yet.</p>
+        <p style={{ color: "var(--muted)", fontSize: 14 }}>
+          {isSub ? "No trade scopes are assigned to your account yet." : "No scopes logged for this deal yet."}
+        </p>
       ) : (
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>

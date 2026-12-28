@@ -584,7 +584,7 @@ export function DealWorkspace() {
 
       {activeTab === "Scenarios" && <ScenariosPanel baseInput={effectiveInput} />}
 
-      {activeTab === "Scopes & Draws" && <ScopesDrawsPanel dealId={activeDealId} orgId={orgId} />}
+      {activeTab === "Scopes & Draws" && <ScopesDrawsPanel dealId={activeDealId} orgId={orgId} userRole={userRole} />}
 
       {activeTab === "Map" && (
         <MapPanel
