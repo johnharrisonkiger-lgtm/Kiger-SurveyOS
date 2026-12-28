@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Kiger Land Studio | Operating System v5</title>
+  <title>Kiger Land Studio | Operating System v6</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -39,13 +39,13 @@
     nav.topnav { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
     nav.topnav button {
       background: transparent; color: #cbd5e1; border: 1px solid transparent;
-      padding: 6px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      padding: 6px 11px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
     nav.topnav button:hover { background: rgba(255,255,255,0.1); color: #fff; }
     nav.topnav button.active { background: var(--carolina); color: var(--navy-deep); font-weight: 700; }
     .header-right { display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: nowrap; }
     .role-pill { background: rgba(75,156,211,0.22); color: #d8eefb; border: 1px solid var(--carolina); padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-    main { max-width: 1400px; margin: 16px auto; padding: 0 18px; display: flex; flex-direction: column; gap: 14px; }
+    main { max-width: 1420px; margin: 16px auto; padding: 0 18px; display: flex; flex-direction: column; gap: 14px; }
     .context-bar { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--carolina); border-radius: 10px; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .context-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.06); }
@@ -76,15 +76,16 @@
     th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { background: var(--navy); color: #fff; font-weight: 600; white-space: nowrap; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
     tbody tr:hover { background: var(--carolina-soft); }
+    tbody tr.active-row { background: #dceefa !important; box-shadow: inset 4px 0 0 var(--carolina); }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .total-col { background: var(--carolina-soft); font-weight: 700; color: var(--navy); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .badge.blue { background: var(--carolina-soft); color: var(--navy); border: 1px solid var(--carolina); }
     .badge.amber { background: var(--amber-bg); color: var(--amber); }
     .badge.green { background: var(--green-bg); color: var(--green); }
     .badge.red { background: var(--red-bg); color: var(--red); }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
     .search-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
     .search-bar label { flex: 1; min-width: 220px; }
     #gis-map { height: 420px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; background: #cbd5e1; }
@@ -93,6 +94,14 @@
     .kpi { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--carolina); border-radius: 8px; padding: 10px 12px; }
     .kpi span { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
     .kpi strong { font-size: 15.5px; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .verdict-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-radius: 8px; font-weight: 700; border: 1px solid var(--border); margin-bottom: 12px; }
+    .verdict-banner.great { background: #d1fae5; color: #065f46; border-color: #34d399; }
+    .verdict-banner.good { background: #e6f2fa; color: #13294b; border-color: #4b9cd3; }
+    .verdict-banner.ok { background: #fef3c7; color: #92400e; border-color: #fbbf24; }
+    .verdict-banner.pass { background: #fee2e2; color: #991b1b; border-color: #f87171; }
+    .provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+    .provider-link { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); text-decoration: none; color: var(--navy); font-weight: 600; font-size: 12px; }
+    .provider-link:hover { border-color: var(--carolina); background: var(--carolina-soft); }
     .hbu-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     .actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
     .status { font-size: 12.5px; color: var(--green); font-weight: 600; }
@@ -107,20 +116,21 @@
     .gate-item input[type="checkbox"] { width: auto; margin: 0; }
     .agent-fab { position: fixed; right: 20px; bottom: 18px; z-index: 999; background: var(--navy); color: #fff; border: 2px solid var(--carolina); border-radius: 999px; padding: 10px 16px; font-weight: 600; box-shadow: 0 6px 18px rgba(19,41,75,0.28); }
     .agent-drawer { position: fixed; right: 20px; bottom: 68px; width: 390px; max-width: calc(100vw - 28px); background: #fff; border: 2px solid var(--carolina); border-radius: 12px; box-shadow: 0 12px 28px rgba(19,41,75,0.22); padding: 14px; z-index: 999; }
-    footer { max-width: 1400px; margin: 18px auto 12px; padding: 0 18px; color: var(--slate); font-size: 11.5px; }
+    footer { max-width: 1420px; margin: 18px auto 12px; padding: 0 18px; color: var(--slate); font-size: 11.5px; }
     .hidden { display: none !important; }
     @media print { header, nav, .context-bar, .agent-fab, .agent-drawer, .no-print { display: none !important; } body { background: #fff; padding: 0; } .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand" id="brand-title">Kiger Land Studio <span id="brand-company">The Kiger Organization</span></div>
+    <div class="brand">Kiger Land Studio <span id="brand-company">The Kiger Organization</span></div>
     <nav id="topnav" class="topnav hidden">
       <button type="button" data-view="scout" class="active" onclick="setView('scout')">1. Scout</button>
       <button type="button" data-view="desk" onclick="setView('desk')">2. Deal Desk</button>
-      <button type="button" data-view="costs" onclick="setView('costs')">3. Costs &amp; Bids</button>
-      <button type="button" data-view="capital" onclick="setView('capital')">4. Capital &amp; Earnings</button>
-      <button type="button" data-view="org" onclick="setView('org')">5. Org &amp; Team</button>
+      <button type="button" data-view="costs" onclick="setView('costs')">3. Costs &amp; Vendors</button>
+      <button type="button" data-view="capital" onclick="setView('capital')">4. Waterfall &amp; Earnings</button>
+      <button type="button" data-view="report" onclick="setView('report')">5. Full Metrics</button>
+      <button type="button" data-view="org" onclick="setView('org')">6. Org &amp; Buy-Box</button>
     </nav>
     <div id="user-bar" class="header-right hidden">
       <span id="role-pill" class="role-pill">ADMIN</span>
@@ -154,8 +164,9 @@
           <span style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;">Active Deal</span>
           <select id="global-deal" style="width:auto;min-width:255px;" onchange="syncAllDealSelectors(this.value)"></select>
           <span id="global-stage-pill" class="badge blue">Scouting</span>
+          <span id="global-verdict-pill" class="badge green">--</span>
           <span id="global-gate-hint" style="font-size:11.5px;color:var(--muted);">Gates: 0/2</span>
-          <button id="global-advance-btn" type="button" class="carolina small" onclick="tryAdvanceStage()">Advance Stage &rarr;</button>
+          <button id="global-advance-btn" type="button" class="carolina small" onclick="tryAdvanceStage()">Advance &rarr;</button>
           <button id="global-override-btn" type="button" class="secondary small hidden" onclick="adminOverrideStage()">Admin Override</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -167,19 +178,19 @@
         </div>
       </div>
 
-      <!-- 1. SCOUT & CLIPPED ENGINEERING SUBDIVISION -->
+      <!-- 1. SCOUT & CLIPPED SUBDIVISION -->
       <section id="view-scout" class="view-section">
         <div class="scout-grid">
           <div class="card">
             <div class="card-header" style="margin-bottom:6px;">
-              <h2>Parcel GIS &amp; Conceptual Engineering Subdivision</h2>
+              <h2>Parcel GIS &amp; Clipped Subdivision Sandbox</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button type="button" class="secondary small" onclick="setAltitude(10)">20k Regional</button>
-                <button type="button" class="secondary small" onclick="setAltitude(13)">5k Corridor</button>
-                <button type="button" class="secondary small" onclick="setAltitude(17)">500ft Parcel</button>
+                <button type="button" class="secondary small" onclick="setAltitude(10)">20k</button>
+                <button type="button" class="secondary small" onclick="setAltitude(13)">5k</button>
+                <button type="button" class="secondary small" onclick="setAltitude(17)">500ft</button>
                 <button type="button" class="small" id="btn-draw-parcel" onclick="toggleDrawParcel()">Draw Boundary</button>
                 <button type="button" class="small" id="btn-lock-boundary" onclick="toggleBoundaryLock()">Lock Edges</button>
-                <button type="button" class="carolina small" onclick="autoEngineerSubdivision()">Auto-Subdivide (Clipped)</button>
+                <button type="button" class="carolina small" onclick="autoEngineerSubdivision()">Auto-Subdivide</button>
                 <button type="button" class="secondary small" onclick="applySandboxToDeal()">Apply to Deal</button>
                 <button type="button" class="secondary small" onclick="clearDrawnGeometry()">Clear</button>
               </div>
@@ -187,9 +198,9 @@
             <div class="search-bar">
               <label>Address or Link <input id="p-search" placeholder="120 Oak Ridge Rd, Kernersville, NC" /></label>
               <button type="button" onclick="parsePropertySearch()">Locate</button>
-              <button type="button" class="secondary small" onclick="openExternalMap('street')">Street View</button>
-              <button type="button" class="secondary small" onclick="openExternalMap('deeds')">NC Deeds</button>
-              <button type="button" class="secondary small" onclick="openExternalMap('fema')">FEMA MSC</button>
+              <button type="button" class="secondary small" onclick="openExternalMap('street')">Street</button>
+              <button type="button" class="secondary small" onclick="openExternalMap('deeds')">Deeds</button>
+              <button type="button" class="secondary small" onclick="openExternalMap('fema')">FEMA</button>
             </div>
             <div class="layer-bar">
               <label class="layer-check"><input id="lyr-parcels" type="checkbox" checked /> Parcels</label>
@@ -200,10 +211,12 @@
               <span id="layer-status" style="color:var(--muted);margin-left:auto;">Parcels active</span>
             </div>
             <div class="form-grid" style="margin-top:10px;background:var(--surface);padding:10px;border-radius:8px;border:1px solid var(--border);">
-              <label>Spine Orientation
+              <label>Road Entry / Spine
                 <select id="sb-orient" onchange="autoEngineerSubdivision()">
-                  <option value="ew">East–West Spine</option>
-                  <option value="ns">North–South Spine</option>
+                  <option value="south">South Entry (N-S)</option>
+                  <option value="north">North Entry (N-S)</option>
+                  <option value="west">West Entry (E-W)</option>
+                  <option value="east">East Entry (E-W)</option>
                 </select>
               </label>
               <label>Road ROW (ft) <input id="sb-road-w" type="number" value="50" oninput="autoEngineerSubdivision()" /></label>
@@ -211,15 +224,14 @@
               <label>Road $/LF <input id="sb-road-rate" type="number" value="115" oninput="autoEngineerSubdivision()" /></label>
               <label>Utility $/Lot <input id="sb-util-lot" type="number" value="9200" oninput="autoEngineerSubdivision()" /></label>
             </div>
-            <div id="draw-status" class="status" style="margin-top:6px;">Click Draw Boundary, place 3+ corners on the parcel, then run Auto-Subdivide (Clipped) to generate road spine &amp; parcel lines inside your exact polygon.</div>
+            <div id="draw-status" class="status" style="margin-top:6px;">Draw 3+ corners on the map, pick Road Entry, then run Auto-Subdivide.</div>
             <div id="gis-map"></div>
             <div class="kpi-grid">
               <div class="kpi"><span>Gross Drawn</span><strong id="draw-acres">0.00 ac</strong></div>
               <div class="kpi"><span>Clipped Road Spine</span><strong id="draw-road-lf">0 LF</strong></div>
-              <div class="kpi"><span>Clipped Lot Count</span><strong id="draw-lots">0 lots</strong></div>
+              <div class="kpi"><span>Clipped Lots</span><strong id="draw-lots">0 lots</strong></div>
               <div class="kpi"><span>Est. Dev Cost</span><strong id="draw-dev-cost">$0</strong></div>
             </div>
-            <div class="stamp"><strong>Conceptual Clipped Geometry Only - Not a Survey.</strong> Road spine and lot strips clip cleanly inside your drawn polygon, but do not model real topography/LiDAR contours, rock shelves, or county EHS perc approvals.</div>
           </div>
 
           <div class="card">
@@ -257,12 +269,12 @@
         </div>
       </section>
 
-      <!-- 2. DEAL DESK: PIPELINE, DUAL-COMP UNDERWRITE, GATES & TASKS -->
+      <!-- 2. DEAL DESK: PIPELINE, VERDICT MATRIX, TIERED EXIT & GATES -->
       <section id="view-desk" class="view-section hidden">
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>Pipeline, Quarantine &amp; Dual-Comp Fit</h2>
+              <h2>Pipeline (Highlighted Row = Active Deal)</h2>
               <div id="status" class="status" style="color:var(--muted);font-weight:500;">Loading...</div>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -274,35 +286,48 @@
             <button class="tab-btn active" type="button" data-case="base">Base</button>
             <button class="tab-btn" type="button" data-case="downside">Conservative</button>
             <button class="tab-btn" type="button" data-case="seller_ask">Upside</button>
-            <button class="tab-btn" type="button" data-case="all">Compare All 3</button>
           </div>
           <div style="overflow-x:auto;">
-            <table>
-              <thead id="deals-head"></thead>
-              <tbody id="deals-body"></tbody>
-            </table>
+            <table><thead id="deals-head"></thead><tbody id="deals-body"></tbody></table>
           </div>
         </div>
 
         <div class="card" id="uw-card">
-          <div class="card-header">
-            <h2>Dual-Comp Underwriting (Raw Land Basis vs. Serviced Lot Exit)</h2>
+          <div id="verdict-banner" class="verdict-banner good">
+            <span id="verdict-text">VERDICT: Calculating...</span>
             <span id="comp-source-badge" class="badge amber">Baseline Comp</span>
           </div>
           <div class="form-grid">
             <label>Vacant Land Comp ($/ac) <input id="uw-vacant-ac" type="number" step="500" placeholder="County default" oninput="saveAndRenderComps()" /></label>
-            <label>Serviced Lot Comp ($/lot) <input id="uw-lot-comp" type="number" step="1000" placeholder="County default" oninput="saveAndRenderComps()" /></label>
+            <label>Base Lot Exit ($/lot) <input id="uw-lot-comp" type="number" step="1000" placeholder="County default" oninput="saveAndRenderComps()" /></label>
             <label>Selling Friction (%) <input id="uw-friction" type="number" step="0.5" value="7" oninput="saveAndRenderComps()" /></label>
-            <label>Debt IR (%) <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="renderUnderwriting()" /></label>
+            <label>Debt IR (%) — Live! <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="saveLiveFinance()" /></label>
+            <label>LTC (%) — Live! <input id="uw-ltc" type="number" step="1" value="65" oninput="saveLiveFinance()" /></label>
+            <label>Hold Months — Live! <input id="uw-hold" type="number" min="1" value="12" oninput="saveLiveFinance()" /></label>
             <label>Est. Close Date <input id="uw-close-date" type="date" onchange="saveCloseDate()" /></label>
-            <label>Hold Months <input id="uw-hold" type="number" min="1" value="12" oninput="renderUnderwriting()" /></label>
           </div>
+
+          <div class="card-soft" style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+              <strong style="font-size:12.5px;color:var(--navy);">Tiered Lot Exit Pricing (Unequal Topography / Frontage)</strong>
+              <span id="tier-lot-summary" style="font-size:11.5px;color:var(--muted);"></span>
+            </div>
+            <div class="form-grid">
+              <label>Premium Lots (#) <input id="tier-prem-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" /></label>
+              <label>Premium Price (%) <input id="tier-prem-pct" type="number" value="115" oninput="saveAndRenderComps()" /></label>
+              <label>Constrained Lots (#) <input id="tier-cons-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" /></label>
+              <label>Constrained Price (%) <input id="tier-cons-pct" type="number" value="85" oninput="saveAndRenderComps()" /></label>
+            </div>
+          </div>
+
           <div class="kpi-grid">
-            <div class="kpi"><span>What We Pay (Raw Comp)</span><strong id="kpi-pay">$0</strong></div>
-            <div class="kpi"><span>Buyer Pays (Lot Exit)</span><strong id="kpi-exit">$0</strong></div>
-            <div class="kpi"><span>Net Rev (After Friction)</span><strong id="kpi-net">$0</strong></div>
-            <div class="kpi"><span>Proj. Profit (Active Basis)</span><strong id="kpi-profit">$0</strong></div>
+            <div class="kpi"><span>Land Comp Value</span><strong id="kpi-pay">$0</strong></div>
+            <div class="kpi"><span>Hard+Soft+Carry (Live)</span><strong id="kpi-dev-carry">$0</strong></div>
+            <div class="kpi"><span>True All-In Basis</span><strong id="kpi-allin">$0</strong></div>
+            <div class="kpi"><span>Tiered Gross Exit</span><strong id="kpi-exit">$0</strong></div>
+            <div class="kpi"><span>Net Profit</span><strong id="kpi-profit">$0</strong></div>
             <div class="kpi"><span>Dev Margin</span><strong id="kpi-margin">0.0%</strong></div>
+            <div class="kpi"><span>Unlev / Lev IRR</span><strong id="kpi-irr">0% / 0%</strong></div>
             <div class="kpi"><span>Max Residual Land</span><strong id="kpi-residual">$0</strong></div>
           </div>
           <div id="hbu-row" class="hbu-row"></div>
@@ -310,50 +335,50 @@
 
         <div class="grid-2">
           <div class="card">
-            <div class="card-header">
-              <h2>Stage Gate Checklist</h2>
-              <span id="gate-stage-badge" class="badge blue">Scouting</span>
-            </div>
+            <div class="card-header"><h2>Stage Gate Checklist</h2><span id="gate-stage-badge" class="badge blue">Scouting</span></div>
             <div id="gate-list" class="gate-list"></div>
           </div>
-
           <div class="card">
             <div class="card-header"><h2>Project Task List</h2></div>
             <form id="task-form" style="margin-bottom:10px;">
               <div class="form-grid">
-                <label style="grid-column: span 2;">Task <input id="t-title" required placeholder="e.g. Order boundary survey" /></label>
+                <label style="grid-column: span 2;">Task <input id="t-title" required placeholder="e.g. Order perc test" /></label>
                 <label>Owner <select id="t-owner"><option>Acquisition Lead</option><option>Field / GC</option><option>Lender</option><option>Attorney</option></select></label>
                 <label>Due <input id="t-due" type="date" /></label>
               </div>
               <div class="actions"><button type="submit" class="small">Add Task</button></div>
             </form>
-            <div style="overflow-x:auto;">
-              <table><thead><tr><th>Done</th><th>Task</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody id="task-body"></tbody></table>
-            </div>
+            <div style="overflow-x:auto;"><table><thead><tr><th>Done</th><th>Task</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody id="task-body"></tbody></table></div>
           </div>
         </div>
       </section>
 
-      <!-- 3. COSTS, BIDS, QUOTE OVERRIDE & SITE NOTES -->
+      <!-- 3. COSTS, VENDORS & ESTIMATES -->
       <section id="view-costs" class="view-section hidden">
         <div class="card">
           <div class="card-header">
-            <div>
-              <h2>Itemized Cost Sheet &amp; Ledger Variance</h2>
-              <p class="section-sub" style="margin:2px 0 0;">Line-item hard/soft costs drive Underwriting by default when saved, or push straight into Deal Quotes.</p>
-            </div>
+            <h2>Local Service Providers (Near Selected Deal)</h2>
+            <span id="provider-location-badge" class="badge blue">Loading county...</span>
+          </div>
+          <p class="section-sub">One-click local searches for trades we do not self-perform. Paste received bids straight into the Cost Sheet or Vault below.</p>
+          <div id="provider-grid" class="provider-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><h2>Itemized Cost Sheet &amp; Ledger Variance</h2></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <span id="variance-badge" class="badge blue">Sheet vs Ledger: $0</span>
               <button type="button" class="secondary small" onclick="resetAssumptionsToDeal()">Sync From Ledger</button>
               <button type="button" class="carolina small" onclick="pushAssumptionsToQuotes()">Push to Deal Quotes</button>
-              <button type="button" class="small" onclick="window.print()">Print Sheet</button>
+              <button type="button" class="small" onclick="window.print()">Print</button>
             </div>
           </div>
           <div class="kpi-grid" style="margin-top:0;margin-bottom:14px;">
             <div class="kpi"><span>Land Basis</span><strong id="a-sum-land">$0</strong></div>
             <div class="kpi"><span>Soft Costs</span><strong id="a-sum-soft">$0</strong></div>
             <div class="kpi"><span>Hard + Contingency</span><strong id="a-sum-dev">$0</strong></div>
-            <div class="kpi"><span>Carry + Taxes</span><strong id="a-sum-carry">$0</strong></div>
+            <div class="kpi"><span>Live Debt Carry + Tax</span><strong id="a-sum-carry">$0</strong></div>
             <div class="kpi"><span>Reconciled All-In</span><strong id="a-sum-total">$0</strong></div>
           </div>
           <div class="grid-2">
@@ -380,9 +405,6 @@
           </div>
           <div class="form-grid" style="margin-top:12px;">
             <label>Hard Contingency (%) <input id="a-cont-pct" type="number" step="1" value="15" oninput="renderCostSheet()" /></label>
-            <label>Loan LTC (%) <input id="a-ltc" type="number" step="1" value="65" oninput="renderCostSheet()" /></label>
-            <label>Interest Rate (%) <input id="a-ir" type="number" step="0.1" value="7.5" oninput="renderCostSheet()" /></label>
-            <label>Hold Months <input id="a-hold" type="number" min="1" value="12" oninput="renderCostSheet()" /></label>
             <label>Property Tax / Yr ($) <input id="a-tax" type="number" step="250" value="3200" oninput="renderCostSheet()" /></label>
           </div>
           <div class="actions"><button type="button" onclick="saveCostSheet()">Save Cost Sheet</button><span id="a-status" class="status"></span></div>
@@ -393,7 +415,7 @@
             <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Estimate File Vault</h2>
             <form id="estimate-form" style="margin-bottom:10px;">
               <div class="form-grid">
-                <label>Vendor / GC <input id="est-vendor" required placeholder="Triad Grading LLC" /></label>
+                <label>Vendor <input id="est-vendor" required placeholder="Triad Grading LLC" /></label>
                 <label>Category <select id="est-cat"><option value="hard_cost">Hard Cost</option><option value="closing_soft">Soft Cost</option><option value="land">Land</option><option value="debt_carry">Carry</option></select></label>
                 <label>Quote ($) <input id="est-amount" type="number" step="100" required /></label>
                 <label>File <input id="est-file" type="file" accept=".pdf,.csv,.xlsx,.png,.jpg,.jpeg" /></label>
@@ -402,14 +424,13 @@
             </form>
             <div style="overflow-x:auto;"><table><thead><tr><th>Vendor</th><th>Cat</th><th class="num">Quote</th><th>File</th><th></th></tr></thead><tbody id="est-body"></tbody></table></div>
           </div>
-
           <div class="card">
-            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Site Notes &amp; Field Bids (Active Deal)</h2>
+            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Site Notes &amp; Field Bids</h2>
             <form id="note-form" style="margin-bottom:10px;">
               <div class="form-grid">
                 <label>Type <select id="n-type"><option value="site_note">Site Note</option><option value="sub_bid">Sub Bid ($)</option><option value="perc_soil">Perc / Soil</option><option value="issue">Flag</option></select></label>
                 <label>Bid ($) <input id="n-bid" type="number" step="1" /></label>
-                <label style="grid-column: span 2;">Note <input id="n-text" required placeholder="Field bid, soil note, or gate override log..." /></label>
+                <label style="grid-column: span 2;">Note <input id="n-text" required placeholder="Field bid, soil note, or gate override..." /></label>
               </div>
               <div class="actions"><button type="submit" class="small">Post Note</button><span id="note-status" class="status"></span></div>
             </form>
@@ -418,12 +439,31 @@
         </div>
       </section>
 
-      <!-- 4. CAPITAL & EARNINGS -->
+      <!-- 4. WATERFALL (LP/GP SPLIT) & EARNINGS -->
       <section id="view-capital" class="view-section hidden">
         <div class="card">
           <div class="card-header">
-            <h2>Funding Stack &amp; Draws (Active Deal)</h2>
+            <h2>LP / GP Equity Split &amp; Promote Waterfall (Active Deal)</h2>
+            <button type="button" class="small" onclick="saveWaterfall()">Lock Split</button>
           </div>
+          <div class="form-grid">
+            <label>LP Equity Share (%) <input id="wf-lp-eq" type="number" min="0" max="100" value="80" oninput="renderWaterfall()" /></label>
+            <label>GP Equity Share (%) <input id="wf-gp-eq" type="number" min="0" max="100" value="20" oninput="renderWaterfall()" /></label>
+            <label>LP Pref Return (%) <input id="wf-pref" type="number" step="0.5" value="8" oninput="renderWaterfall()" /></label>
+            <label>GP Promote Above Pref (%) <input id="wf-promote" type="number" min="0" max="100" value="30" oninput="renderWaterfall()" /></label>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><span>Total Equity Required</span><strong id="wf-tot-eq">$0</strong></div>
+            <div class="kpi"><span>LP Equity In</span><strong id="wf-lp-in">$0</strong></div>
+            <div class="kpi"><span>GP Equity In</span><strong id="wf-gp-in">$0</strong></div>
+            <div class="kpi"><span>Total LP Payout</span><strong id="wf-lp-out">$0</strong></div>
+            <div class="kpi"><span>Total GP Payout</span><strong id="wf-gp-out">$0</strong></div>
+            <div class="kpi"><span>LP / GP Equity Mult.</span><strong id="wf-em">0.00x / 0.00x</strong></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Funding Stack &amp; Draws (Active Deal)</h2></div>
           <div class="kpi-grid" style="margin-top:0;">
             <div class="kpi"><span>Bank / LTC (Owed)</span><strong id="fs-bank">$0</strong></div>
             <div class="kpi"><span>LP Equity (Owed)</span><strong id="fs-lp">$0</strong></div>
@@ -444,10 +484,7 @@
         </div>
 
         <div class="card">
-          <div class="card-header">
-            <h2>Quarterly &amp; Annual Earnings (Verified Rollup)</h2>
-            <span class="badge blue">Quarantined deals excluded by default</span>
-          </div>
+          <div class="card-header"><h2>Quarterly &amp; Annual Earnings (Verified Rollup)</h2></div>
           <div class="kpi-grid" style="margin-top:0;margin-bottom:14px;">
             <div class="kpi"><span>Included Proj. Exit Rev</span><strong id="e-proj-rev">$0</strong></div>
             <div class="kpi"><span>Included Proj. Profit</span><strong id="e-proj-prof">$0</strong></div>
@@ -455,23 +492,32 @@
             <div class="kpi"><span>In Progress / Unscheduled</span><strong id="e-unsched">0 deals</strong></div>
           </div>
           <div class="grid-2">
-            <div>
-              <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Quarterly Performance</h3>
-              <table><thead><tr><th>Quarter</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead><tbody id="earn-q-body"></tbody></table>
-            </div>
-            <div>
-              <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Annual Performance</h3>
-              <table><thead><tr><th>Year</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead><tbody id="earn-y-body"></tbody></table>
-            </div>
+            <div><h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Quarterly Performance</h3><table><thead><tr><th>Quarter</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead><tbody id="earn-q-body"></tbody></table></div>
+            <div><h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Annual Performance</h3><table><thead><tr><th>Year</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead><tbody id="earn-y-body"></tbody></table></div>
           </div>
         </div>
       </section>
 
-      <!-- 5. ORG & TEAM -->
+      <!-- 5. FULL METRICS EXECUTIVE SUMMARY (ONE CLEAN PRINTABLE PAGE) -->
+      <section id="view-report" class="view-section hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Executive Deal Metrics Summary</h2>
+              <p class="section-sub" style="margin:2px 0 0;">Every core underwriting, return, waterfall, and verdict metric for the active deal on one clean printable page.</p>
+            </div>
+            <button type="button" class="carolina small" onclick="window.print()">Print Report</button>
+          </div>
+          <div id="report-content"></div>
+        </div>
+      </section>
+
+      <!-- 6. ORG & BUY-BOX -->
       <section id="view-org" class="view-section hidden">
         <div class="grid-2">
           <div class="card">
-            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Company Profile &amp; Buy-Box</h2>
+            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Company Profile &amp; Buy-Box (Deal Filter)</h2>
+            <p class="section-sub">Your <strong>Buy-Box</strong> is your company's investment criteria used to flag deals as <strong>Fit</strong> vs. <strong>Out</strong>.</p>
             <form id="company-form">
               <div class="form-grid">
                 <label style="grid-column: span 2;">Company Name <input id="cp-name" value="The Kiger Organization" /></label>
@@ -487,14 +533,8 @@
           </div>
 
           <div class="card">
-            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Org County Baseline Comps (Flagged Until Overridden)</h2>
-            <p class="section-sub">Used when a deal has no custom comps yet. Deals using these show an amber <strong>Baseline Comp</strong> badge.</p>
-            <div style="overflow-x:auto;">
-              <table>
-                <thead><tr><th>County</th><th class="num">Vacant $/Ac</th><th class="num">Serviced $/Lot</th></tr></thead>
-                <tbody id="county-comp-body"></tbody>
-              </table>
-            </div>
+            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Org County Baseline Comps</h2>
+            <div style="overflow-x:auto;"><table><thead><tr><th>County</th><th class="num">Vacant $/Ac</th><th class="num">Serviced $/Lot</th></tr></thead><tbody id="county-comp-body"></tbody></table></div>
             <div class="actions"><button type="button" class="small" onclick="saveCountyBaselines()">Save County Baselines</button><span id="cb-status" class="status"></span></div>
           </div>
         </div>
@@ -505,22 +545,18 @@
   <button type="button" class="agent-fab" onclick="toggleAgentDrawer()">RE Agent</button>
   <div id="agent-drawer" class="agent-drawer hidden">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong>Kiger Land Agent (Local Audit)</strong>
+      <strong>Kiger Land Agent</strong>
       <button type="button" class="small" onclick="toggleAgentDrawer()">Close</button>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
       <button type="button" class="small" onclick="runAgentAudit('audit')">Audit Deal</button>
-      <button type="button" class="small" onclick="runAgentAudit('comps')">Dual-Comp</button>
-      <button type="button" class="small" onclick="runAgentAudit('buybox')">Buy-Box</button>
+      <button type="button" class="small" onclick="runAgentAudit('waterfall')">Waterfall</button>
+      <button type="button" class="small" onclick="runAgentAudit('verdict')">Verdict</button>
     </div>
-    <form id="agent-form" style="display:flex;gap:6px;margin-bottom:8px;">
-      <input id="agent-input" placeholder="Ask: margin, comps, buy-box, max bid..." />
-      <button type="submit" class="small" style="background:var(--navy);color:#fff;border:0;">Run</button>
-    </form>
-    <div id="agent-out" class="brief-box" style="margin-top:0;max-height:220px;overflow-y:auto;">Click Audit Deal or type a question.</div>
+    <div id="agent-out" class="brief-box" style="margin-top:0;max-height:220px;overflow-y:auto;">Click Audit Deal.</div>
   </div>
 
-  <footer>Kiger Land Studio v5 | Carolina Navy &amp; Blue Operating System | NC OneMap / FEMA / NWI / NCDEQ | Conceptual Planning Estimates Only</footer>
+  <footer>Kiger Land Studio v6 | Carolina Navy &amp; Blue Operating System | Conceptual Estimates Only</footer>
 
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
@@ -554,17 +590,14 @@
     Object.entries(NC_TERRITORIES).forEach(([t, list]) => list.forEach((c) => { COUNTY_TO_TERRITORY[c.toLowerCase()] = t; }));
 
     let countyBaselines = {
-      "Forsyth": { vacantAc: 22000, lotComp: 78000 },
-      "Guilford": { vacantAc: 24000, lotComp: 82000 },
-      "Davie": { vacantAc: 18500, lotComp: 74000 },
-      "Davidson": { vacantAc: 17000, lotComp: 69000 },
-      "Alamance": { vacantAc: 19500, lotComp: 75000 },
-      "Randolph": { vacantAc: 14000, lotComp: 62000 },
+      "Forsyth": { vacantAc: 22000, lotComp: 78000 }, "Guilford": { vacantAc: 24000, lotComp: 82000 },
+      "Davie": { vacantAc: 18500, lotComp: 74000 }, "Davidson": { vacantAc: 17000, lotComp: 69000 },
+      "Alamance": { vacantAc: 19500, lotComp: 75000 }, "Randolph": { vacantAc: 14000, lotComp: 62000 },
       "Stokes": { vacantAc: 12000, lotComp: 58000 }
     };
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
     let fundingDrawsByProject = {}, stagesByProject = {}, costSheetByProject = {}, estimatesByProject = {};
-    let gatesByProject = {}, tasksByProject = {}, closeDatesByProject = {}, compsByProject = {}, rollupIncludeByProject = {};
+    let gatesByProject = {}, tasksByProject = {}, closeDatesByProject = {}, compsByProject = {}, financeByProject = {}, waterfallByProject = {}, rollupIncludeByProject = {};
     let companyProfile = { name: "The Kiger Organization", license: "NC #355236", region: "Piedmont Triad, NC", minAc: 2, maxAc: 35, targetMargin: 18, minDscr: 1.25 };
     let drawingMode = false, boundaryLocked = false;
     let drawPoints = [], drawPolygon = null, drawHandles = [], clippedGroup = null;
@@ -574,7 +607,7 @@
     let gisMap = null, gisMarker = null, lastLatLng = null, bufferLayerGroup = null;
     const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
 
-    const keyFor = (p) => `kls5_${p}_${activeWorkspaceId || "default"}`;
+    const keyFor = (p) => `kls6_${p}_${activeWorkspaceId || "default"}`;
     const loadObj = (p) => { try { return JSON.parse(localStorage.getItem(keyFor(p)) || "{}"); } catch (_) { return {}; } };
     const saveObj = (p, o) => { try { localStorage.setItem(keyFor(p), JSON.stringify(o)); } catch (_) {} };
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -582,27 +615,39 @@
     const isAdmin = () => effectiveRole() === "admin" || effectiveRole() === "owner";
     const dealStage = (pid) => stagesByProject[pid] || "Scouting";
 
-    function isOutlier(d) {
-      const ac = Number(d.acres || 0), lots = Math.max(1, Number(d.lots) || 1);
-      const hardPerLot = Number(d.base_hard_cost || 0) / lots;
-      return ac > 100 || hardPerLot > 150000;
-    }
-    function isIncludedInRollup(d) {
-      if (d.project_id in rollupIncludeByProject) return Boolean(rollupIncludeByProject[d.project_id]);
-      return !isOutlier(d);
-    }
+    function isOutlier(d) { const ac = Number(d.acres || 0), lots = Math.max(1, Number(d.lots) || 1); return ac > 100 || (Number(d.base_hard_cost || 0) / lots) > 150000; }
+    function isIncludedInRollup(d) { return (d.project_id in rollupIncludeByProject) ? Boolean(rollupIncludeByProject[d.project_id]) : !isOutlier(d); }
+    function buyBoxStatus(d) { const ac = Number(d.acres || 0); return ac >= Number(companyProfile.minAc || 0) && ac <= Number(companyProfile.maxAc || 999); }
 
     function getEffectiveComps(d) {
-      const saved = compsByProject[d.project_id] || {};
-      const base = countyBaselines[d.county] || { vacantAc: 18000, lotComp: 72000 };
-      const usingVacantDefault = !(Number(saved.vacantAc) > 0);
-      const usingLotDefault = !(Number(saved.lotComp) > 0);
+      const s = compsByProject[d.project_id] || {};
+      const b = countyBaselines[d.county] || { vacantAc: 18000, lotComp: 72000 };
+      const uV = !(Number(s.vacantAc) > 0), uL = !(Number(s.lotComp) > 0);
       return {
-        vacantAc: usingVacantDefault ? Number(base.vacantAc) : Number(saved.vacantAc),
-        lotComp: usingLotDefault ? Number(base.lotComp) : Number(saved.lotComp),
-        frictionPct: saved.frictionPct ?? 7,
-        isBaseline: usingVacantDefault || usingLotDefault
+        vacantAc: uV ? Number(b.vacantAc) : Number(s.vacantAc),
+        lotComp: uL ? Number(b.lotComp) : Number(s.lotComp),
+        frictionPct: s.frictionPct ?? 7,
+        premN: Number(s.premN ?? 1), premPct: Number(s.premPct ?? 115),
+        consN: Number(s.consN ?? 1), consPct: Number(s.consPct ?? 85),
+        isBaseline: uV || uL
       };
+    }
+
+    function getFinance(d) {
+      const f = financeByProject[d.project_id] || {};
+      return {
+        debtIr: f.debtIr ?? Number(d.debt_ir_pct || 7.5),
+        ltc: f.ltc ?? Number(d.ltc_pct || 65),
+        hold: Math.max(1, Number(f.hold ?? d.hold_months ?? 12))
+      };
+    }
+
+    function getVerdict(marginPct, unlevIrr, debtIr, targetMargin) {
+      const posLev = unlevIrr > debtIr;
+      if (marginPct >= targetMargin + 10 && posLev) return { label: "GREAT DEAL", cls: "great", badge: "green" };
+      if (marginPct >= targetMargin && posLev) return { label: "GOOD DEAL", cls: "good", badge: "blue" };
+      if (marginPct >= targetMargin - 5) return { label: "OK / NEGOTIATE", cls: "ok", badge: "amber" };
+      return { label: "PASS", cls: "pass", badge: "red" };
     }
 
     function showAuthError(msg) { const el = document.getElementById("auth-error"); if (el) el.textContent = msg || ""; }
@@ -623,8 +668,9 @@
       const t = document.getElementById("view-" + view); if (t) t.classList.remove("hidden");
       document.querySelectorAll("#topnav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
       if (view === "scout" && !isSub) { initGISMap(); setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 180); }
-      if (view === "costs") { renderCostSheet(); renderEstimates(); }
-      if (view === "capital") { renderFundingStack(); renderEarnings(); }
+      if (view === "costs") { renderCostSheet(); renderEstimates(); renderProviders(); }
+      if (view === "capital") { renderWaterfall(); renderFundingStack(); renderEarnings(); }
+      if (view === "report") renderReport();
       if (view === "org") renderCountyBaselines();
     }
 
@@ -640,16 +686,18 @@
     function calcCases(d) {
       const bl = Number(d.base_land_cost || 0), bh = Number(d.base_hard_cost || 0), bc = Number(d.base_carry_cost || 0), bs = Number(d.base_soft_cost || 0);
       const ch = bh * (1 + Number(d.downside_hard_pct || 0) / 100), ul = bl * (1 - Math.abs(Number(d.seller_ask_land_pct || 10)) / 100);
-      return { base: { land: bl, hard: bh, carrySoft: bc + bs, allIn: bl + bh + bc + bs }, downside: { land: bl, hard: ch, carrySoft: bc + bs, allIn: bl + ch + bc + bs }, seller_ask: { land: ul, hard: bh, carrySoft: bc + bs, allIn: ul + bh + bc + bs } };
+      return { base: { land: bl, hard: bh, soft: bs, carry: bc, carrySoft: bc + bs, allIn: bl + bh + bc + bs }, downside: { land: bl, hard: ch, soft: bs, carry: bc, carrySoft: bc + bs, allIn: bl + ch + bc + bs }, seller_ask: { land: ul, hard: bh, soft: bs, carry: bc, carrySoft: bc + bs, allIn: ul + bh + bc + bs } };
     }
     function bucketNetOwed(draws, bucket) { return Math.max(0, draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0) - draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0)); }
-    function buyBoxStatus(d) { const ac = Number(d.acres || 0); return ac >= Number(companyProfile.minAc || 0) && ac <= Number(companyProfile.maxAc || 999); }
     function gateDoneCount(pid, stage) { const req = GATE_TEMPLATES[stage] || [], done = (gatesByProject[pid] && gatesByProject[pid][stage]) || {}; return { done: req.filter((_, i) => done[i]).length, total: req.length }; }
 
     function updateGlobalStageUI() {
       const d = activeDeal(); if (!d) return;
       const st = dealStage(d.project_id), gc = gateDoneCount(d.project_id, st), full = gc.done >= gc.total;
+      const u = computeUw(d);
       document.getElementById("global-stage-pill").textContent = st;
+      const vp = document.getElementById("global-verdict-pill");
+      vp.textContent = u.verdict.label; vp.className = `badge ${u.verdict.badge}`;
       document.getElementById("global-gate-hint").textContent = `Gates: ${gc.done}/${gc.total}`;
       document.getElementById("global-advance-btn").disabled = Boolean(d.is_locked) || !full || STAGES.indexOf(st) >= STAGES.length - 1;
       document.getElementById("global-override-btn").classList.toggle("hidden", !isAdmin() || Boolean(d.is_locked) || full || STAGES.indexOf(st) >= STAGES.length - 1);
@@ -666,7 +714,7 @@
     async function adminOverrideStage() {
       const d = activeDeal(); if (!d || !isAdmin() || d.is_locked) return;
       const cur = dealStage(d.project_id), idx = STAGES.indexOf(cur); if (idx >= STAGES.length - 1) return;
-      const reason = prompt(`Admin Override: enter required reason to advance "${d.name}" from ${cur} to ${STAGES[idx + 1]}:`);
+      const reason = prompt(`Admin Override reason (${cur} -> ${STAGES[idx + 1]}):`);
       if (!reason || !reason.trim()) return;
       stagesByProject[d.project_id] = STAGES[idx + 1]; saveObj("stages", stagesByProject);
       if (sb) await sb.from("project_notes").insert([{ workspace_id: activeWorkspaceId, project_id: d.project_id, author_email: currentUserEmail, note_type: "issue", note_text: `[GATE OVERRIDE: ${cur} -> ${STAGES[idx + 1]}] ${reason.trim()}` }]);
@@ -676,334 +724,254 @@
     function syncAllDealSelectors(pid) {
       if (!pid) return;
       const g = document.getElementById("global-deal"); if (g && g.value !== pid) g.value = pid;
-      updateGlobalStageUI(); resetAssumptionsToDeal(); renderUnderwriting(); renderFundingStack(); renderGates(); renderTasks(); loadNotes();
+      resetAssumptionsToDeal(); renderUnderwriting(); renderTable(); renderFundingStack(); renderWaterfall(); renderGates(); renderTasks(); renderProviders(); renderReport(); loadNotes();
     }
 
-    function toggleGateItem(pid, st, i) { if (!gatesByProject[pid]) gatesByProject[pid] = {}; if (!gatesByProject[pid][st]) gatesByProject[pid][st] = {}; gatesByProject[pid][st][i] = !gatesByProject[pid][st][i]; saveObj("gates", gatesByProject); updateGlobalStageUI(); renderGates(); }
-    function renderGates() {
-      const d = activeDeal(), list = document.getElementById("gate-list"); if (!d || !list) return;
-      const st = dealStage(d.project_id), req = GATE_TEMPLATES[st] || [], done = (gatesByProject[d.project_id] && gatesByProject[d.project_id][st]) || {};
-      document.getElementById("gate-stage-badge").textContent = st;
-      list.innerHTML = req.map((t, i) => `<label class="gate-item" style="flex-direction:row;"><span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" ${done[i] ? "checked" : ""} onchange="toggleGateItem('${d.project_id}','${st}',${i})" />${t}</span><span class="badge ${done[i] ? "green" : "amber"}">${done[i] ? "Done" : "Required"}</span></label>`).join("");
-    }
-    function renderTasks() {
-      const d = activeDeal(), tbody = document.getElementById("task-body"); if (!d || !tbody) return;
-      const rows = tasksByProject[d.project_id] || [];
-      tbody.innerHTML = rows.length ? rows.map((t, i) => `<tr><td><input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} onchange="toggleTask('${d.project_id}',${i})" /></td><td style="${t.done ? "text-decoration:line-through;color:var(--muted);" : ""}"><strong>${t.title}</strong></td><td>${t.owner}</td><td>${t.due || "-"}</td><td><button class="small" type="button" onclick="deleteTask('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No tasks.</td></tr>`;
-    }
-    function toggleTask(pid, i) { tasksByProject[pid][i].done = !tasksByProject[pid][i].done; saveObj("tasks", tasksByProject); renderTasks(); }
-    function deleteTask(pid, i) { tasksByProject[pid].splice(i, 1); saveObj("tasks", tasksByProject); renderTasks(); }
-
-    /* True Polygon-Clipped Engineering Subdivision */
-    function clipSegmentToPolygon(p1, p2, poly) {
-      function inside(p, a, b) { return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0; }
-      const pts = [];
-      for (let t = 0; t <= 40; t++) {
-        const f = t / 40, x = p1[0] + (p2[0] - p1[0]) * f, y = p1[1] + (p2[1] - p1[1]) * f;
-        if (pointInPoly([x, y], poly)) pts.push([x, y]);
-      }
-      return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null;
-    }
-    function pointInPoly(pt, vs) {
-      let x = pt[0], y = pt[1], inside = false;
-      for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
-        const xi = vs[i][0], yi = vs[i][1], xj = vs[j][0], yj = vs[j][1];
-        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
-      }
-      return inside;
-    }
-    function latLngDistFt(a, b) {
-      const m = L.latLng(a).distanceTo(L.latLng(b));
-      return m * 3.28084;
-    }
-    function polygonAreaAcres(pts) {
-      if (!pts || pts.length < 3 || !gisMap) return 0;
-      let area = 0;
-      for (let i = 0; i < pts.length; i++) { const p1 = gisMap.latLngToLayerPoint(pts[i]), p2 = gisMap.latLngToLayerPoint(pts[(i + 1) % pts.length]); area += (p1.x * p2.y - p2.x * p1.y); }
-      const mpp = 40075016.686 * Math.cos(pts[0].lat * Math.PI / 180) / Math.pow(2, gisMap.getZoom() + 8);
-      return Math.abs(area / 2) * mpp * mpp * 0.000247105;
-    }
-    function toggleDrawParcel() { if (boundaryLocked) return; drawingMode = !drawingMode; document.getElementById("btn-draw-parcel").classList.toggle("active-tool", drawingMode); }
-    function toggleBoundaryLock() { boundaryLocked = !boundaryLocked; if (boundaryLocked) drawingMode = false; document.getElementById("btn-lock-boundary").classList.toggle("active-tool", boundaryLocked); document.getElementById("btn-lock-boundary").textContent = boundaryLocked ? "Edges Locked" : "Lock Edges"; drawHandles.forEach((m) => boundaryLocked ? m.dragging.disable() : m.dragging.enable()); }
-    function clearDrawnGeometry() {
-      drawingMode = false; boundaryLocked = false; drawPoints = [];
-      document.getElementById("btn-draw-parcel").classList.remove("active-tool");
-      document.getElementById("btn-lock-boundary").classList.remove("active-tool");
-      document.getElementById("btn-lock-boundary").textContent = "Lock Edges";
-      if (drawPolygon && gisMap) { gisMap.removeLayer(drawPolygon); drawPolygon = null; }
-      drawHandles.forEach((m) => { if (gisMap) gisMap.removeLayer(m); }); drawHandles = [];
-      if (clippedGroup && gisMap) { gisMap.removeLayer(clippedGroup); clippedGroup = null; }
-      sandboxMetrics = { acres: 0, roadLf: 0, lots: 0, devCost: 0 };
-      document.getElementById("draw-acres").textContent = "0.00 ac"; document.getElementById("draw-road-lf").textContent = "0 LF";
-      document.getElementById("draw-lots").textContent = "0 lots"; document.getElementById("draw-dev-cost").textContent = "$0";
-    }
-    function redrawParcelPolygon() {
-      if (!gisMap) return;
-      if (drawPolygon) gisMap.removeLayer(drawPolygon);
-      drawHandles.forEach((m) => gisMap.removeLayer(m)); drawHandles = [];
-      if (!drawPoints.length) return;
-      drawPolygon = L.polygon(drawPoints, { color: "#13294b", weight: 2.5, fillColor: "#4b9cd3", fillOpacity: 0.16 }).addTo(gisMap);
-      drawPoints.forEach((pt, i) => { const m = L.marker(pt, { draggable: !boundaryLocked }).addTo(gisMap); m.on("drag", (ev) => { drawPoints[i] = ev.target.getLatLng(); drawPolygon.setLatLngs(drawPoints); autoEngineerSubdivision(); }); drawHandles.push(m); });
-      if (drawPoints.length >= 3) autoEngineerSubdivision();
-    }
-    function autoEngineerSubdivision() {
-      if (!gisMap || drawPoints.length < 3) return;
-      if (clippedGroup) gisMap.removeLayer(clippedGroup);
-      clippedGroup = L.layerGroup().addTo(gisMap);
-      const poly = drawPoints.map((p) => [p.lat, p.lng]);
-      const b = drawPolygon.getBounds(), orient = document.getElementById("sb-orient").value;
-      const roadW = Math.max(30, Number(document.getElementById("sb-road-w").value) || 50);
-      const lotW = Math.max(60, Number(document.getElementById("sb-lot-w").value) || 120);
-      const roadRate = Number(document.getElementById("sb-road-rate").value) || 115;
-      const utilLot = Number(document.getElementById("sb-util-lot").value) || 9200;
-      const midLat = (b.getNorth() + b.getSouth()) / 2, midLng = (b.getWest() + b.getEast()) / 2;
-      const seg = orient === "ew"
-        ? clipSegmentToPolygon([midLat, b.getWest()], [midLat, b.getEast()], poly)
-        : clipSegmentToPolygon([b.getSouth(), midLng], [b.getNorth(), midLng], poly);
-      let roadLf = 0;
-      if (seg) {
-        roadLf = Math.round(latLngDistFt(seg[0], seg[1]));
-        L.polyline(seg, { color: "#13294b", weight: 5, opacity: 0.9 }).addTo(clippedGroup);
-      }
-      const nLots = Math.max(2, Math.floor((roadLf / lotW) * 2));
-      const steps = Math.max(1, Math.min(12, Math.floor(nLots / 2)));
-      for (let i = 1; i < steps; i++) {
-        const f = i / steps;
-        const cut = orient === "ew"
-          ? clipSegmentToPolygon([b.getSouth(), b.getWest() + (b.getEast() - b.getWest()) * f], [b.getNorth(), b.getWest() + (b.getEast() - b.getWest()) * f], poly)
-          : clipSegmentToPolygon([b.getSouth() + (b.getNorth() - b.getSouth()) * f, b.getWest()], [b.getSouth() + (b.getNorth() - b.getSouth()) * f, b.getEast()], poly);
-        if (cut) L.polyline(cut, { color: "#4b9cd3", weight: 2, dashArray: "4 3" }).addTo(clippedGroup);
-      }
-      const ac = polygonAreaAcres(drawPoints), devCost = roadLf * roadRate + nLots * utilLot;
-      sandboxMetrics = { acres: ac, roadLf, lots: nLots, devCost };
-      document.getElementById("draw-acres").textContent = ac.toFixed(2) + " ac";
-      document.getElementById("draw-road-lf").textContent = roadLf + " LF";
-      document.getElementById("draw-lots").textContent = nLots + " lots";
-      document.getElementById("draw-dev-cost").textContent = fmt(devCost);
-      document.getElementById("draw-status").textContent = `Clipped ${roadLf} LF spine (${roadW}ft ROW) & ${nLots} conceptual lots inside your drawn polygon.`;
-    }
-    function applySandboxToDeal() {
-      if (!sandboxMetrics.acres) return;
-      document.getElementById("d-acres").value = sandboxMetrics.acres.toFixed(2);
-      document.getElementById("d-lots").value = sandboxMetrics.lots;
-      document.getElementById("a-road").value = Math.round(sandboxMetrics.roadLf * (Number(document.getElementById("sb-road-rate").value) || 115));
-      document.getElementById("a-util").value = Math.round(sandboxMetrics.lots * (Number(document.getElementById("sb-util-lot").value) || 9200));
-      updateAutoYield(); renderCostSheet(); renderUnderwriting();
-      document.getElementById("draw-status").textContent = "Applied clipped geometry & costs to Add Deal + Cost Sheet.";
+    function renderProviders() {
+      const d = activeDeal(), grid = document.getElementById("provider-grid"), badge = document.getElementById("provider-location-badge");
+      if (!d || !grid) return;
+      const loc = `${d.county} County, NC`;
+      badge.textContent = loc;
+      const q = (trade) => `https://www.google.com/maps/search/${encodeURIComponent(trade + " near " + d.name + " " + loc)}`;
+      const trades = [
+        ["Land Surveyor (Boundary/Topo)", "land surveyor"],
+        ["Licensed Soil Scientist (Perc)", "soil scientist septic perc"],
+        ["Grading & Clearing GC", "grading excavating contractor"],
+        ["Civil Engineer / Subdivision", "civil engineer land development"],
+        ["Utility / Well & Septic", "well and septic contractor"],
+        ["NC Real Estate Closing Attorney", "real estate closing attorney"]
+      ];
+      grid.innerHTML = trades.map(([label, term]) => `<a class="provider-link" href="${q(term)}" target="_blank" rel="noopener"><span>${label}</span><span>&nearr;</span></a>`).join("");
     }
 
-    function readCostSheet() {
-      return {
-        land: Number(document.getElementById("a-land").value) || 0, closing: Number(document.getElementById("a-closing").value) || 0,
-        survey: Number(document.getElementById("a-survey").value) || 0, soil: Number(document.getElementById("a-soil").value) || 0,
-        eng: Number(document.getElementById("a-eng").value) || 0, permit: Number(document.getElementById("a-permit").value) || 0,
-        clear: Number(document.getElementById("a-clear").value) || 0, grade: Number(document.getElementById("a-grade").value) || 0,
-        road: Number(document.getElementById("a-road").value) || 0, util: Number(document.getElementById("a-util").value) || 0,
-        contPct: Number(document.getElementById("a-cont-pct").value) || 0, ltc: Number(document.getElementById("a-ltc").value) || 65,
-        ir: Number(document.getElementById("a-ir").value) || 7.5, hold: Number(document.getElementById("a-hold").value) || 12, tax: Number(document.getElementById("a-tax").value) || 0
+    function saveLiveFinance() {
+      const d = activeDeal(); if (!d) return;
+      financeByProject[d.project_id] = {
+        debtIr: Number(document.getElementById("uw-debt-ir").value) || 0,
+        ltc: Number(document.getElementById("uw-ltc").value) || 0,
+        hold: Math.max(1, Number(document.getElementById("uw-hold").value) || 12)
       };
+      saveObj("finance", financeByProject);
+      renderCostSheet(); renderUnderwriting(); renderWaterfall(); renderEarnings(); renderReport(); updateGlobalStageUI();
     }
-    function costSheetTotal(a) {
-      const soft = a.closing + a.survey + a.soil + a.eng + a.permit;
-      const hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100);
-      const carry = ((a.land + hard) * (a.ltc / 100)) * (a.ir / 100) * (a.hold / 12) + a.tax * (a.hold / 12);
-      return { soft, hard, carry, total: a.land + soft + hard + carry };
-    }
-    function resetAssumptionsToDeal() {
-      const d = activeDeal(); if (!d) return;
-      const s = costSheetByProject[d.project_id] || {}, c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1);
-      document.getElementById("a-land").value = s.land ?? Math.round(c.base.land || 140000);
-      document.getElementById("a-closing").value = s.closing ?? 6500; document.getElementById("a-survey").value = s.survey ?? 8500;
-      document.getElementById("a-soil").value = s.soil ?? 4500; document.getElementById("a-eng").value = s.eng ?? 12000;
-      document.getElementById("a-permit").value = s.permit ?? 4000; document.getElementById("a-clear").value = s.clear ?? 28800;
-      document.getElementById("a-grade").value = s.grade ?? 34000; document.getElementById("a-road").value = s.road ?? 48300;
-      document.getElementById("a-util").value = s.util ?? (lots * 9200); document.getElementById("a-cont-pct").value = s.contPct ?? 15;
-      document.getElementById("a-ltc").value = s.ltc ?? Number(d.ltc_pct || 65); document.getElementById("a-ir").value = s.ir ?? Number(d.debt_ir_pct || 7.5);
-      document.getElementById("a-hold").value = s.hold ?? Number(d.hold_months || 12); document.getElementById("a-tax").value = s.tax ?? 3200;
-      renderCostSheet();
-    }
-    function renderCostSheet() {
-      const d = activeDeal(); if (!d) return;
-      const a = readCostSheet(), t = costSheetTotal(a), ledger = calcCases(d).base.allIn, diff = t.total - ledger;
-      document.getElementById("a-sum-land").textContent = fmt(a.land); document.getElementById("a-sum-soft").textContent = fmt(t.soft);
-      document.getElementById("a-sum-dev").textContent = fmt(t.hard); document.getElementById("a-sum-carry").textContent = fmt(t.carry);
-      document.getElementById("a-sum-total").textContent = fmt(t.total);
-      const vb = document.getElementById("variance-badge");
-      vb.textContent = `Sheet vs Ledger: ${diff >= 0 ? "+" : ""}${fmt(diff)}`;
-      vb.className = `badge ${Math.abs(diff) < 100 ? "green" : "amber"}`;
-    }
-    function saveCostSheet() { const d = activeDeal(); if (!d) return; costSheetByProject[d.project_id] = readCostSheet(); saveObj("cost_sheet", costSheetByProject); renderUnderwriting(); renderEarnings(); document.getElementById("a-status").textContent = "Saved (Underwrite synced)!"; }
-    async function pushAssumptionsToQuotes() {
-      const d = activeDeal(); if (!d || !sb || d.is_locked) return;
-      const a = readCostSheet(), t = costSheetTotal(a);
-      for (const [cat, amt] of [["land", a.land], ["hard_cost", t.hard], ["closing_soft", t.soft], ["debt_carry", t.carry]]) {
-        await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", d.project_id).eq("category", cat);
-        await sb.from("project_quotes").insert([{ project_id: d.project_id, category: cat, true_quote_amount: Math.round(amt), is_active_override: true }]);
-      }
-      costSheetByProject[d.project_id] = a; saveObj("cost_sheet", costSheetByProject);
-      document.getElementById("a-status").textContent = "Pushed to Deal Quotes!"; await loadDeals();
-    }
-    function renderEstimates() {
-      const d = activeDeal(), tbody = document.getElementById("est-body"); if (!d || !tbody) return;
-      const rows = estimatesByProject[d.project_id] || [];
-      tbody.innerHTML = rows.length ? rows.map((r, i) => `<tr><td><strong>${r.vendor}</strong></td><td>${r.cat}</td><td class="num">${fmt(r.amount)}</td><td>${r.fileName}</td><td><button class="small" type="button" onclick="deleteEstimate('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No estimates.</td></tr>`;
-    }
-    function deleteEstimate(pid, i) { estimatesByProject[pid].splice(i, 1); saveObj("estimates", estimatesByProject); renderEstimates(); }
 
     function saveAndRenderComps() {
       const d = activeDeal(); if (!d) return;
       compsByProject[d.project_id] = {
         vacantAc: Number(document.getElementById("uw-vacant-ac").value) || 0,
         lotComp: Number(document.getElementById("uw-lot-comp").value) || 0,
-        frictionPct: Number(document.getElementById("uw-friction").value) || 7
+        frictionPct: Number(document.getElementById("uw-friction").value) || 7,
+        premN: Number(document.getElementById("tier-prem-n").value) || 0,
+        premPct: Number(document.getElementById("tier-prem-pct").value) || 115,
+        consN: Number(document.getElementById("tier-cons-n").value) || 0,
+        consPct: Number(document.getElementById("tier-cons-pct").value) || 85
       };
-      saveObj("comps", compsByProject); renderUnderwriting(); renderEarnings();
+      saveObj("comps", compsByProject);
+      renderUnderwriting(); renderWaterfall(); renderEarnings(); renderReport(); updateGlobalStageUI();
     }
     function saveCloseDate() { const d = activeDeal(); if (!d) return; closeDatesByProject[d.project_id] = document.getElementById("uw-close-date").value; saveObj("close_dates", closeDatesByProject); renderEarnings(); }
 
     function computeUw(d) {
-      const comp = getEffectiveComps(d), ac = Number(d.acres || 1), lots = Math.max(1, Number(d.lots) || 1);
+      const comp = getEffectiveComps(d), fin = getFinance(d), ac = Number(d.acres || 1), lots = Math.max(1, Number(d.lots) || 1);
       const savedSheet = costSheetByProject[d.project_id];
-      const activeBasis = savedSheet ? costSheetTotal(savedSheet).total : calcCases(d).base.allIn;
-      const rawPay = ac * comp.vacantAc, exitGross = lots * comp.lotComp;
-      const netRev = exitGross * (1 - comp.frictionPct / 100), profit = netRev - activeBasis;
+      const baseC = calcCases(d).base;
+      const land = savedSheet ? Number(savedSheet.land || 0) : baseC.land;
+      const soft = savedSheet ? (savedSheet.closing + savedSheet.survey + savedSheet.soil + savedSheet.eng + savedSheet.permit) : baseC.soft;
+      const hard = savedSheet ? ((savedSheet.clear + savedSheet.grade + savedSheet.road + savedSheet.util) * (1 + (savedSheet.contPct || 0) / 100)) : baseC.hard;
+      const taxYr = savedSheet ? Number(savedSheet.tax || 0) : 3200;
+      const loan = (land + hard) * (fin.ltc / 100);
+      const liveCarry = loan * (fin.debtIr / 100) * (fin.hold / 12) + taxYr * (fin.hold / 12);
+      const activeBasis = land + soft + hard + liveCarry;
+
+      const premN = Math.min(lots, Math.max(0, comp.premN));
+      const consN = Math.min(lots - premN, Math.max(0, comp.consN));
+      const stdN = Math.max(0, lots - premN - consN);
+      const exitGross = (premN * comp.lotComp * (comp.premPct / 100)) + (stdN * comp.lotComp) + (consN * comp.lotComp * (comp.consPct / 100));
+      const netRev = exitGross * (1 - comp.frictionPct / 100);
+      const profit = netRev - activeBasis;
       const marginPct = netRev > 0 ? (profit / netRev) * 100 : 0;
+      const years = fin.hold / 12;
+      const unlevIrr = activeBasis > 0 ? (Math.pow(Math.max(0.01, netRev / activeBasis), 1 / years) - 1) * 100 : 0;
+      const equity = Math.max(1, activeBasis - loan);
+      const levIrr = (Math.pow(Math.max(0.01, (equity + profit) / equity), 1 / years) - 1) * 100;
       const targetMargin = Number(companyProfile.targetMargin || 18);
-      const residualLand = Math.max(0, netRev - (savedSheet ? costSheetTotal(savedSheet).hard + costSheetTotal(savedSheet).carry + costSheetTotal(savedSheet).soft : calcCases(d).base.hard + calcCases(d).base.carrySoft) - netRev * (targetMargin / 100));
-      return { comp, rawPay, exitGross, netRev, activeBasis, profit, marginPct, residualLand, targetMargin, usingSheet: Boolean(savedSheet) };
+      const residualLand = Math.max(0, netRev - hard - soft - liveCarry - netRev * (targetMargin / 100));
+      const verdict = getVerdict(marginPct, unlevIrr, fin.debtIr, targetMargin);
+      return { comp, fin, ac, lots, land, soft, hard, liveCarry, loan, equity, activeBasis, rawPay: ac * comp.vacantAc, premN, stdN, consN, exitGross, netRev, profit, marginPct, unlevIrr, levIrr, residualLand, targetMargin, verdict, usingSheet: Boolean(savedSheet) };
     }
+
     function renderUnderwriting() {
       const d = activeDeal(), hbu = document.getElementById("hbu-row"); if (!d || !hbu) return;
-      const saved = compsByProject[d.project_id] || {};
-      document.getElementById("uw-vacant-ac").value = saved.vacantAc > 0 ? saved.vacantAc : "";
-      document.getElementById("uw-lot-comp").value = saved.lotComp > 0 ? saved.lotComp : "";
-      document.getElementById("uw-friction").value = saved.frictionPct ?? 7;
+      const s = compsByProject[d.project_id] || {}, f = getFinance(d);
+      document.getElementById("uw-vacant-ac").value = s.vacantAc > 0 ? s.vacantAc : "";
+      document.getElementById("uw-lot-comp").value = s.lotComp > 0 ? s.lotComp : "";
+      document.getElementById("uw-friction").value = s.frictionPct ?? 7;
+      document.getElementById("tier-prem-n").value = s.premN ?? 1;
+      document.getElementById("tier-prem-pct").value = s.premPct ?? 115;
+      document.getElementById("tier-cons-n").value = s.consN ?? 1;
+      document.getElementById("tier-cons-pct").value = s.consPct ?? 85;
+      document.getElementById("uw-debt-ir").value = f.debtIr;
+      document.getElementById("uw-ltc").value = f.ltc;
+      document.getElementById("uw-hold").value = f.hold;
       document.getElementById("uw-close-date").value = closeDatesByProject[d.project_id] || "";
       const u = computeUw(d);
+      const vb = document.getElementById("verdict-banner");
+      vb.className = `verdict-banner ${u.verdict.cls}`;
+      document.getElementById("verdict-text").textContent = `VERDICT: ${u.verdict.label} — ${u.marginPct.toFixed(1)}% Margin | ${u.unlevIrr.toFixed(1)}% Unlev / ${u.levIrr.toFixed(1)}% Lev IRR`;
       const cb = document.getElementById("comp-source-badge");
       cb.textContent = u.comp.isBaseline ? "Baseline Comp (County Default)" : "Deal-Specific Comp";
       cb.className = `badge ${u.comp.isBaseline ? "amber" : "green"}`;
+      document.getElementById("tier-lot-summary").textContent = `${u.premN} Prem (${u.comp.premPct}%) | ${u.stdN} Std (100%) | ${u.consN} Constr (${u.comp.consPct}%)`;
       document.getElementById("kpi-pay").textContent = fmt(u.rawPay);
+      document.getElementById("kpi-dev-carry").textContent = fmt(u.hard + u.soft + u.liveCarry);
+      document.getElementById("kpi-allin").textContent = fmt(u.activeBasis);
       document.getElementById("kpi-exit").textContent = fmt(u.exitGross);
-      document.getElementById("kpi-net").textContent = fmt(u.netRev);
       document.getElementById("kpi-profit").textContent = fmt(u.profit);
       document.getElementById("kpi-margin").textContent = u.marginPct.toFixed(1) + "%";
+      document.getElementById("kpi-irr").textContent = `${u.unlevIrr.toFixed(1)}% / ${u.levIrr.toFixed(1)}%`;
       document.getElementById("kpi-residual").textContent = fmt(u.residualLand);
       hbu.innerHTML = [
         `<span class="badge ${u.usingSheet ? "green" : "blue"}">Basis: ${u.usingSheet ? "Cost Sheet" : "Ledger"}</span>`,
-        `<span class="badge ${buyBoxStatus(d) ? "green" : "amber"}">Buy-Box: ${buyBoxStatus(d) ? "PASS" : "OUTSIDE"}</span>`,
-        `<span class="badge ${u.marginPct >= u.targetMargin ? "green" : "red"}">Margin: ${u.marginPct.toFixed(1)}%</span>`
+        `<span class="badge ${buyBoxStatus(d) ? "green" : "amber"}">Buy-Box: ${buyBoxStatus(d) ? "PASS" : "OUT"}</span>`,
+        `<span class="badge ${u.unlevIrr > u.fin.debtIr ? "green" : "red"}">${u.unlevIrr > u.fin.debtIr ? "Positive Lev" : "Negative Lev"}</span>`
       ].join("");
     }
 
-    function renderFundingStack() {
-      const d = activeDeal(), tbody = document.getElementById("fs-body"); if (!d || !tbody) return;
-      const draws = fundingDrawsByProject[d.project_id] || [];
-      const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry");
-      const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
-      document.getElementById("fs-bank").textContent = fmt(bank); document.getElementById("fs-lp").textContent = fmt(lp);
-      document.getElementById("fs-gp").textContent = fmt(gp); document.getElementById("fs-paid").textContent = fmt(paid);
-      document.getElementById("fs-owed").textContent = fmt(bank + lp + gp + carry);
-      tbody.innerHTML = draws.length ? draws.map((r, i) => `<tr><td>${r.bucket}</td><td><span class="badge ${r.status === "paid" ? "green" : "amber"}">${r.status.toUpperCase()}</span></td><td class="num">${fmt(r.amount)}</td><td>${r.memo || "-"}</td><td><button class="small" type="button" onclick="deleteDraw('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No draws.</td></tr>`;
+    function saveWaterfall() {
+      const d = activeDeal(); if (!d) return;
+      waterfallByProject[d.project_id] = { lpEq: Number(document.getElementById("wf-lp-eq").value) || 80, gpEq: Number(document.getElementById("wf-gp-eq").value) || 20, pref: Number(document.getElementById("wf-pref").value) || 8, promote: Number(document.getElementById("wf-promote").value) || 30 };
+      saveObj("waterfall", waterfallByProject); renderWaterfall(); renderReport();
     }
-    function deleteDraw(pid, i) { fundingDrawsByProject[pid].splice(i, 1); saveObj("draws", fundingDrawsByProject); renderFundingStack(); renderEarnings(); }
-
-    function renderEarnings() {
-      let projRev = 0, projProf = 0, actPaid = 0, unsched = 0;
-      const qMap = {}, yMap = {};
-      currentDeals.forEach((d) => {
-        if (!isIncludedInRollup(d)) return;
-        const u = computeUw(d), draws = fundingDrawsByProject[d.project_id] || [];
-        const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
-        projRev += u.netRev; projProf += u.profit; actPaid += paid;
-        const dt = closeDatesByProject[d.project_id];
-        const qKey = dt ? `${dt.slice(0, 4)} Q${Math.ceil((Number(dt.slice(5, 7)) || 1) / 3)}` : "In Progress";
-        const yKey = dt ? dt.slice(0, 4) : "In Progress";
-        if (!dt) unsched++;
-        if (!qMap[qKey]) qMap[qKey] = { deals: 0, prof: 0, paid: 0 }; qMap[qKey].deals++; qMap[qKey].prof += u.profit; qMap[qKey].paid += paid;
-        if (!yMap[yKey]) yMap[yKey] = { deals: 0, prof: 0, paid: 0 }; yMap[yKey].deals++; yMap[yKey].prof += u.profit; yMap[yKey].paid += paid;
-      });
-      document.getElementById("e-proj-rev").textContent = fmt(projRev);
-      document.getElementById("e-proj-prof").textContent = fmt(projProf);
-      document.getElementById("e-act-paid").textContent = fmt(actPaid);
-      document.getElementById("e-unsched").textContent = `${unsched} deal${unsched === 1 ? "" : "s"}`;
-      document.getElementById("earn-q-body").innerHTML = Object.entries(qMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join("");
-      document.getElementById("earn-y-body").innerHTML = Object.entries(yMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join("");
+    function renderWaterfall() {
+      const d = activeDeal(); if (!d) return;
+      const w = waterfallByProject[d.project_id] || { lpEq: 80, gpEq: 20, pref: 8, promote: 30 };
+      const lpEqPct = Number(document.getElementById("wf-lp-eq")?.value ?? w.lpEq) / 100;
+      const gpEqPct = 1 - lpEqPct;
+      if (document.getElementById("wf-gp-eq")) document.getElementById("wf-gp-eq").value = Math.round(gpEqPct * 100);
+      const prefPct = Number(document.getElementById("wf-pref")?.value ?? w.pref) / 100;
+      const promotePct = Number(document.getElementById("wf-promote")?.value ?? w.promote) / 100;
+      const u = computeUw(d), years = u.fin.hold / 12;
+      const lpIn = u.equity * lpEqPct, gpIn = u.equity * gpEqPct;
+      const prefAmt = lpIn * prefPct * years;
+      const excess = Math.max(0, u.profit - prefAmt);
+      const gpOut = gpIn + excess * (gpEqPct + lpEqPct * promotePct);
+      const lpOut = lpIn + Math.min(Math.max(0, u.profit), prefAmt) + excess * (lpEqPct * (1 - promotePct));
+      document.getElementById("wf-tot-eq").textContent = fmt(u.equity);
+      document.getElementById("wf-lp-in").textContent = fmt(lpIn);
+      document.getElementById("wf-gp-in").textContent = fmt(gpIn);
+      document.getElementById("wf-lp-out").textContent = fmt(lpOut);
+      document.getElementById("wf-gp-out").textContent = fmt(gpOut);
+      document.getElementById("wf-em").textContent = `${lpIn > 0 ? (lpOut / lpIn).toFixed(2) : "0.00"}x / ${gpIn > 0 ? (gpOut / gpIn).toFixed(2) : "0.00"}x`;
     }
 
-    function renderCountyBaselines() {
-      document.getElementById("county-comp-body").innerHTML = Object.entries(countyBaselines).map(([c, v]) =>
-        `<tr><td><strong>${c}</strong></td><td class="num"><input data-cb-ac="${c}" type="number" step="500" value="${v.vacantAc}" /></td><td class="num"><input data-cb-lot="${c}" type="number" step="1000" value="${v.lotComp}" /></td></tr>`
-      ).join("");
+    function renderReport() {
+      const d = activeDeal(), el = document.getElementById("report-content"); if (!d || !el) return;
+      const u = computeUw(d);
+      const lpEqPct = (waterfallByProject[d.project_id]?.lpEq ?? 80) / 100, gpEqPct = 1 - lpEqPct;
+      el.innerHTML = `
+        <div class="verdict-banner ${u.verdict.cls}"><span>${d.name} (${d.county} County) — ${u.verdict.label}</span><span>Stage: ${dealStage(d.project_id)}</span></div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Gross Acres / Lots</span><strong>${u.ac} ac / ${u.lots} lots</strong></div>
+          <div class="kpi"><span>All-In Basis</span><strong>${fmt(u.activeBasis)}</strong></div>
+          <div class="kpi"><span>Debt Loan (${u.fin.ltc}%)</span><strong>${fmt(u.loan)}</strong></div>
+          <div class="kpi"><span>Equity Required</span><strong>${fmt(u.equity)}</strong></div>
+          <div class="kpi"><span>Tiered Gross Exit</span><strong>${fmt(u.exitGross)}</strong></div>
+          <div class="kpi"><span>Net Profit</span><strong>${fmt(u.profit)}</strong></div>
+          <div class="kpi"><span>Dev Margin</span><strong>${u.marginPct.toFixed(1)}%</strong></div>
+          <div class="kpi"><span>Unlev / Lev IRR</span><strong>${u.unlevIrr.toFixed(1)}% / ${u.levIrr.toFixed(1)}%</strong></div>
+          <div class="kpi"><span>Max Residual Land</span><strong>${fmt(u.residualLand)}</strong></div>
+          <div class="kpi"><span>LP / GP Split</span><strong>${Math.round(lpEqPct * 100)}% / ${Math.round(gpEqPct * 100)}%</strong></div>
+        </div>
+        <div class="stamp">Dual-Comp Note: Raw Land Comp = ${fmt(u.comp.vacantAc)}/ac | Base Lot Comp = ${fmt(u.comp.lotComp)}/lot (${u.comp.isBaseline ? "Baseline County Default" : "Deal-Specific Comp"}).</div>
+      `;
     }
-    function saveCountyBaselines() {
-      document.querySelectorAll("[data-cb-ac]").forEach((el) => { const c = el.dataset.cbAc; countyBaselines[c] = { ...(countyBaselines[c] || {}), vacantAc: Number(el.value) || 0 }; });
-      document.querySelectorAll("[data-cb-lot]").forEach((el) => { const c = el.dataset.cbLot; countyBaselines[c] = { ...(countyBaselines[c] || {}), lotComp: Number(el.value) || 0 }; });
-      saveObj("county_baselines", countyBaselines); renderUnderwriting(); renderEarnings();
-      document.getElementById("cb-status").textContent = "Saved!";
-    }
-    function toggleRollup(pid, checked) { rollupIncludeByProject[pid] = checked; saveObj("rollup_inc", rollupIncludeByProject); renderEarnings(); }
 
     function renderTable() {
       const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
       const sf = document.getElementById("stage-filter")?.value || "all", bbOnly = document.getElementById("buybox-only")?.checked;
+      const curId = activeDeal()?.project_id;
       let rows = currentDeals;
       if (sf !== "all") rows = rows.filter((d) => dealStage(d.project_id) === sf);
       if (bbOnly) rows = rows.filter(buyBoxStatus);
       const isSub = effectiveRole() === "subcontractor";
-      if (isSub) { thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>Yield</th><th class="num">Hard Cost</th></tr>`; tbody.innerHTML = rows.map((d) => `<tr><td><strong>${d.name}</strong></td><td><span class="badge blue">${dealStage(d.project_id)}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(calcCases(d).base.hard)}</strong></td></tr>`).join(""); return; }
-      thead.innerHTML = `<tr><th>In Rollup</th><th>Property</th><th>Stage</th><th>Status</th><th>Yield</th><th class="num">All-In (${activeCase})</th><th>Actions</th></tr>`;
+      if (isSub) { thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>Yield</th><th class="num">Hard Cost</th></tr>`; tbody.innerHTML = rows.map((d) => `<tr class="${d.project_id === curId ? "active-row" : ""}"><td><strong>${d.name}</strong></td><td><span class="badge blue">${dealStage(d.project_id)}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(calcCases(d).base.hard)}</strong></td></tr>`).join(""); return; }
+      thead.innerHTML = `<tr><th>In Rollup</th><th>Property</th><th>Stage</th><th>Verdict</th><th>Yield</th><th class="num">All-In (${activeCase})</th><th>Actions</th></tr>`;
       tbody.innerHTML = rows.map((d) => {
-        const c = calcCases(d), p = activeCase === "all" ? c.base : c[activeCase], out = isOutlier(d), inc = isIncludedInRollup(d), safe = String(d.name || "").replace(/'/g, "\\'");
-        return `<tr>
+        const c = calcCases(d), p = activeCase === "all" ? c.base : c[activeCase], u = computeUw(d), inc = isIncludedInRollup(d), isAct = d.project_id === curId;
+        return `<tr class="${isAct ? "active-row" : ""}">
           <td><input type="checkbox" style="width:auto;" ${inc ? "checked" : ""} onchange="toggleRollup('${d.project_id}', this.checked)" /></td>
-          <td><strong>${d.name}</strong></td>
+          <td><strong>${d.name}</strong> ${isAct ? `<span class="badge blue">ACTIVE</span>` : ""}</td>
           <td><span class="badge blue">${dealStage(d.project_id)}</span></td>
-          <td>${out ? `<span class="badge red">Needs Audit</span>` : `<span class="badge ${buyBoxStatus(d) ? "green" : "amber"}">${buyBoxStatus(d) ? "Fit" : "Out"}</span>`}</td>
+          <td>${isOutlier(d) ? `<span class="badge red">Needs Audit</span>` : `<span class="badge ${u.verdict.badge}">${u.verdict.label}</span>`}</td>
           <td>${d.acres} ac / ${d.lots} lots</td>
           <td class="num total-col">${fmt(p.allIn)}</td>
-          <td><div class="act-group"><button class="small" type="button" onclick="syncAllDealSelectors('${d.project_id}')">Select</button><button class="small" type="button" onclick="renameDeal('${d.project_id}','${safe}')">Rename</button><button class="small" type="button" onclick="toggleLockDeal('${d.project_id}',${Boolean(d.is_locked)})">${d.is_locked ? "Unlock" : "Lock"}</button></div></td>
+          <td><div class="act-group"><button class="small" type="button" onclick="syncAllDealSelectors('${d.project_id}')">Select</button><button class="small" type="button" onclick="toggleLockDeal('${d.project_id}',${Boolean(d.is_locked)})">${d.is_locked ? "Unlock" : "Lock"}</button></div></td>
         </tr>`;
       }).join("");
     }
 
+    function toggleGateItem(pid, st, i) { if (!gatesByProject[pid]) gatesByProject[pid] = {}; if (!gatesByProject[pid][st]) gatesByProject[pid][st] = {}; gatesByProject[pid][st][i] = !gatesByProject[pid][st][i]; saveObj("gates", gatesByProject); updateGlobalStageUI(); renderGates(); }
+    function renderGates() { const d = activeDeal(), list = document.getElementById("gate-list"); if (!d || !list) return; const st = dealStage(d.project_id), req = GATE_TEMPLATES[st] || [], done = (gatesByProject[d.project_id] && gatesByProject[d.project_id][st]) || {}; document.getElementById("gate-stage-badge").textContent = st; list.innerHTML = req.map((t, i) => `<label class="gate-item" style="flex-direction:row;"><span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" ${done[i] ? "checked" : ""} onchange="toggleGateItem('${d.project_id}','${st}',${i})" />${t}</span><span class="badge ${done[i] ? "green" : "amber"}">${done[i] ? "Done" : "Required"}</span></label>`).join(""); }
+    function renderTasks() { const d = activeDeal(), tbody = document.getElementById("task-body"); if (!d || !tbody) return; const rows = tasksByProject[d.project_id] || []; tbody.innerHTML = rows.length ? rows.map((t, i) => `<tr><td><input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} onchange="toggleTask('${d.project_id}',${i})" /></td><td style="${t.done ? "text-decoration:line-through;color:var(--muted);" : ""}"><strong>${t.title}</strong></td><td>${t.owner}</td><td>${t.due || "-"}</td><td><button class="small" type="button" onclick="deleteTask('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No tasks.</td></tr>`; }
+    function toggleTask(pid, i) { tasksByProject[pid][i].done = !tasksByProject[pid][i].done; saveObj("tasks", tasksByProject); renderTasks(); }
+    function deleteTask(pid, i) { tasksByProject[pid].splice(i, 1); saveObj("tasks", tasksByProject); renderTasks(); }
+
+    function clipSegmentToPolygon(p1, p2, poly) { const pts = []; for (let t = 0; t <= 40; t++) { const f = t / 40, x = p1[0] + (p2[0] - p1[0]) * f, y = p1[1] + (p2[1] - p1[1]) * f; if (pointInPoly([x, y], poly)) pts.push([x, y]); } return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null; }
+    function pointInPoly(pt, vs) { let x = pt[0], y = pt[1], inside = false; for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) { const xi = vs[i][0], yi = vs[i][1], xj = vs[j][0], yj = vs[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside; } return inside; }
+    function latLngDistFt(a, b) { return L.latLng(a).distanceTo(L.latLng(b)) * 3.28084; }
+    function polygonAreaAcres(pts) { if (!pts || pts.length < 3 || !gisMap) return 0; let area = 0; for (let i = 0; i < pts.length; i++) { const p1 = gisMap.latLngToLayerPoint(pts[i]), p2 = gisMap.latLngToLayerPoint(pts[(i + 1) % pts.length]); area += (p1.x * p2.y - p2.x * p1.y); } const mpp = 40075016.686 * Math.cos(pts[0].lat * Math.PI / 180) / Math.pow(2, gisMap.getZoom() + 8); return Math.abs(area / 2) * mpp * mpp * 0.000247105; }
+    function toggleDrawParcel() { if (boundaryLocked) return; drawingMode = !drawingMode; document.getElementById("btn-draw-parcel").classList.toggle("active-tool", drawingMode); }
+    function toggleBoundaryLock() { boundaryLocked = !boundaryLocked; if (boundaryLocked) drawingMode = false; document.getElementById("btn-lock-boundary").classList.toggle("active-tool", boundaryLocked); document.getElementById("btn-lock-boundary").textContent = boundaryLocked ? "Edges Locked" : "Lock Edges"; drawHandles.forEach((m) => boundaryLocked ? m.dragging.disable() : m.dragging.enable()); }
+    function clearDrawnGeometry() { drawingMode = false; boundaryLocked = false; drawPoints = []; document.getElementById("btn-draw-parcel").classList.remove("active-tool"); document.getElementById("btn-lock-boundary").classList.remove("active-tool"); if (drawPolygon && gisMap) { gisMap.removeLayer(drawPolygon); drawPolygon = null; } drawHandles.forEach((m) => { if (gisMap) gisMap.removeLayer(m); }); drawHandles = []; if (clippedGroup && gisMap) { gisMap.removeLayer(clippedGroup); clippedGroup = null; } sandboxMetrics = { acres: 0, roadLf: 0, lots: 0, devCost: 0 }; }
+    function redrawParcelPolygon() { if (!gisMap) return; if (drawPolygon) gisMap.removeLayer(drawPolygon); drawHandles.forEach((m) => gisMap.removeLayer(m)); drawHandles = []; if (!drawPoints.length) return; drawPolygon = L.polygon(drawPoints, { color: "#13294b", weight: 2.5, fillColor: "#4b9cd3", fillOpacity: 0.16 }).addTo(gisMap); drawPoints.forEach((pt, i) => { const m = L.marker(pt, { draggable: !boundaryLocked }).addTo(gisMap); m.on("drag", (ev) => { drawPoints[i] = ev.target.getLatLng(); drawPolygon.setLatLngs(drawPoints); autoEngineerSubdivision(); }); drawHandles.push(m); }); if (drawPoints.length >= 3) autoEngineerSubdivision(); }
+    function autoEngineerSubdivision() {
+      if (!gisMap || drawPoints.length < 3) return;
+      if (clippedGroup) gisMap.removeLayer(clippedGroup);
+      clippedGroup = L.layerGroup().addTo(gisMap);
+      const poly = drawPoints.map((p) => [p.lat, p.lng]), b = drawPolygon.getBounds(), orient = document.getElementById("sb-orient").value;
+      const lotW = Math.max(60, Number(document.getElementById("sb-lot-w").value) || 120), roadRate = Number(document.getElementById("sb-road-rate").value) || 115, utilLot = Number(document.getElementById("sb-util-lot").value) || 9200;
+      const isNS = orient === "south" || orient === "north";
+      const midLat = (b.getNorth() + b.getSouth()) / 2, midLng = (b.getWest() + b.getEast()) / 2;
+      const seg = isNS ? clipSegmentToPolygon([b.getSouth(), midLng], [b.getNorth(), midLng], poly) : clipSegmentToPolygon([midLat, b.getWest()], [midLat, b.getEast()], poly);
+      let roadLf = 0; if (seg) { roadLf = Math.round(latLngDistFt(seg[0], seg[1])); L.polyline(seg, { color: "#13294b", weight: 5, opacity: 0.9 }).addTo(clippedGroup); }
+      const nLots = Math.max(2, Math.floor((roadLf / lotW) * 2)), steps = Math.max(1, Math.min(12, Math.floor(nLots / 2)));
+      for (let i = 1; i < steps; i++) { const f = i / steps; const cut = isNS ? clipSegmentToPolygon([b.getSouth() + (b.getNorth() - b.getSouth()) * f, b.getWest()], [b.getSouth() + (b.getNorth() - b.getSouth()) * f, b.getEast()], poly) : clipSegmentToPolygon([b.getSouth(), b.getWest() + (b.getEast() - b.getWest()) * f], [b.getNorth(), b.getWest() + (b.getEast() - b.getWest()) * f], poly); if (cut) L.polyline(cut, { color: "#4b9cd3", weight: 2, dashArray: "4 3" }).addTo(clippedGroup); }
+      const ac = polygonAreaAcres(drawPoints), devCost = roadLf * roadRate + nLots * utilLot;
+      sandboxMetrics = { acres: ac, roadLf, lots: nLots, devCost };
+      document.getElementById("draw-acres").textContent = ac.toFixed(2) + " ac"; document.getElementById("draw-road-lf").textContent = roadLf + " LF";
+      document.getElementById("draw-lots").textContent = nLots + " lots"; document.getElementById("draw-dev-cost").textContent = fmt(devCost);
+      document.getElementById("draw-status").textContent = `Clipped ${roadLf} LF (${orient.toUpperCase()} entry) & ${nLots} lots inside your drawn boundary.`;
+    }
+    function applySandboxToDeal() { if (!sandboxMetrics.acres) return; document.getElementById("d-acres").value = sandboxMetrics.acres.toFixed(2); document.getElementById("d-lots").value = sandboxMetrics.lots; document.getElementById("a-road").value = Math.round(sandboxMetrics.roadLf * (Number(document.getElementById("sb-road-rate").value) || 115)); document.getElementById("a-util").value = Math.round(sandboxMetrics.lots * (Number(document.getElementById("sb-util-lot").value) || 9200)); updateAutoYield(); renderCostSheet(); renderUnderwriting(); document.getElementById("draw-status").textContent = "Applied sandbox geometry & costs."; }
+
+    function readCostSheet() { return { land: Number(document.getElementById("a-land").value) || 0, closing: Number(document.getElementById("a-closing").value) || 0, survey: Number(document.getElementById("a-survey").value) || 0, soil: Number(document.getElementById("a-soil").value) || 0, eng: Number(document.getElementById("a-eng").value) || 0, permit: Number(document.getElementById("a-permit").value) || 0, clear: Number(document.getElementById("a-clear").value) || 0, grade: Number(document.getElementById("a-grade").value) || 0, road: Number(document.getElementById("a-road").value) || 0, util: Number(document.getElementById("a-util").value) || 0, contPct: Number(document.getElementById("a-cont-pct").value) || 0, tax: Number(document.getElementById("a-tax").value) || 0 }; }
+    function resetAssumptionsToDeal() { const d = activeDeal(); if (!d) return; const s = costSheetByProject[d.project_id] || {}, c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1); document.getElementById("a-land").value = s.land ?? Math.round(c.base.land || 140000); document.getElementById("a-closing").value = s.closing ?? 6500; document.getElementById("a-survey").value = s.survey ?? 8500; document.getElementById("a-soil").value = s.soil ?? 4500; document.getElementById("a-eng").value = s.eng ?? 12000; document.getElementById("a-permit").value = s.permit ?? 4000; document.getElementById("a-clear").value = s.clear ?? 28800; document.getElementById("a-grade").value = s.grade ?? 34000; document.getElementById("a-road").value = s.road ?? 48300; document.getElementById("a-util").value = s.util ?? (lots * 9200); document.getElementById("a-cont-pct").value = s.contPct ?? 15; document.getElementById("a-tax").value = s.tax ?? 3200; renderCostSheet(); }
+    function renderCostSheet() { const d = activeDeal(); if (!d) return; const a = readCostSheet(), fin = getFinance(d), soft = a.closing + a.survey + a.soil + a.eng + a.permit, hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100), carry = ((a.land + hard) * (fin.ltc / 100)) * (fin.debtIr / 100) * (fin.hold / 12) + a.tax * (fin.hold / 12), total = a.land + soft + hard + carry, diff = total - calcCases(d).base.allIn; document.getElementById("a-sum-land").textContent = fmt(a.land); document.getElementById("a-sum-soft").textContent = fmt(soft); document.getElementById("a-sum-dev").textContent = fmt(hard); document.getElementById("a-sum-carry").textContent = fmt(carry); document.getElementById("a-sum-total").textContent = fmt(total); const vb = document.getElementById("variance-badge"); vb.textContent = `Sheet vs Ledger: ${diff >= 0 ? "+" : ""}${fmt(diff)}`; vb.className = `badge ${Math.abs(diff) < 100 ? "green" : "amber"}`; }
+    function saveCostSheet() { const d = activeDeal(); if (!d) return; costSheetByProject[d.project_id] = readCostSheet(); saveObj("cost_sheet", costSheetByProject); renderUnderwriting(); renderWaterfall(); renderEarnings(); renderReport(); document.getElementById("a-status").textContent = "Saved!"; }
+    async function pushAssumptionsToQuotes() { const d = activeDeal(); if (!d || !sb || d.is_locked) return; const a = readCostSheet(), fin = getFinance(d), soft = a.closing + a.survey + a.soil + a.eng + a.permit, hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100), carry = ((a.land + hard) * (fin.ltc / 100)) * (fin.debtIr / 100) * (fin.hold / 12) + a.tax * (fin.hold / 12); for (const [cat, amt] of [["land", a.land], ["hard_cost", hard], ["closing_soft", soft], ["debt_carry", carry]]) { await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", d.project_id).eq("category", cat); await sb.from("project_quotes").insert([{ project_id: d.project_id, category: cat, true_quote_amount: Math.round(amt), is_active_override: true }]); } costSheetByProject[d.project_id] = a; saveObj("cost_sheet", costSheetByProject); document.getElementById("a-status").textContent = "Pushed!"; await loadDeals(); }
+    function renderEstimates() { const d = activeDeal(), tbody = document.getElementById("est-body"); if (!d || !tbody) return; const rows = estimatesByProject[d.project_id] || []; tbody.innerHTML = rows.length ? rows.map((r, i) => `<tr><td><strong>${r.vendor}</strong></td><td>${r.cat}</td><td class="num">${fmt(r.amount)}</td><td>${r.fileName}</td><td><button class="small" type="button" onclick="deleteEstimate('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No estimates.</td></tr>`; }
+    function deleteEstimate(pid, i) { estimatesByProject[pid].splice(i, 1); saveObj("estimates", estimatesByProject); renderEstimates(); }
+
+    function renderFundingStack() { const d = activeDeal(), tbody = document.getElementById("fs-body"); if (!d || !tbody) return; const draws = fundingDrawsByProject[d.project_id] || []; const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry"), paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0); document.getElementById("fs-bank").textContent = fmt(bank); document.getElementById("fs-lp").textContent = fmt(lp); document.getElementById("fs-gp").textContent = fmt(gp); document.getElementById("fs-paid").textContent = fmt(paid); document.getElementById("fs-owed").textContent = fmt(bank + lp + gp + carry); tbody.innerHTML = draws.length ? draws.map((r, i) => `<tr><td>${r.bucket}</td><td><span class="badge ${r.status === "paid" ? "green" : "amber"}">${r.status.toUpperCase()}</span></td><td class="num">${fmt(r.amount)}</td><td>${r.memo || "-"}</td><td><button class="small" type="button" onclick="deleteDraw('${d.project_id}',${i})">X</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No draws.</td></tr>`; }
+    function deleteDraw(pid, i) { fundingDrawsByProject[pid].splice(i, 1); saveObj("draws", fundingDrawsByProject); renderFundingStack(); renderEarnings(); }
+    function renderEarnings() { let projRev = 0, projProf = 0, actPaid = 0, unsched = 0; const qMap = {}, yMap = {}; currentDeals.forEach((d) => { if (!isIncludedInRollup(d)) return; const u = computeUw(d), draws = fundingDrawsByProject[d.project_id] || [], paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0); projRev += u.netRev; projProf += u.profit; actPaid += paid; const dt = closeDatesByProject[d.project_id], qKey = dt ? `${dt.slice(0, 4)} Q${Math.ceil((Number(dt.slice(5, 7)) || 1) / 3)}` : "In Progress", yKey = dt ? dt.slice(0, 4) : "In Progress"; if (!dt) unsched++; if (!qMap[qKey]) qMap[qKey] = { deals: 0, prof: 0, paid: 0 }; qMap[qKey].deals++; qMap[qKey].prof += u.profit; qMap[qKey].paid += paid; if (!yMap[yKey]) yMap[yKey] = { deals: 0, prof: 0, paid: 0 }; yMap[yKey].deals++; yMap[yKey].prof += u.profit; yMap[yKey].paid += paid; }); document.getElementById("e-proj-rev").textContent = fmt(projRev); document.getElementById("e-proj-prof").textContent = fmt(projProf); document.getElementById("e-act-paid").textContent = fmt(actPaid); document.getElementById("e-unsched").textContent = `${unsched} deal${unsched === 1 ? "" : "s"}`; document.getElementById("earn-q-body").innerHTML = Object.entries(qMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join(""); document.getElementById("earn-y-body").innerHTML = Object.entries(yMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join(""); }
+
+    function renderCountyBaselines() { document.getElementById("county-comp-body").innerHTML = Object.entries(countyBaselines).map(([c, v]) => `<tr><td><strong>${c}</strong></td><td class="num"><input data-cb-ac="${c}" type="number" step="500" value="${v.vacantAc}" /></td><td class="num"><input data-cb-lot="${c}" type="number" step="1000" value="${v.lotComp}" /></td></tr>`).join(""); }
+    function saveCountyBaselines() { document.querySelectorAll("[data-cb-ac]").forEach((el) => { const c = el.dataset.cbAc; countyBaselines[c] = { ...(countyBaselines[c] || {}), vacantAc: Number(el.value) || 0 }; }); document.querySelectorAll("[data-cb-lot]").forEach((el) => { const c = el.dataset.cbLot; countyBaselines[c] = { ...(countyBaselines[c] || {}), lotComp: Number(el.value) || 0 }; }); saveObj("county_baselines", countyBaselines); renderUnderwriting(); renderEarnings(); document.getElementById("cb-status").textContent = "Saved!"; }
+    function toggleRollup(pid, checked) { rollupIncludeByProject[pid] = checked; saveObj("rollup_inc", rollupIncludeByProject); renderEarnings(); }
     function applyCompanyBranding() { document.getElementById("brand-company").textContent = companyProfile.name || "The Kiger Organization"; document.getElementById("cp-name").value = companyProfile.name || ""; document.getElementById("cp-license").value = companyProfile.license || ""; document.getElementById("cp-region").value = companyProfile.region || ""; document.getElementById("cp-min-ac").value = companyProfile.minAc ?? 2; document.getElementById("cp-max-ac").value = companyProfile.maxAc ?? 35; document.getElementById("cp-margin").value = companyProfile.targetMargin ?? 18; document.getElementById("cp-dscr").value = companyProfile.minDscr ?? 1.25; }
     function toggleAgentDrawer() { const dr = document.getElementById("agent-drawer"); dr.classList.toggle("hidden"); if (!dr.classList.contains("hidden")) runAgentAudit("audit"); }
-    function runAgentAudit(k, qt) {
-      const d = activeDeal(), out = document.getElementById("agent-out"); if (!d || !out) return;
-      const u = computeUw(d), st = dealStage(d.project_id), q = String(qt || k || "").toLowerCase();
-      if (q.includes("comp")) { out.textContent = `${d.name} Dual-Comp (${u.comp.isBaseline ? "BASELINE DEFAULT" : "CUSTOM"})\nWhat We Pay: ${fmt(u.rawPay)} (${fmt(u.comp.vacantAc)}/ac)\nBuyer Pays: ${fmt(u.exitGross)} (${fmt(u.comp.lotComp)}/lot)`; return; }
-      if (q.includes("buybox") || q.includes("buy-box")) { out.textContent = `${d.name} vs ${companyProfile.name}\nAcres: ${d.acres} (${companyProfile.minAc}-${companyProfile.maxAc})\nMargin: ${u.marginPct.toFixed(1)}% (Target: ${companyProfile.targetMargin}%)`; return; }
-      out.textContent = `${d.name} (${d.county}) | Stage: ${st}\nBasis (${u.usingSheet ? "Cost Sheet" : "Ledger"}): ${fmt(u.activeBasis)}\nNet Rev: ${fmt(u.netRev)} | Profit: ${fmt(u.profit)} (${u.marginPct.toFixed(1)}%)\nMax Residual Land: ${fmt(u.residualLand)}`;
-    }
+    function runAgentAudit(k) { const d = activeDeal(), out = document.getElementById("agent-out"); if (!d || !out) return; const u = computeUw(d); if (k === "waterfall") { out.textContent = `${d.name}\nEquity Required: ${fmt(u.equity)}\nLoan (${u.fin.ltc}%): ${fmt(u.loan)}`; return; } if (k === "verdict") { out.textContent = `${d.name}: ${u.verdict.label}\nMargin: ${u.marginPct.toFixed(1)}% | Unlev IRR: ${u.unlevIrr.toFixed(1)}% vs IR ${u.fin.debtIr}%`; return; } out.textContent = `${d.name} (${u.verdict.label})\nBasis: ${fmt(u.activeBasis)} | Tiered Exit: ${fmt(u.exitGross)}\nProfit: ${fmt(u.profit)} (${u.marginPct.toFixed(1)}%)\nResidual Land: ${fmt(u.residualLand)}`; }
 
     function setAltitude(z) { if (gisMap) gisMap.setZoom(z); }
     function renderBufferRings() { if (!gisMap) return; if (bufferLayerGroup) { gisMap.removeLayer(bufferLayerGroup); bufferLayerGroup = null; } if (!lastLatLng || !document.getElementById("lyr-buffers")?.checked) return; bufferLayerGroup = L.layerGroup([L.circle(lastLatLng, { radius: 15.24, color: "#13294b", weight: 1.5, fillOpacity: 0.08 }), L.circle(lastLatLng, { radius: 30.48, color: "#4b9cd3", weight: 1.3, dashArray: "4 4", fillOpacity: 0.05 })]).addTo(gisMap); }
     function syncOverlays() { if (!gisMap || !L.esri) return; [{ k: "parcels", id: "lyr-parcels", o: 0.72 }, { k: "fema", id: "lyr-fema", o: 0.35 }, { k: "nwi", id: "lyr-nwi", o: 0.25 }, { k: "ncdeq", id: "lyr-ncdeq", o: 0.35 }].forEach((c) => { if (document.getElementById(c.id)?.checked) { if (!layers[c.k]) layers[c.k] = L.esri.dynamicMapLayer({ url: OVERLAY_URLS[c.k], opacity: c.o, useCors: true }); if (!gisMap.hasLayer(layers[c.k])) layers[c.k].addTo(gisMap); } else if (layers[c.k] && gisMap.hasLayer(layers[c.k])) gisMap.removeLayer(layers[c.k]); }); }
-    function initGISMap() {
-      if (gisMap || typeof L === "undefined") return;
-      gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(gisMap);
-      syncOverlays();
-      gisMap.on("click", function (e) {
-        if (drawingMode && !boundaryLocked) { drawPoints.push(e.latlng); redrawParcelPolygon(); return; }
-        lastLatLng = e.latlng; renderBufferRings();
-        if (!L.esri) return;
-        L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (err, fc) {
-          if (err || !fc || !fc.features || !fc.features.length) return;
-          const p = fc.features[0].properties || {}, addr = p.sadd || p.siteadd || "Selected NC Parcel", county = (p.cntyname || "").trim(), acres = Number(p.gisacres || p.acres || 0);
-          document.getElementById("d-name").value = addr;
-          if (county && COUNTY_TO_TERRITORY[county.toLowerCase()]) { document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()]; populateCountySelect(county.charAt(0).toUpperCase() + county.slice(1).toLowerCase()); }
-          if (acres > 0) { document.getElementById("d-acres").value = acres.toFixed(2); updateAutoYield(); }
-          if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(e.latlng).addTo(gisMap).bindPopup(`<strong>${addr}</strong>`).openPopup();
-        });
-      });
-    }
+    function initGISMap() { if (gisMap || typeof L === "undefined") return; gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(gisMap); syncOverlays(); gisMap.on("click", function (e) { if (drawingMode && !boundaryLocked) { drawPoints.push(e.latlng); redrawParcelPolygon(); return; } lastLatLng = e.latlng; renderBufferRings(); if (!L.esri) return; L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (err, fc) { if (err || !fc || !fc.features || !fc.features.length) return; const p = fc.features[0].properties || {}, addr = p.sadd || p.siteadd || "Selected NC Parcel", county = (p.cntyname || "").trim(), acres = Number(p.gisacres || p.acres || 0); document.getElementById("d-name").value = addr; if (county && COUNTY_TO_TERRITORY[county.toLowerCase()]) { document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()]; populateCountySelect(county.charAt(0).toUpperCase() + county.slice(1).toLowerCase()); } if (acres > 0) { document.getElementById("d-acres").value = acres.toFixed(2); updateAutoYield(); } if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(e.latlng).addTo(gisMap).bindPopup(`<strong>${addr}</strong>`).openPopup(); }); }); }
     function updateAutoYield() { const g = Math.max(0, Number(document.getElementById("d-acres").value) || 0), r = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0)), m = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1); const net = g * (1 - r / 100), lots = Math.floor(net / m); document.getElementById("calc-net-acres").textContent = net.toFixed(2) + " ac"; document.getElementById("calc-auto-lots").textContent = lots > 0 ? `${lots} lots` : "1 lot (min)"; if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = lots > 0 ? lots : 1; }
     async function parsePropertySearch() { const raw = document.getElementById("p-search").value.trim(); if (!raw) return; document.getElementById("d-name").value = raw; try { const hits = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw + ", NC")}`)).json(); if (hits && hits[0] && gisMap) { const ll = [Number(hits[0].lat), Number(hits[0].lon)]; lastLatLng = ll; gisMap.setView(ll, 16); if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(ll).addTo(gisMap).bindPopup(`<strong>${raw}</strong>`).openPopup(); renderBufferRings(); } } catch (_) {} }
     function openExternalMap(w) { const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC"); window.open(w === "deeds" ? "https://www.nconemap.gov/" : w === "fema" ? "https://msc.fema.gov/portal/home" : `https://www.google.com/maps/search/?api=1&query=${q}`, "_blank", "noopener"); }
 
-    function applyRoleUI() { const isSub = effectiveRole() === "subcontractor"; document.getElementById("role-pill").textContent = effectiveRole().toUpperCase(); document.getElementById("sub-banner").classList.toggle("hidden", !isSub); document.getElementById("context-bar").classList.toggle("hidden", isSub); document.getElementById("uw-card").classList.toggle("hidden", isSub); document.getElementById("case-tabs").classList.toggle("hidden", isSub); document.querySelectorAll("#topnav button").forEach((b) => b.classList.toggle("hidden", isSub && b.dataset.view !== "desk" && b.dataset.view !== "costs")); const init = location.hash.replace("#/", ""); setView(["scout", "desk", "costs", "capital", "org"].includes(init) ? init : (isSub ? "desk" : "scout")); renderTable(); updateGlobalStageUI(); }
+    function applyRoleUI() { const isSub = effectiveRole() === "subcontractor"; document.getElementById("role-pill").textContent = effectiveRole().toUpperCase(); document.getElementById("sub-banner").classList.toggle("hidden", !isSub); document.getElementById("context-bar").classList.toggle("hidden", isSub); document.getElementById("uw-card").classList.toggle("hidden", isSub); document.getElementById("case-tabs").classList.toggle("hidden", isSub); document.querySelectorAll("#topnav button").forEach((b) => b.classList.toggle("hidden", isSub && b.dataset.view !== "desk" && b.dataset.view !== "costs")); const init = location.hash.replace("#/", ""); setView(["scout", "desk", "costs", "capital", "report", "org"].includes(init) ? init : (isSub ? "desk" : "scout")); renderTable(); updateGlobalStageUI(); }
     async function renderSession(s) { if (!s) { renderLoggedOut(); return; } showAuthError(""); currentUserEmail = s.user.email || ""; currentUserId = s.user.id || ""; document.getElementById("auth-view").classList.add("hidden"); document.getElementById("app-view").classList.remove("hidden"); document.getElementById("user-bar").classList.remove("hidden"); document.getElementById("topnav").classList.remove("hidden"); document.getElementById("user-email").textContent = currentUserEmail; try { const { data } = await sb.from("workspace_members").select("role").eq("user_id", s.user.id).limit(1); userRole = (data && data[0] && data[0].role) ? data[0].role : "admin"; } catch (_) { userRole = "admin"; } applyRoleUI(); await loadDeals(); }
     async function checkSession() { const c = initSupabase(); if (!c) return; const { data: { session } } = await c.auth.getSession(); await renderSession(session); }
     async function signIn(e) { if (e) e.preventDefault(); showAuthError(""); const c = initSupabase(); if (!c) return; const b = document.getElementById("login-btn"); b.disabled = true; try { const { data, error } = await c.auth.signInWithPassword({ email: document.getElementById("email").value.trim(), password: document.getElementById("password").value }); if (error) { showAuthError(error.message); return; } await renderSession(data.session); } finally { b.disabled = false; } }
@@ -1015,28 +983,26 @@
         const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
         if (error) { st.textContent = error.message; return; }
         currentDeals = data || []; if (currentDeals.length) activeWorkspaceId = currentDeals[0].workspace_id;
-        stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); fundingDrawsByProject = loadObj("draws"); gatesByProject = loadObj("gates"); tasksByProject = loadObj("tasks"); closeDatesByProject = loadObj("close_dates"); compsByProject = loadObj("comps"); rollupIncludeByProject = loadObj("rollup_inc");
+        stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); fundingDrawsByProject = loadObj("draws"); gatesByProject = loadObj("gates"); tasksByProject = loadObj("tasks"); closeDatesByProject = loadObj("close_dates"); compsByProject = loadObj("comps"); financeByProject = loadObj("finance"); waterfallByProject = loadObj("waterfall"); rollupIncludeByProject = loadObj("rollup_inc");
         const cb = loadObj("county_baselines"); if (Object.keys(cb).length) countyBaselines = cb;
         const cp = loadObj("company_profile"); if (cp && cp.name) companyProfile = cp;
         applyCompanyBranding(); populateTerritorySelect(); st.textContent = `${currentDeals.length} deal(s)`;
         document.getElementById("global-deal").innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county}, ${d.lots} lots)</option>`).join("");
-        updateGlobalStageUI(); resetAssumptionsToDeal(); renderTable(); renderUnderwriting(); renderFundingStack(); renderEstimates(); renderGates(); renderTasks(); renderEarnings(); renderCountyBaselines(); await loadNotes();
+        resetAssumptionsToDeal(); renderUnderwriting(); renderTable(); renderFundingStack(); renderWaterfall(); renderEstimates(); renderGates(); renderTasks(); renderEarnings(); renderCountyBaselines(); renderProviders(); renderReport(); updateGlobalStageUI(); await loadNotes();
       } catch (err) { st.textContent = err.message; }
     }
-    async function loadNotes() { const d = activeDeal(), tbody = document.getElementById("notes-body"); if (!d || !tbody) return; const { data } = await sb.from("project_notes").select("*").eq("project_id", d.project_id).order("created_at", { ascending: false }).limit(40); currentNotes = data || []; tbody.innerHTML = currentNotes.length ? currentNotes.map((n) => `<tr><td>${n.note_type}</td><td>${n.note_text}</td><td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td><td><button class="small" type="button" onclick="deleteNote('${n.id}')">X</button></td></tr>`).join("") : `<tr><td colspan="4" style="color:var(--muted);">No notes for this deal.</td></tr>`; }
+    async function loadNotes() { const d = activeDeal(), tbody = document.getElementById("notes-body"); if (!d || !tbody) return; const { data } = await sb.from("project_notes").select("*").eq("project_id", d.project_id).order("created_at", { ascending: false }).limit(40); currentNotes = data || []; tbody.innerHTML = currentNotes.length ? currentNotes.map((n) => `<tr><td>${n.note_type}</td><td>${n.note_text}</td><td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td><td><button class="small" type="button" onclick="deleteNote('${n.id}')">X</button></td></tr>`).join("") : `<tr><td colspan="4" style="color:var(--muted);">No notes.</td></tr>`; }
     async function deleteNote(id) { await sb.from("project_notes").delete().eq("id", id); await loadNotes(); }
-    async function renameDeal(pid, oldName) { const n = prompt("Rename property:", oldName || ""); if (n && n.trim()) { await sb.from("projects").update({ name: n.trim() }).eq("id", pid); await loadDeals(); } }
     async function toggleLockDeal(pid, cur) { await sb.from("projects").update({ is_locked: !cur }).eq("id", pid); await loadDeals(); }
 
-    function exportSnapshot() { const b = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), company_profile: companyProfile, county_baselines: countyBaselines, stages: stagesByProject, gates: gatesByProject, tasks: tasksByProject, comps: compsByProject, close_dates: closeDatesByProject, rollup_inc: rollupIncludeByProject, cost_sheet: costSheetByProject, estimates: estimatesByProject, funding_draws: fundingDrawsByProject }, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `kiger-land-os-v5-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(u); }
-    async function importSnapshot(ev) { const f = ev.target.files?.[0]; if (!f) return; const p = JSON.parse(await f.text()); if (p.company_profile) { companyProfile = p.company_profile; saveObj("company_profile", companyProfile); } if (p.county_baselines) { countyBaselines = p.county_baselines; saveObj("county_baselines", countyBaselines); } if (p.stages) { stagesByProject = p.stages; saveObj("stages", stagesByProject); } if (p.gates) { gatesByProject = p.gates; saveObj("gates", gatesByProject); } if (p.tasks) { tasksByProject = p.tasks; saveObj("tasks", tasksByProject); } if (p.comps) { compsByProject = p.comps; saveObj("comps", compsByProject); } if (p.close_dates) { closeDatesByProject = p.close_dates; saveObj("close_dates", closeDatesByProject); } if (p.rollup_inc) { rollupIncludeByProject = p.rollup_inc; saveObj("rollup_inc", rollupIncludeByProject); } if (p.cost_sheet) { costSheetByProject = p.cost_sheet; saveObj("cost_sheet", costSheetByProject); } if (p.estimates) { estimatesByProject = p.estimates; saveObj("estimates", estimatesByProject); } if (p.funding_draws) { fundingDrawsByProject = p.funding_draws; saveObj("draws", fundingDrawsByProject); } await loadDeals(); ev.target.value = ""; }
+    function exportSnapshot() { const b = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), company_profile: companyProfile, county_baselines: countyBaselines, stages: stagesByProject, gates: gatesByProject, tasks: tasksByProject, comps: compsByProject, finance: financeByProject, waterfall: waterfallByProject, close_dates: closeDatesByProject, rollup_inc: rollupIncludeByProject, cost_sheet: costSheetByProject, estimates: estimatesByProject, funding_draws: fundingDrawsByProject }, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `kiger-land-os-v6-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(u); }
+    async function importSnapshot(ev) { const f = ev.target.files?.[0]; if (!f) return; const p = JSON.parse(await f.text()); Object.entries({ company_profile: "company_profile", county_baselines: "county_baselines", stages: "stages", gates: "gates", tasks: "tasks", comps: "comps", finance: "finance", waterfall: "waterfall", close_dates: "close_dates", rollup_inc: "rollup_inc", cost_sheet: "cost_sheet", estimates: "estimates", funding_draws: "draws" }).forEach(([k, sk]) => { if (p[k]) saveObj(sk, p[k]); }); await loadDeals(); ev.target.value = ""; }
 
     document.getElementById("login-form").addEventListener("submit", signIn);
     document.getElementById("view-as").addEventListener("change", (e) => { previewRole = e.target.value; applyRoleUI(); });
     ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => document.getElementById(id).addEventListener("change", syncOverlays));
     ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => { document.getElementById(id).addEventListener("input", updateAutoYield); document.getElementById(id).addEventListener("change", updateAutoYield); });
     document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.addEventListener("click", () => { document.querySelectorAll(".tab-btn[data-case]").forEach((x) => x.classList.remove("active")); b.classList.add("active"); activeCase = b.dataset.case; renderTable(); }));
-    document.getElementById("agent-form").addEventListener("submit", (e) => { e.preventDefault(); runAgentAudit("query", document.getElementById("agent-input").value); });
     document.getElementById("company-form").addEventListener("submit", (e) => { e.preventDefault(); companyProfile = { name: document.getElementById("cp-name").value.trim(), license: document.getElementById("cp-license").value.trim(), region: document.getElementById("cp-region").value.trim(), minAc: Number(document.getElementById("cp-min-ac").value) || 0, maxAc: Number(document.getElementById("cp-max-ac").value) || 999, targetMargin: Number(document.getElementById("cp-margin").value) || 18, minDscr: Number(document.getElementById("cp-dscr").value) || 1.25 }; saveObj("company_profile", companyProfile); applyCompanyBranding(); renderTable(); renderUnderwriting(); document.getElementById("cp-status").textContent = "Saved!"; });
     document.getElementById("task-form").addEventListener("submit", (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; tasksByProject[d.project_id] = [{ title: document.getElementById("t-title").value.trim(), owner: document.getElementById("t-owner").value, due: document.getElementById("t-due").value, done: false }, ...(tasksByProject[d.project_id] || [])]; saveObj("tasks", tasksByProject); e.target.reset(); renderTasks(); });
     document.getElementById("estimate-form").addEventListener("submit", (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; const f = document.getElementById("est-file").files?.[0]; estimatesByProject[d.project_id] = [{ vendor: document.getElementById("est-vendor").value.trim(), cat: document.getElementById("est-cat").value, amount: Number(document.getElementById("est-amount").value) || 0, fileName: f ? f.name : "Manual quote" }, ...(estimatesByProject[d.project_id] || [])]; saveObj("estimates", estimatesByProject); e.target.reset(); document.getElementById("est-status").textContent = "Attached!"; renderEstimates(); });
