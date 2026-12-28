@@ -25,7 +25,7 @@
       --red: #b91c1c;
       --red-bg: #fee2e2;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: #111827; }
     header {
       background: var(--navy); color: #fff; padding: 14px 24px;
@@ -49,8 +49,8 @@
       background: #f8fafc; border: 1px solid var(--border); color: var(--slate); font-size: 12px;
     }
     .layer-bar {
-      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
-      margin-top: 12px; padding: 10px 12px; background: #f8fafc;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      margin-top: 10px; padding: 10px 12px; background: #f8fafc;
       border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px;
     }
     .layer-check { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 600; color: var(--slate); cursor: pointer; }
@@ -72,7 +72,7 @@
     .tab-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
     .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th, td { text-align: left; padding: 10px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { background: #f8fafc; font-weight: 600; color: var(--slate); white-space: nowrap; font-size: 12px; }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .total-col { background: #f8fafc; font-weight: 700; color: var(--navy); }
@@ -93,7 +93,7 @@
       align-items: center; justify-content: space-between; font-size: 13px;
     }
     .yield-metric strong { color: var(--navy); font-size: 15px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 12px; }
     .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
     .kpi span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
     .kpi strong { font-size: 16px; color: var(--navy); font-variant-numeric: tabular-nums; }
@@ -110,7 +110,21 @@
       background: #eff6ff; color: var(--navy); border: 1px solid #bfdbfe;
       border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    footer { max-width: 1280px; margin: 0 auto 28px; padding: 0 20px; color: var(--muted); font-size: 12px; }
+    .brief-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 12.5px; white-space: pre-wrap; margin-top: 10px;
+    }
+    .agent-fab {
+      position: fixed; right: 20px; bottom: 20px; z-index: 999;
+      background: var(--navy); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 999px; padding: 11px 16px; font-weight: 600; box-shadow: 0 6px 18px rgba(19,41,75,0.25);
+    }
+    .agent-drawer {
+      position: fixed; right: 20px; bottom: 72px; width: 350px; max-width: calc(100vw - 32px);
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.16); padding: 16px; z-index: 999;
+    }
+    footer { max-width: 1280px; margin: 0 auto 36px; padding: 0 20px; color: var(--muted); font-size: 12px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -146,10 +160,13 @@
 
       <div id="search-card" class="card">
         <div class="card-header" style="margin-bottom:6px;">
-          <h2>Parcel GIS</h2>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="secondary small" onclick="openExternalMap('gmaps')">Google Maps</button>
-            <button type="button" class="secondary small" onclick="openExternalMap('onemap')">NC OneMap</button>
+          <h2>3-Altitude Parcel GIS</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="secondary small" onclick="setAltitude(9)">45k Triad</button>
+            <button type="button" class="secondary small" onclick="setAltitude(13)">5k Corridor</button>
+            <button type="button" class="secondary small" onclick="setAltitude(17)">500ft Parcel</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('street')">Street View</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('deeds')">NC Deeds</button>
             <button type="button" class="secondary small" onclick="openExternalMap('fema')">FEMA MSC</button>
           </div>
         </div>
@@ -164,6 +181,7 @@
           <label class="layer-check"><input id="lyr-fema" type="checkbox" /> FEMA Flood</label>
           <label class="layer-check"><input id="lyr-nwi" type="checkbox" /> NWI Wetlands</label>
           <label class="layer-check"><input id="lyr-ncdeq" type="checkbox" /> NCDEQ Waters</label>
+          <label class="layer-check"><input id="lyr-ssurgo" type="checkbox" onchange="renderSiteDesigner()" /> SSURGO Soil Flag</label>
           <button type="button" class="secondary small" onclick="clearOverlays()">Clear Overlays</button>
           <span id="layer-status" style="color:var(--muted);margin-left:auto;">Parcels active</span>
         </div>
@@ -177,10 +195,10 @@
       <div id="uw-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Residual Land &amp; HBU Gate</h2>
-          <select id="uw-deal" style="width:auto;min-width:260px;" onchange="renderUnderwriting()"></select>
+          <select id="uw-deal" style="width:auto;min-width:260px;" onchange="syncAllDealSelectors(this.value)"></select>
         </div>
         <div class="form-grid">
-          <label>Finished Lot Price ($) <input id="uw-lot-price" type="number" step="1000" value="85000" oninput="renderUnderwriting()" /></label>
+          <label>Lot Comp Price ($) <input id="uw-lot-price" type="number" step="1000" value="85000" oninput="renderUnderwriting()" /></label>
           <label>Selling Friction (%) <input id="uw-friction" type="number" step="0.5" value="7" oninput="renderUnderwriting()" /></label>
           <label>Debt IR (%) <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="renderUnderwriting()" /></label>
           <label>Hold Months <input id="uw-hold" type="number" min="1" value="12" oninput="renderUnderwriting()" /></label>
@@ -202,7 +220,11 @@
             <h2>Pipeline</h2>
             <div id="status" class="status" style="color:var(--muted);font-weight:500;">Loading...</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label style="flex-direction:row;align-items:center;gap:6px;margin:0;font-size:12px;">
+              <input id="offmarket-only" type="checkbox" style="width:auto;" onchange="renderTable()" />
+              Off-Market Flag (10-30ac)
+            </label>
             <button class="secondary small" type="button" onclick="exportSnapshot()">Export JSON</button>
             <button class="secondary small" type="button" onclick="document.getElementById('import-file').click()">Import JSON</button>
             <input id="import-file" type="file" accept="application/json" class="hidden" onchange="importSnapshot(event)" />
@@ -225,10 +247,35 @@
         </div>
       </div>
 
+      <!-- Dual-Mode Site Designer & NC 15A NCAC 18E Septic / County Cap Audit -->
+      <div id="designer-card" class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Site Designer &amp; County Rule Audit</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="tab-btn active" id="mode-auto" onclick="setDesignerMode('auto')">Auto-Optimize</button>
+            <button type="button" class="tab-btn" id="mode-manual" onclick="setDesignerMode('manual')">Manual Sandbox</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Road LF <input id="sd-road-lf" type="number" value="420" oninput="renderSiteDesigner()" /></label>
+          <label>Slope % <input id="sd-slope" type="number" step="0.5" value="6" oninput="renderSiteDesigner()" /></label>
+          <label>Culverts <input id="sd-culverts" type="number" min="0" value="1" oninput="renderSiteDesigner()" /></label>
+          <label>Minor Sub Cap <input id="sd-minor-cap" type="number" min="1" value="5" oninput="renderSiteDesigner()" /></label>
+          <label>Diesel Index % <input id="sd-diesel" type="number" step="1" value="0" oninput="renderSiteDesigner()" /></label>
+          <label>Well-Septic Buffer (ft) <input id="sd-buffer" type="number" value="50" oninput="renderSiteDesigner()" /></label>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Road / ROW Cost</span><strong id="sd-road-cost">$0</strong></div>
+          <div class="kpi"><span>Septic Primary + 100% Rep</span><strong id="sd-septic-zones">0 zones</strong></div>
+          <div class="kpi"><span>Subdivision Trigger</span><strong id="sd-trigger">Minor</strong></div>
+          <div class="kpi"><span>Slope / Perc Gate</span><strong id="sd-gate">Clear</strong></div>
+        </div>
+      </div>
+
       <div id="stack-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Funding Stack &amp; Draws</h2>
-          <select id="fs-deal" style="width:auto;min-width:260px;" onchange="renderFundingStack()"></select>
+          <select id="fs-deal" style="width:auto;min-width:260px;" onchange="syncAllDealSelectors(this.value)"></select>
         </div>
         <div class="kpi-grid">
           <div class="kpi"><span>Bank / LTC (Owed)</span><strong id="fs-bank">$0</strong></div>
@@ -272,11 +319,34 @@
         </div>
       </div>
 
-      <!-- New Section: Submarket & Deal Intel -->
+      <!-- Poorvu Deal Thesis & Hidden Risk Matrix -->
+      <div id="thesis-card" class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Deal Thesis (Poorvu) &amp; Risk Matrix</h2>
+          <select id="th-deal" style="width:auto;min-width:260px;" onchange="syncAllDealSelectors(this.value)"></select>
+        </div>
+        <div class="form-grid">
+          <label>Property Thesis <input id="th-prop" placeholder="Infill subdivision basis vs. comps" /></label>
+          <label>Capital Markets <input id="th-cap" placeholder="Bank LTC / rate sensitivity" /></label>
+          <label>Players <input id="th-players" placeholder="Seller motivation, builder takeout" /></label>
+          <label>External Env <input id="th-ext" placeholder="FRED / EIA diesel / UDO agenda" /></label>
+        </div>
+        <div class="actions">
+          <button type="button" onclick="saveThesis()">Save Thesis</button>
+          <span id="th-status" class="status"></span>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px;">
+          <table>
+            <thead><tr><th>Risk</th><th>Severity</th><th class="num">Exposure</th><th>Mitigation</th></tr></thead>
+            <tbody id="risk-body"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div id="intel-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Submarket &amp; Deal Intel</h2>
-          <select id="in-deal" style="width:auto;min-width:260px;" onchange="renderIntel()"></select>
+          <select id="in-deal" style="width:auto;min-width:260px;" onchange="syncAllDealSelectors(this.value)"></select>
         </div>
         <form id="intel-form">
           <div class="form-grid">
@@ -289,13 +359,13 @@
             </label>
             <label>Exit Velocity
               <select id="in-velocity">
-                <option value="fast">Fast (&lt; 6 mo)</option>
-                <option value="normal" selected>Normal (6 to 12 mo)</option>
-                <option value="slow">Slow (12+ mo)</option>
+                <option value="fast">Fast (&lt;6m)</option>
+                <option value="normal" selected>Normal (6-12m)</option>
+                <option value="slow">Slow (12m+)</option>
               </select>
             </label>
             <label style="grid-column: span 2;">Demand Catalyst / Corridor
-              <input id="in-catalyst" placeholder="e.g. I-40 / I-74 access, Toyota Battery NC spillover" />
+              <input id="in-catalyst" placeholder="I-40 / I-74 access, Toyota Battery NC spillover" />
             </label>
             <label style="grid-column: 1 / -1;">Intel Summary
               <textarea id="in-notes" rows="2" placeholder="School district, county EHS turnaround, utility tie-in distance..."></textarea>
@@ -308,17 +378,32 @@
         </form>
       </div>
 
+      <!-- Role-Scoped Deal-Room Brief Generator -->
+      <div id="brief-card" class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Curated Deal-Room Brief</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="br-role" style="width:auto;" onchange="renderBrief()">
+              <option value="developer">1. Developer (John)</option>
+              <option value="field">2. Field / GC (Mason)</option>
+              <option value="lender">3. Lender (LTC)</option>
+              <option value="lp">4. LP Equity</option>
+              <option value="sub">5. Subcontractor</option>
+            </select>
+            <button type="button" class="secondary small" onclick="copyBrief()">Copy Brief</button>
+          </div>
+        </div>
+        <div id="brief-out" class="brief-box"></div>
+      </div>
+
       <div id="notes-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Site Notes &amp; Bids</h2>
           <button class="secondary small" type="button" onclick="loadNotes()">Refresh</button>
         </div>
-
         <form id="note-form" style="margin-bottom:14px;">
           <div class="form-grid">
-            <label style="grid-column: span 2;">Property
-              <select id="n-project" required></select>
-            </label>
+            <label style="grid-column: span 2;">Property <select id="n-project" required></select></label>
             <label>Type
               <select id="n-type" required>
                 <option value="site_note">Site Note</option>
@@ -327,31 +412,17 @@
                 <option value="issue">Flag</option>
               </select>
             </label>
-            <label>Bid ($)
-              <input id="n-bid" type="number" step="1" />
-            </label>
-            <label style="grid-column: 1 / -1;">Note
-              <input id="n-text" required />
-            </label>
+            <label>Bid ($) <input id="n-bid" type="number" step="1" /></label>
+            <label style="grid-column: 1 / -1;">Note <input id="n-text" required /></label>
           </div>
           <div class="actions">
             <button type="submit">Post Note</button>
             <span id="note-status" class="status"></span>
           </div>
         </form>
-
         <div style="overflow-x:auto;">
           <table>
-            <thead>
-              <tr>
-                <th>Property</th>
-                <th>Type</th>
-                <th>Note</th>
-                <th class="num">Bid</th>
-                <th>Author</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Property</th><th>Type</th><th>Note</th><th class="num">Bid</th><th>Author</th><th>Action</th></tr></thead>
             <tbody id="notes-body"></tbody>
           </table>
         </div>
@@ -363,12 +434,8 @@
           <form id="deal-form">
             <div class="form-grid">
               <label style="grid-column: span 2;">Address / Name <input id="d-name" required /></label>
-              <label>Territory
-                <select id="d-territory" onchange="populateCountySelect()"></select>
-              </label>
-              <label>County
-                <select id="d-county" required></select>
-              </label>
+              <label>Territory <select id="d-territory" onchange="populateCountySelect()"></select></label>
+              <label>County <select id="d-county" required></select></label>
               <label>Year <input id="d-year" type="number" value="2026" required /></label>
               <label>Source
                 <select id="d-source" required>
@@ -387,16 +454,13 @@
               <label>Debt IR % <input id="d-ir" type="number" step="0.01" value="7.5" required /></label>
               <label>Hold Months <input id="d-hold" type="number" value="12" required /></label>
             </div>
-
             <div class="yield-box">
               <div class="yield-metric">Net: <strong id="calc-net-acres">5.12 ac</strong></div>
               <div class="yield-metric">Auto Yield: <strong id="calc-auto-lots">5 lots</strong></div>
               <label style="flex-direction:row;align-items:center;gap:6px;margin:0;">
-                <input id="use-auto-lots" type="checkbox" checked style="width:auto;" />
-                Auto Yield
+                <input id="use-auto-lots" type="checkbox" checked style="width:auto;" /> Auto Yield
               </label>
             </div>
-
             <div class="actions">
               <button type="submit">Add Deal</button>
               <button type="button" class="secondary small" onclick="toggleFavoriteCounty()">Star County</button>
@@ -410,9 +474,7 @@
           <h2 style="margin:0 0 12px;">Quote Override</h2>
           <form id="quote-form">
             <div class="form-grid">
-              <label style="grid-column: span 2;">Unlocked Project
-                <select id="q-project" required></select>
-              </label>
+              <label style="grid-column: span 2;">Unlocked Project <select id="q-project" required></select></label>
               <label>Category
                 <select id="q-category" required>
                   <option value="land">Land</option>
@@ -432,9 +494,7 @@
       </div>
 
       <div id="org-card" class="card">
-        <div class="card-header" style="margin-bottom:10px;">
-          <h2>Org Defaults &amp; Favorites</h2>
-        </div>
+        <div class="card-header" style="margin-bottom:10px;"><h2>Org Defaults &amp; Favorites</h2></div>
         <form id="org-form">
           <div class="form-grid">
             <label>Conservative Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
@@ -452,7 +512,21 @@
     </div>
   </main>
 
-  <footer>NC 100-County Territories | Parcels: NC OneMap | Flood: FEMA NFHL | Wetlands: NWI | Waters: NCDEQ</footer>
+  <button type="button" class="agent-fab" onclick="toggleAgentDrawer()">RE Agent</button>
+  <div id="agent-drawer" class="agent-drawer hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>Kiger Land Agent</strong>
+      <button type="button" class="small" onclick="toggleAgentDrawer()">Close</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="small" onclick="runAgentPreset('stress')">Stress +15% Hard</button>
+      <button type="button" class="small" onclick="runAgentPreset('reset')">Reset Defaults</button>
+      <button type="button" class="small" onclick="copyBrief()">Copy Brief</button>
+    </div>
+    <div id="agent-out" class="brief-box" style="margin-top:0;">Ready. Select a parcel to audit HBU, leverage, and septic exposure.</div>
+  </div>
+
+  <footer>Tax: NC County GIS | Fuel: EIA | Parcels: NC OneMap | Flood: FEMA NFHL | Wetlands: NWI | Waters: NCDEQ | Desktop Est. Only</footer>
 
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
@@ -479,40 +553,18 @@
     Object.entries(NC_TERRITORIES).forEach(([terr, list]) => list.forEach((c) => { COUNTY_TO_TERRITORY[c.toLowerCase()] = terr; }));
 
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
-    let fundingDrawsByProject = {};
-    let intelByProject = {};
+    let fundingDrawsByProject = {}, intelByProject = {}, thesisByProject = {};
+    let designerMode = "auto";
 
-    function favStorageKey() { return `kls_fav_counties_${activeWorkspaceId || "default"}`; }
-    function drawsStorageKey() { return `kls_draws_${activeWorkspaceId || "default"}`; }
-    function intelStorageKey() { return `kls_intel_${activeWorkspaceId || "default"}`; }
+    const keyFor = (prefix) => `kls_${prefix}_${activeWorkspaceId || "default"}`;
+    const loadObj = (prefix) => { try { return JSON.parse(localStorage.getItem(keyFor(prefix)) || "{}"); } catch (_) { return {}; } };
+    const saveObj = (prefix, obj) => { try { localStorage.setItem(keyFor(prefix), JSON.stringify(obj)); } catch (_) {} };
 
     function loadFavoriteCountiesLocal() {
       try {
-        const raw = localStorage.getItem(favStorageKey());
-        if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr) && arr.length) favoriteCounties = arr; }
+        const arr = JSON.parse(localStorage.getItem(keyFor("fav_counties")) || "null");
+        if (Array.isArray(arr) && arr.length) favoriteCounties = arr;
       } catch (_) {}
-    }
-
-    function loadDrawsLocal() {
-      try {
-        const raw = localStorage.getItem(drawsStorageKey());
-        if (raw) { const obj = JSON.parse(raw); if (obj && typeof obj === "object") fundingDrawsByProject = obj; }
-      } catch (_) {}
-    }
-
-    function saveDrawsLocal() {
-      try { localStorage.setItem(drawsStorageKey(), JSON.stringify(fundingDrawsByProject)); } catch (_) {}
-    }
-
-    function loadIntelLocal() {
-      try {
-        const raw = localStorage.getItem(intelStorageKey());
-        if (raw) { const obj = JSON.parse(raw); if (obj && typeof obj === "object") intelByProject = obj; }
-      } catch (_) {}
-    }
-
-    function saveIntelLocal() {
-      try { localStorage.setItem(intelStorageKey(), JSON.stringify(intelByProject)); } catch (_) {}
     }
 
     function renderFavoriteChips() {
@@ -536,7 +588,7 @@
       } else {
         favoriteCounties = [...favoriteCounties, county];
       }
-      try { localStorage.setItem(favStorageKey(), JSON.stringify(favoriteCounties)); } catch (_) {}
+      try { localStorage.setItem(keyFor("fav_counties"), JSON.stringify(favoriteCounties)); } catch (_) {}
       if (sb && activeWorkspaceId) {
         await sb.from("org_settings").update({ favorite_counties: favoriteCounties }).eq("workspace_id", activeWorkspaceId);
       }
@@ -561,11 +613,7 @@
       renderFavoriteChips();
     }
 
-    function showAuthError(msg) {
-      const el = document.getElementById("auth-error");
-      if (el) el.textContent = msg || "";
-    }
-
+    function showAuthError(msg) { const el = document.getElementById("auth-error"); if (el) el.textContent = msg || ""; }
     window.addEventListener("error", (ev) => {
       const msg = ev && ev.message ? ev.message : "";
       if (msg.includes("message port") || msg.includes("FrameDoesNotExist")) return;
@@ -610,13 +658,145 @@
       };
     }
 
-    function fillIntelSelect() {
-      const sel = document.getElementById("in-deal");
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
-      if (prev && currentDeals.some((d) => d.project_id === prev)) sel.value = prev;
+    function syncAllDealSelectors(pid) {
+      if (!pid) return;
+      ["uw-deal", "fs-deal", "in-deal", "th-deal"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && el.value !== pid) el.value = pid;
+      });
+      renderUnderwriting();
+      renderFundingStack();
       renderIntel();
+      renderThesis();
+      renderSiteDesigner();
+      renderBrief();
+    }
+
+    function activeDeal() {
+      const pid = document.getElementById("uw-deal")?.value;
+      return currentDeals.find((d) => d.project_id === pid) || currentDeals[0] || null;
+    }
+
+    function setDesignerMode(mode) {
+      designerMode = mode;
+      document.getElementById("mode-auto").classList.toggle("active", mode === "auto");
+      document.getElementById("mode-manual").classList.toggle("active", mode === "manual");
+      renderSiteDesigner();
+    }
+
+    function renderSiteDesigner() {
+      const d = activeDeal();
+      if (!d) return;
+      const roadLf = Math.max(0, Number(document.getElementById("sd-road-lf").value) || 0);
+      const slope = Number(document.getElementById("sd-slope").value) || 0;
+      const culverts = Math.max(0, Number(document.getElementById("sd-culverts").value) || 0);
+      const minorCap = Math.max(1, Number(document.getElementById("sd-minor-cap").value) || 5);
+      const dieselPct = Number(document.getElementById("sd-diesel").value) || 0;
+      const bufferFt = Number(document.getElementById("sd-buffer").value) || 50;
+      const ssurgoFlag = document.getElementById("lyr-ssurgo")?.checked;
+
+      const mult = (designerMode === "auto" ? 0.92 : 1.0) * (1 + dieselPct / 100);
+      const roadCost = (roadLf * 115 + culverts * 8500) * mult;
+      const lots = Math.max(1, Number(d.lots) || 1);
+      const trigger = lots > minorCap ? "Major Subdiv" : "Minor Subdiv";
+      const slopeWarn = slope > 12 ? "Slope >12%" : (bufferFt < 50 ? "Buffer <50ft" : (ssurgoFlag ? "SSURGO Audit" : "Clear"));
+
+      document.getElementById("sd-road-cost").textContent = fmt(roadCost);
+      document.getElementById("sd-septic-zones").textContent = `${lots} Primary + ${lots} Rep`;
+      document.getElementById("sd-trigger").textContent = trigger;
+      document.getElementById("sd-gate").textContent = slopeWarn;
+    }
+
+    function renderThesis() {
+      const d = activeDeal();
+      if (!d) return;
+      const rec = thesisByProject[d.project_id] || {};
+      document.getElementById("th-prop").value = rec.prop || "";
+      document.getElementById("th-cap").value = rec.cap || "";
+      document.getElementById("th-players").value = rec.players || "";
+      document.getElementById("th-ext").value = rec.ext || "";
+      document.getElementById("th-status").textContent = "";
+
+      const c = calcCases(d);
+      const lots = Math.max(1, Number(d.lots) || 1);
+      const risks = [
+        ["Perc / Rock Shelf (18E)", "High", Math.round(c.base.hard * 0.15), "Option period + licensed soil scientist auger"],
+        ["Minor/Major Sub Cap", lots > 5 ? "Med" : "Low", lots > 5 ? 45000 : 0, "Confirm county/ETJ road & stormwater rules"],
+        ["Diesel / Grading Escalation", "Med", Math.round(c.base.hard * 0.1), "Index bids + forward escalation buffer"]
+      ];
+      document.getElementById("risk-body").innerHTML = risks.map(([r, sev, exp, mit]) => `
+        <tr><td><strong>${r}</strong></td><td><span class="badge ${sev === "High" ? "red" : "amber"}">${sev}</span></td><td class="num">${fmt(exp)}</td><td>${mit}</td></tr>
+      `).join("");
+    }
+
+    function saveThesis() {
+      const d = activeDeal();
+      if (!d) return;
+      thesisByProject[d.project_id] = {
+        prop: document.getElementById("th-prop").value.trim(),
+        cap: document.getElementById("th-cap").value.trim(),
+        players: document.getElementById("th-players").value.trim(),
+        ext: document.getElementById("th-ext").value.trim()
+      };
+      saveObj("thesis", thesisByProject);
+      document.getElementById("th-status").textContent = "Thesis saved!";
+    }
+
+    function renderBrief() {
+      const d = activeDeal();
+      const out = document.getElementById("brief-out");
+      if (!d || !out) return;
+      const role = document.getElementById("br-role")?.value || "developer";
+      const c = calcCases(d);
+      const draws = fundingDrawsByProject[d.project_id] || [];
+      const owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) =>
+        s + Math.max(0, draws.filter((x) => x.bucket === b && x.status === "owed").reduce((a, x) => a + Number(x.amount || 0), 0)
+          - draws.filter((x) => x.bucket === b && x.status === "paid").reduce((a, x) => a + Number(x.amount || 0), 0)), 0);
+      const stamp = "Stamp: Illustrative Concept Only - Not a Survey.";
+
+      if (role === "sub") {
+        out.textContent = `${d.name} (${d.county}) | ${d.acres} ac / ${d.lots} lots | Hard Budget: ${fmt(c.base.hard)} | ${stamp}`;
+      } else if (role === "field") {
+        out.textContent = `${d.name} (${d.county}) | Road LF: ${document.getElementById("sd-road-lf").value} | Slope: ${document.getElementById("sd-slope").value}% | Hard: ${fmt(c.base.hard)} | ${stamp}`;
+      } else if (role === "lender") {
+        out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Owed Stack: ${fmt(owed)} | ${stamp}`;
+      } else if (role === "lp") {
+        out.textContent = `${d.name} (${d.county}) | Base All-In: ${fmt(c.base.allIn)} | Upside All-In: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
+      } else {
+        out.textContent = `${d.name} (${d.county}) | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Upside: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)} | ${stamp}`;
+      }
+    }
+
+    function copyBrief() {
+      const txt = document.getElementById("brief-out")?.textContent || "";
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+    }
+
+    function toggleAgentDrawer() {
+      document.getElementById("agent-drawer").classList.toggle("hidden");
+    }
+
+    function runAgentPreset(kind) {
+      const d = activeDeal();
+      const out = document.getElementById("agent-out");
+      if (!d) return;
+      if (kind === "stress") {
+        document.getElementById("o-down-hard").value = 15;
+        document.getElementById("sd-diesel").value = 10;
+        activeCase = "downside";
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.case === "downside"));
+        renderTable();
+        out.textContent = `Applied +15% Conservative hard cost & +10% diesel index to ${d.name}.`;
+      } else {
+        document.getElementById("sd-diesel").value = 0;
+        document.getElementById("sd-slope").value = 6;
+        renderSiteDesigner();
+        out.textContent = `Reset site designer indices for ${d.name}.`;
+      }
+    }
+
+    function setAltitude(zoom) {
+      if (gisMap) gisMap.setZoom(zoom);
     }
 
     function renderIntel() {
@@ -630,15 +810,6 @@
       document.getElementById("in-status").textContent = "";
     }
 
-    function fillFundingSelect() {
-      const sel = document.getElementById("fs-deal");
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
-      if (prev && currentDeals.some((d) => d.project_id === prev)) sel.value = prev;
-      renderFundingStack();
-    }
-
     function bucketNetOwed(draws, bucket) {
       const owed = draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
       const paid = draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
@@ -646,170 +817,104 @@
     }
 
     function renderFundingStack() {
-      const sel = document.getElementById("fs-deal");
-      const tbody = document.getElementById("fs-body");
+      const sel = document.getElementById("fs-deal"), tbody = document.getElementById("fs-body");
       if (!sel || !tbody || !currentDeals.length) return;
       const d = currentDeals.find((x) => x.project_id === sel.value) || currentDeals[0];
       const draws = fundingDrawsByProject[d.project_id] || [];
-
-      const bank = bucketNetOwed(draws, "bank_ltc");
-      const lp = bucketNetOwed(draws, "lp");
-      const gp = bucketNetOwed(draws, "gp");
-      const carry = bucketNetOwed(draws, "seller_carry");
+      const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry");
       const paidTotal = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
-      const owedTotal = bank + lp + gp + carry;
-
       document.getElementById("fs-bank").textContent = fmt(bank);
       document.getElementById("fs-lp").textContent = fmt(lp);
       document.getElementById("fs-gp").textContent = fmt(gp);
       document.getElementById("fs-carry").textContent = fmt(carry);
       document.getElementById("fs-paid").textContent = fmt(paidTotal);
-      document.getElementById("fs-owed").textContent = fmt(owedTotal);
-
-      if (!draws.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged for this deal yet.</td></tr>`;
-        return;
-      }
-      const bucketNames = { bank_ltc: "Bank / LTC", lp: "LP Equity", gp: "GP Equity", seller_carry: "Seller Carry" };
+      document.getElementById("fs-owed").textContent = fmt(bank + lp + gp + carry);
+      if (!draws.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged.</td></tr>`; return; }
+      const names = { bank_ltc: "Bank / LTC", lp: "LP Equity", gp: "GP Equity", seller_carry: "Seller Carry" };
       tbody.innerHTML = draws.map((row, idx) => `
-        <tr>
-          <td><strong>${bucketNames[row.bucket] || row.bucket}</strong></td>
-          <td><span class="badge ${row.status === "paid" ? "green" : "amber"}">${row.status.toUpperCase()}</span></td>
-          <td class="num">${fmt(row.amount)}</td>
-          <td>${row.memo || "-"}</td>
-          <td><button class="small" type="button" onclick="deleteDraw('${d.project_id}', ${idx})">Delete</button></td>
-        </tr>`).join("");
+        <tr><td><strong>${names[row.bucket] || row.bucket}</strong></td><td><span class="badge ${row.status === "paid" ? "green" : "amber"}">${row.status.toUpperCase()}</span></td><td class="num">${fmt(row.amount)}</td><td>${row.memo || "-"}</td><td><button class="small" type="button" onclick="deleteDraw('${d.project_id}', ${idx})">Delete</button></td></tr>
+      `).join("");
     }
 
     function deleteDraw(projectId, idx) {
       const list = fundingDrawsByProject[projectId] || [];
       list.splice(idx, 1);
       fundingDrawsByProject[projectId] = list;
-      saveDrawsLocal();
+      saveObj("draws", fundingDrawsByProject);
       renderFundingStack();
-    }
-
-    function fillUnderwritingSelect() {
-      const sel = document.getElementById("uw-deal");
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county}, ${d.lots} lots)</option>`).join("");
-      if (prev && currentDeals.some((d) => d.project_id === prev)) sel.value = prev;
-      renderUnderwriting();
+      renderBrief();
     }
 
     function renderUnderwriting() {
-      const sel = document.getElementById("uw-deal");
-      const hbuBox = document.getElementById("hbu-row");
-      if (!sel || !currentDeals.length) return;
-      const d = currentDeals.find((x) => x.project_id === sel.value) || currentDeals[0];
-      const c = calcCases(d);
-      const lots = Math.max(1, Number(d.lots) || 1);
-      const acres = Number(d.acres) || 0;
+      const d = activeDeal(), hbuBox = document.getElementById("hbu-row");
+      if (!d || !hbuBox) return;
+      const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1), acres = Number(d.acres) || 0;
       const lotPrice = Math.max(0, Number(document.getElementById("uw-lot-price").value) || 0);
       const frictionPct = Math.max(0, Number(document.getElementById("uw-friction").value) || 0);
       const debtIr = Math.max(0, Number(document.getElementById("uw-debt-ir").value) || 0);
       const holdMonths = Math.max(1, Number(document.getElementById("uw-hold").value) || 12);
       const targetMargin = Number(d.target_margin_pct || 18);
-
-      const grossRev = lots * lotPrice;
-      const netRev = grossRev * (1 - frictionPct / 100);
-      const netProfit = netRev - c.base.allIn;
-      const marginPct = netRev > 0 ? (netProfit / netRev) * 100 : 0;
-
-      const years = holdMonths / 12;
+      const grossRev = lots * lotPrice, netRev = grossRev * (1 - frictionPct / 100), netProfit = netRev - c.base.allIn;
+      const marginPct = netRev > 0 ? (netProfit / netRev) * 100 : 0, years = holdMonths / 12;
       const unlevIrr = c.base.allIn > 0 ? (Math.pow(Math.max(0.01, netRev / c.base.allIn), 1 / years) - 1) * 100 : 0;
       const equity = Math.max(1, c.base.allIn * 0.35);
       const levIrr = (Math.pow(Math.max(0.01, (equity + netProfit) / equity), 1 / years) - 1) * 100;
       const residualLand = Math.max(0, netRev - c.base.hard - c.base.carrySoft - (netRev * (targetMargin / 100)));
-
       document.getElementById("kpi-gross").textContent = fmt(grossRev);
       document.getElementById("kpi-net").textContent = fmt(netRev);
       document.getElementById("kpi-profit").textContent = fmt(netProfit);
       document.getElementById("kpi-margin").textContent = marginPct.toFixed(1) + "%";
       document.getElementById("kpi-irr").textContent = `${unlevIrr.toFixed(1)}% / ${levIrr.toFixed(1)}%`;
       document.getElementById("kpi-residual").textContent = fmt(residualLand);
-
-      const legalPass = Boolean(d.county);
-      const physPass = acres >= 0.5 && lots >= 1;
       const posLev = unlevIrr > debtIr;
-      const finPass = marginPct >= targetMargin && posLev;
-      const bestExit = lots >= 3 ? "Subdivision" : (acres >= 3 ? "Estate Hold" : "Infill");
-
       const chip = (label, ok) => `<span class="badge ${ok ? "green" : "red"}">${ok ? "PASS" : "FLAG"}: ${label}</span>`;
       hbuBox.innerHTML = [
-        chip("Legal", legalPass),
-        chip("Physical", physPass),
-        chip(`Feasible (${targetMargin}% + Lev)`, finPass),
+        chip("Legal", Boolean(d.county)), chip("Physical", acres >= 0.5 && lots >= 1),
+        chip(`Feasible (${targetMargin}% + Lev)`, marginPct >= targetMargin && posLev),
         `<span class="badge ${posLev ? "blue" : "amber"}">${posLev ? "Positive Leverage" : "Negative Leverage"}</span>`,
-        `<span class="badge blue">HBU: ${bestExit}</span>`
+        `<span class="badge blue">HBU: ${lots >= 3 ? "Subdivision" : (acres >= 3 ? "Estate Hold" : "Infill")}</span>`
       ].join("");
     }
 
     function exportSnapshot() {
       const payload = {
-        exported_at: new Date().toISOString(),
-        workspace_id: activeWorkspaceId,
-        favorite_counties: favoriteCounties,
-        funding_draws: fundingDrawsByProject,
-        submarket_intel: intelByProject,
-        deals: currentDeals,
-        notes: currentNotes
+        exported_at: new Date().toISOString(), workspace_id: activeWorkspaceId,
+        favorite_counties: favoriteCounties, funding_draws: fundingDrawsByProject,
+        submarket_intel: intelByProject, thesis: thesisByProject, deals: currentDeals, notes: currentNotes
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `kiger-land-studio-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      a.href = url; a.download = `kiger-land-studio-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click(); URL.revokeObjectURL(url);
     }
 
     async function importSnapshot(event) {
       const file = event.target.files && event.target.files[0];
       if (!file || !sb) return;
-      const status = document.getElementById("status");
       try {
         const parsed = JSON.parse(await file.text());
-        if (parsed.funding_draws && typeof parsed.funding_draws === "object") {
-          fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws };
-          saveDrawsLocal();
-        }
-        if (parsed.submarket_intel && typeof parsed.submarket_intel === "object") {
-          intelByProject = { ...intelByProject, ...parsed.submarket_intel };
-          saveIntelLocal();
-        }
+        if (parsed.funding_draws) { fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws }; saveObj("draws", fundingDrawsByProject); }
+        if (parsed.submarket_intel) { intelByProject = { ...intelByProject, ...parsed.submarket_intel }; saveObj("intel", intelByProject); }
+        if (parsed.thesis) { thesisByProject = { ...thesisByProject, ...parsed.thesis }; saveObj("thesis", thesisByProject); }
         const deals = Array.isArray(parsed.deals) ? parsed.deals : [];
-        if (!deals.length || !activeWorkspaceId) return;
-        const rows = deals.map((d) => ({
-          workspace_id: activeWorkspaceId,
-          name: d.name,
-          county: d.county || "Forsyth",
-          record_year: Number(cleanYear(d.record_year)) || 2026,
-          is_locked: Boolean(d.is_locked),
-          source_type: "manual",
-          acres: Number(d.acres) || 1,
-          lots: Number(d.lots) || 1,
-          desktop_land_bid: Number(d.base_land_cost) || 100000,
-          desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000,
-          ltc_pct: 65,
-          debt_ir_pct: 7.5,
-          hold_months: 12
-        }));
-        const { error } = await sb.from("projects").insert(rows);
-        status.textContent = error ? "Import error: " + error.message : `Imported ${rows.length} deal(s).`;
-        if (!error) await loadDeals();
-      } catch (_) {
-        status.textContent = "Invalid JSON file.";
+        if (deals.length && activeWorkspaceId) {
+          await sb.from("projects").insert(deals.map((d) => ({
+            workspace_id: activeWorkspaceId, name: d.name, county: d.county || "Forsyth",
+            record_year: Number(cleanYear(d.record_year)) || 2026, is_locked: Boolean(d.is_locked),
+            source_type: "manual", acres: Number(d.acres) || 1, lots: Number(d.lots) || 1,
+            desktop_land_bid: Number(d.base_land_cost) || 100000,
+            desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000,
+            ltc_pct: 65, debt_ir_pct: 7.5, hold_months: 12
+          })));
+          await loadDeals();
+        }
       } finally { event.target.value = ""; }
     }
 
     function clearOverlays() {
-      ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.checked = false;
-      });
-      syncOverlays();
+      ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq", "lyr-ssurgo"].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = false; });
+      syncOverlays(); renderSiteDesigner();
     }
 
     function syncOverlays() {
@@ -827,431 +932,54 @@
           if (!layers[cfg.key]) {
             try {
               layers[cfg.key] = L.esri.dynamicMapLayer({ url: OVERLAY_URLS[cfg.key], opacity: cfg.opacity, useCors: true });
-              layers[cfg.key].on("requesterror", () => {
-                if (!failed.includes(cfg.label)) failed.push(cfg.label);
-                updateLayerStatus(active, failed);
-              });
+              layers[cfg.key].on("requesterror", () => { if (!failed.includes(cfg.label)) failed.push(cfg.label); updateLayerStatus(active, failed); });
             } catch (_) { failed.push(cfg.label); }
           }
           if (layers[cfg.key] && !gisMap.hasLayer(layers[cfg.key])) layers[cfg.key].addTo(gisMap);
           active.push(cfg.label);
-        } else if (layers[cfg.key] && gisMap.hasLayer(layers[cfg.key])) {
-          gisMap.removeLayer(layers[cfg.key]);
-        }
+        } else if (layers[cfg.key] && gisMap.hasLayer(layers[cfg.key])) gisMap.removeLayer(layers[cfg.key]);
       });
       updateLayerStatus(active, failed);
     }
 
     function updateLayerStatus(active, failed) {
       const el = document.getElementById("layer-status");
-      if (!el) return;
-      if (failed.length) el.textContent = `Delayed/blocked: ${failed.join(", ")}`;
-      else el.textContent = active.length ? `Active: ${active.join(" + ")}` : "Imagery only";
+      if (el) el.textContent = failed.length ? `Delayed/blocked: ${failed.join(", ")}` : (active.length ? `Active: ${active.join(" + ")}` : "Imagery only");
     }
 
     function initGISMap() {
       if (gisMap || typeof L === "undefined") return;
-      try {
-        gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-          attribution: "Esri | NC OneMap"
-        }).addTo(gisMap);
-        syncOverlays();
-        gisMap.on("click", function (e) {
-          const status = document.getElementById("search-status");
-          if (!L.esri || typeof L.esri.identifyFeatures !== "function") return;
-          L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (error, fc) {
-            if (error || !fc || !fc.features || !fc.features.length) {
-              status.className = "status err";
-              status.textContent = "Zoom in and click inside a parcel.";
-              return;
-            }
-            const p = fc.features[0].properties || {};
-            const addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel";
-            const county = (p.cntyname || p.county || "").trim();
-            const acres = Number(p.gisacres || p.calcacres || p.acres || 0);
-            document.getElementById("d-name").value = addr;
-            if (county && COUNTY_TO_TERRITORY[county.toLowerCase()]) {
-              const proper = county.charAt(0).toUpperCase() + county.slice(1).toLowerCase();
-              document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()];
-              populateCountySelect(proper);
-            }
-            if (acres > 0) { document.getElementById("d-acres").value = acres.toFixed(2); updateAutoYield(); }
-            document.getElementById("d-source").value = "gis_parcel";
-            if (gisMarker) gisMap.removeLayer(gisMarker);
-            gisMarker = L.marker(e.latlng).addTo(gisMap).bindPopup(`<strong>${addr}</strong>`).openPopup();
-            status.className = "status";
-            status.textContent = `Loaded ${addr}`;
-          });
+      gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(gisMap);
+      syncOverlays();
+      gisMap.on("click", function (e) {
+        if (!L.esri || typeof L.esri.identifyFeatures !== "function") return;
+        L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (error, fc) {
+          if (error || !fc || !fc.features || !fc.features.length) return;
+          const p = fc.features[0].properties || {}, addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel";
+          const county = (p.cntyname || p.county || "").trim(), acres = Number(p.gisacres || p.calcacres || p.acres || 0);
+          document.getElementById("d-name").value = addr;
+          if (county && COUNTY_TO_TERRITORY[county.toLowerCase()]) {
+            document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()];
+            populateCountySelect(county.charAt(0).toUpperCase() + county.slice(1).toLowerCase());
+          }
+          if (acres > 0) { document.getElementById("d-acres").value = acres.toFixed(2); updateAutoYield(); }
+          document.getElementById("d-source").value = "gis_parcel";
+          if (gisMarker) gisMap.removeLayer(gisMarker);
+          gisMarker = L.marker(e.latlng).addTo(gisMap).bindPopup(`<strong>${addr}</strong>`).openPopup();
         });
-      } catch (err) {
-        document.getElementById("search-status").textContent = err.message || String(err);
-      }
+      });
     }
 
     function updateAutoYield() {
       const gross = Math.max(0, Number(document.getElementById("d-acres").value) || 0);
       const rowPct = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0));
       const minLot = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1);
-      const net = gross * (1 - rowPct / 100);
-      const lots = Math.floor(net / minLot);
+      const net = gross * (1 - rowPct / 100), lots = Math.floor(net / minLot);
       document.getElementById("calc-net-acres").textContent = net.toFixed(2) + " ac";
       document.getElementById("calc-auto-lots").textContent = lots + " lot" + (lots === 1 ? "" : "s");
       if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = lots > 0 ? lots : 1;
     }
 
     async function parsePropertySearch() {
-      const raw = document.getElementById("p-search").value.trim();
-      if (!raw) return;
-      let address = raw, isLink = false;
-      if (raw.startsWith("http")) {
-        isLink = true;
-        const slug = new URL(raw).pathname.split("/").filter((s) => s && s !== "homedetails" && s !== "property" && !s.endsWith("_zpid"))[0] || "";
-        address = decodeURIComponent(slug).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || raw;
-      }
-      document.getElementById("d-name").value = address;
-      document.getElementById("d-source").value = isLink ? "listing_link" : "gis_parcel";
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address + ", NC")}`);
-        const hits = await res.json();
-        if (hits && hits[0] && gisMap) {
-          const latlng = [Number(hits[0].lat), Number(hits[0].lon)];
-          gisMap.setView(latlng, 16);
-          if (gisMarker) gisMap.removeLayer(gisMarker);
-          gisMarker = L.marker(latlng).addTo(gisMap).bindPopup(`<strong>${address}</strong>`).openPopup();
-        }
-      } catch (_) {}
-    }
-
-    function openExternalMap(which) {
-      const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC");
-      const url = which === "onemap" ? "https://www.nconemap.gov/"
-        : which === "fema" ? "https://msc.fema.gov/portal/home"
-        : `https://www.google.com/maps/search/?api=1&query=${q}`;
-      window.open(url, "_blank", "noopener");
-    }
-
-    function applyRoleUI() {
-      const isSub = effectiveRole() === "subcontractor";
-      document.getElementById("role-pill").textContent = effectiveRole().toUpperCase();
-      ["sub-banner", "search-card", "uw-card", "stack-card", "intel-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        if (idx === 0) el.classList.toggle("hidden", !isSub);
-        else el.classList.toggle("hidden", isSub);
-      });
-      renderTable();
-      if (!isSub) { initGISMap(); setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 200); }
-    }
-
-    async function checkSession() {
-      if (!sb) return;
-      const { data: { session }, error } = await sb.auth.getSession();
-      if (error) { showAuthError(error.message); return; }
-      if (session) {
-        showAuthError("");
-        currentUserEmail = session.user.email || "";
-        currentUserId = session.user.id || "";
-        document.getElementById("auth-view").classList.add("hidden");
-        document.getElementById("app-view").classList.remove("hidden");
-        document.getElementById("user-bar").classList.remove("hidden");
-        document.getElementById("user-email").textContent = currentUserEmail;
-        const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
-        userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
-        applyRoleUI();
-        await loadDeals();
-      } else {
-        document.getElementById("auth-view").classList.remove("hidden");
-        document.getElementById("app-view").classList.add("hidden");
-        document.getElementById("user-bar").classList.add("hidden");
-      }
-    }
-
-    async function signIn(e) {
-      e.preventDefault();
-      showAuthError("");
-      const btn = document.getElementById("login-btn");
-      btn.disabled = true;
-      btn.textContent = "Signing in...";
-      try {
-        const { data, error } = await sb.auth.signInWithPassword({
-          email: document.getElementById("email").value.trim(),
-          password: document.getElementById("password").value
-        });
-        if (error) { showAuthError(error.message); return; }
-        if (!data || !data.session) { showAuthError("No session returned."); return; }
-        await checkSession();
-      } finally { btn.disabled = false; btn.textContent = "Sign In"; }
-    }
-
-    async function signOut() {
-      if (sb) await sb.auth.signOut();
-      previewRole = "actual";
-      document.getElementById("view-as").value = "actual";
-      await checkSession();
-    }
-
-    async function loadDeals() {
-      const status = document.getElementById("status");
-      const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
-      if (error) { status.textContent = error.message; return; }
-      currentDeals = data || [];
-      if (currentDeals.length > 0) {
-        activeWorkspaceId = currentDeals[0].workspace_id;
-        loadFavoriteCountiesLocal();
-        loadDrawsLocal();
-        loadIntelLocal();
-        if (Array.isArray(currentDeals[0].favorite_counties) && currentDeals[0].favorite_counties.length) {
-          favoriteCounties = currentDeals[0].favorite_counties;
-        }
-        fillOrgForm(currentDeals[0]);
-      } else {
-        const { data: ws } = await sb.from("workspaces").select("id").limit(1);
-        if (ws && ws[0]) activeWorkspaceId = ws[0].id;
-        loadFavoriteCountiesLocal();
-        loadDrawsLocal();
-        loadIntelLocal();
-      }
-      populateTerritorySelect();
-      status.textContent = `${currentDeals.length} deal(s)`;
-      renderTable();
-      fillUnderwritingSelect();
-      fillFundingSelect();
-      fillIntelSelect();
-      fillProjectDropdown();
-      fillNoteProjectDropdown();
-      await loadNotes();
-    }
-
-    function fillOrgForm(d) {
-      document.getElementById("o-down-lot").value = d.downside_lot_pct ?? 0;
-      document.getElementById("o-down-hard").value = d.downside_hard_pct ?? 0;
-      document.getElementById("o-ask-land").value = d.seller_ask_land_pct ?? 0;
-      document.getElementById("o-margin").value = d.target_margin_pct ?? 0;
-      document.getElementById("o-dscr").value = d.min_dscr ?? 1.25;
-    }
-
-    function fillProjectDropdown() {
-      const sel = document.getElementById("q-project");
-      sel.innerHTML = currentDeals.filter((d) => !d.is_locked).map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
-    }
-
-    function fillNoteProjectDropdown() {
-      const sel = document.getElementById("n-project");
-      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
-    }
-
-    async function deleteNote(noteId) {
-      const { error } = await sb.from("project_notes").delete().eq("id", noteId);
-      if (!error) await loadNotes();
-    }
-
-    async function loadNotes() {
-      const tbody = document.getElementById("notes-body");
-      const { data, error } = await sb.from("project_notes").select("*").order("created_at", { ascending: false }).limit(50);
-      if (error) { tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`; return; }
-      currentNotes = data || [];
-      if (!currentNotes.length) { tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No notes.</td></tr>`; return; }
-      const dealNames = Object.fromEntries(currentDeals.map((d) => [d.project_id, d.name]));
-      const canDeleteAny = userRole === "admin" || userRole === "owner";
-      tbody.innerHTML = currentNotes.map((n) => {
-        const allowDelete = canDeleteAny || n.author_id === currentUserId;
-        return `<tr>
-          <td><strong>${dealNames[n.project_id] || "Parcel"}</strong></td>
-          <td>${noteTypeLabel(n.note_type)}</td>
-          <td>${n.note_text}</td>
-          <td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td>
-          <td style="font-size:12px;color:var(--muted);">${n.author_email || "Member"}</td>
-          <td>${allowDelete ? `<button class="small" type="button" onclick="deleteNote('${n.id}')">Delete</button>` : "-"}</td>
-        </tr>`;
-      }).join("");
-    }
-
-    function renderTable() {
-      const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
-      const isSub = effectiveRole() === "subcontractor";
-      if (isSub) {
-        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Year</th><th>Acres / Lots</th><th class="num">Hard Cost</th><th>Status</th></tr>`;
-        tbody.innerHTML = currentDeals.map((d) => {
-          const c = calcCases(d), yr = cleanYear(d.record_year);
-          return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td><span class="badge blue">CY ${yr}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(c.base.hard)}</strong></td><td><span class="badge green">Open</span></td></tr>`;
-        }).join("");
-        return;
-      }
-
-      if (activeCase === "all") {
-        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Action</th></tr>`;
-        tbody.innerHTML = currentDeals.map((d) => {
-          const c = calcCases(d);
-          const consDelta = c.downside.allIn - c.base.allIn;
-          const upDelta = c.seller_ask.allIn - c.base.allIn;
-          const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
-          return `<tr>
-            <td><strong>${d.name}</strong></td>
-            <td>${d.county}</td>
-            <td>${d.acres} ac / ${d.lots} lots</td>
-            <td class="num total-col">${fmt(c.base.allIn)}</td>
-            <td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consDelta >= 0 ? "+" : ""}${fmt(consDelta)}</span></td>
-            <td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upDelta >= 0 ? "+" : ""}${fmt(upDelta)}</span></td>
-            <td>${btn}</td>
-          </tr>`;
-        }).join("");
-        return;
-      }
-
-      const caseMeta = {
-        base: { label: "Base All-In" },
-        downside: { label: "Conservative All-In" },
-        seller_ask: { label: "Upside All-In" }
-      }[activeCase];
-
-      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Delta vs Base</th><th>Action</th></tr>`;
-      tbody.innerHTML = currentDeals.map((d) => {
-        const c = calcCases(d), picked = c[activeCase], delta = picked.allIn - c.base.allIn;
-        const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
-        const varianceHtml = activeCase === "base"
-          ? `<span style="color:var(--muted);font-size:12px;">Base</span>`
-          : (delta <= 0 ? `<span class="badge green">${fmt(delta)}</span>` : `<span class="badge red">+${fmt(delta)}</span>`);
-        return `<tr>
-          <td><strong>${d.name}</strong></td>
-          <td>${d.county}</td>
-          <td>${d.acres} ac / ${d.lots} lots</td>
-          <td class="num">${fmt(picked.land)}</td>
-          <td class="num">${fmt(picked.hard)}</td>
-          <td class="num">${fmt(picked.carrySoft)}</td>
-          <td class="num total-col">${fmt(picked.allIn)}</td>
-          <td class="num">${varianceHtml}</td>
-          <td>${btn}</td>
-        </tr>`;
-      }).join("");
-    }
-
-    function prefillQuote(projectId) {
-      document.getElementById("q-project").value = projectId;
-      document.getElementById("q-amount").focus();
-    }
-
-    document.getElementById("login-form").addEventListener("submit", signIn);
-    document.getElementById("view-as").addEventListener("change", (e) => { previewRole = e.target.value; applyRoleUI(); });
-    ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => document.getElementById(id).addEventListener("change", syncOverlays));
-    ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", updateAutoYield);
-      document.getElementById(id).addEventListener("change", updateAutoYield);
-    });
-    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeCase = btn.dataset.case;
-      renderTable();
-    }));
-
-    document.getElementById("intel-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const pid = document.getElementById("in-deal").value;
-      if (!pid) return;
-      intelByProject[pid] = {
-        zoning: document.getElementById("in-zoning").value,
-        velocity: document.getElementById("in-velocity").value,
-        catalyst: document.getElementById("in-catalyst").value.trim(),
-        notes: document.getElementById("in-notes").value.trim(),
-        updated_at: new Date().toISOString()
-      };
-      saveIntelLocal();
-      document.getElementById("in-status").textContent = "Intel saved!";
-    });
-
-    document.getElementById("draw-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const pid = document.getElementById("fs-deal").value;
-      const amt = Number(document.getElementById("fs-amount").value);
-      if (!pid || !amt) return;
-      const list = fundingDrawsByProject[pid] || [];
-      list.unshift({
-        bucket: document.getElementById("fs-bucket").value,
-        status: document.getElementById("fs-status").value,
-        amount: amt,
-        memo: document.getElementById("fs-memo").value.trim()
-      });
-      fundingDrawsByProject[pid] = list;
-      saveDrawsLocal();
-      document.getElementById("fs-amount").value = "";
-      document.getElementById("fs-memo").value = "";
-      document.getElementById("fs-msg").textContent = "Draw logged!";
-      renderFundingStack();
-    });
-
-    document.getElementById("deal-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      updateAutoYield();
-      const status = document.getElementById("deal-status");
-      const rawLots = Number(document.getElementById("d-lots").value);
-      const { error } = await sb.from("projects").insert([{
-        workspace_id: activeWorkspaceId,
-        name: document.getElementById("d-name").value.trim(),
-        county: document.getElementById("d-county").value,
-        record_year: Number(document.getElementById("d-year").value),
-        is_locked: false,
-        source_type: document.getElementById("d-source").value || "manual",
-        acres: Number(document.getElementById("d-acres").value),
-        lots: rawLots > 0 ? rawLots : 1,
-        desktop_land_bid: Number(document.getElementById("d-land").value),
-        desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
-        ltc_pct: Number(document.getElementById("d-ltc").value),
-        debt_ir_pct: Number(document.getElementById("d-ir").value),
-        hold_months: Number(document.getElementById("d-hold").value)
-      }]);
-      status.className = error ? "status err" : "status";
-      status.textContent = error ? error.message : "Deal added!";
-      if (!error) { e.target.reset(); populateTerritorySelect(); updateAutoYield(); await loadDeals(); }
-    });
-
-    document.getElementById("note-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const bidRaw = document.getElementById("n-bid").value.trim();
-      const { error } = await sb.from("project_notes").insert([{
-        workspace_id: activeWorkspaceId,
-        project_id: document.getElementById("n-project").value,
-        author_email: currentUserEmail,
-        note_type: document.getElementById("n-type").value,
-        bid_amount: bidRaw ? Number(bidRaw) : null,
-        note_text: document.getElementById("n-text").value.trim()
-      }]);
-      const status = document.getElementById("note-status");
-      status.className = error ? "status err" : "status";
-      status.textContent = error ? error.message : "Posted!";
-      if (!error) { document.getElementById("n-bid").value = ""; document.getElementById("n-text").value = ""; await loadNotes(); }
-    });
-
-    document.getElementById("quote-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const project_id = document.getElementById("q-project").value, category = document.getElementById("q-category").value;
-      const true_quote_amount = Number(document.getElementById("q-amount").value);
-      await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", project_id).eq("category", category);
-      const { error } = await sb.from("project_quotes").insert([{ project_id, category, true_quote_amount, is_active_override: true }]);
-      const status = document.getElementById("quote-status");
-      status.className = error ? "status err" : "status";
-      status.textContent = error ? error.message : "Applied!";
-      if (!error) { document.getElementById("q-amount").value = ""; await loadDeals(); }
-    });
-
-    document.getElementById("org-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const { error } = await sb.from("org_settings").update({
-        downside_lot_pct: Number(document.getElementById("o-down-lot").value),
-        downside_hard_pct: Number(document.getElementById("o-down-hard").value),
-        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value),
-        target_margin_pct: Number(document.getElementById("o-margin").value),
-        min_dscr: Number(document.getElementById("o-dscr").value)
-      }).eq("workspace_id", activeWorkspaceId);
-      const status = document.getElementById("org-status");
-      status.className = error ? "status err" : "status";
-      status.textContent = error ? error.message : "Saved!";
-      if (!error) await loadDeals();
-    });
-
-    populateTerritorySelect();
-    updateAutoYield();
-    checkSession();
-  </script>
-</body>
-</html>
+      const raw = document.getElementById("
