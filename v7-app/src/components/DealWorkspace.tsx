@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   computeAllInCost,
   computeWaterfall,
@@ -29,7 +29,7 @@ const TABS: TabId[] = [
 
 // Deal-specific acquisition costs (like landCost) intentionally default to 0
 // so every deal requires an actual land price rather than a hardcoded sample.
-const ORG_DEFAULTS: UnderwriteInput = {
+const FALLBACK_ORG_DEFAULTS: UnderwriteInput = {
   landCost: 0,
   closingCost: 15_000,
   softCost: 40_000,
@@ -52,6 +52,14 @@ const ORG_DEFAULTS: UnderwriteInput = {
     holdYears: 1.5,
   },
 };
+
+interface DealRecord {
+  id: string;
+  org_id: string;
+  title: string;
+  address_or_link: string;
+  overrides: Partial<UnderwriteInput>;
+}
 
 const CURRENCY_KEYS = new Set<keyof UnderwriteInput>([
   "landCost",
@@ -76,14 +84,133 @@ function formatMoney(val: number): string {
 
 export function DealWorkspace() {
   const [activeTab, setActiveTab] = useState<TabId>("Underwriting");
-  const [overrides, setOverrides] = useState<Partial<UnderwriteInput>>({});
+  const [orgId, setOrgId] = useState<string | null>(null);
+  const [orgName, setOrgName] = useState<string>("Org Defaults");
+  const [orgDefaults, setOrgDefaults] = useState<UnderwriteInput>(FALLBACK_ORG_DEFAULTS);
+
+  const [deals, setDeals] = useState<DealRecord[]>([]);
+  const [activeDealId, setActiveDealId] = useState<string | null>(null);
+  const [dealTitle, setDealTitle] = useState("Untitled Parcel");
   const [addressQuery, setAddressQuery] = useState("");
+  const [overrides, setOverrides] = useState<Partial<UnderwriteInput>>({});
+  const [statusMsg, setStatusMsg] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWorkspace() {
+      const { data: orgRows, error: orgErr } = await supabase
+        .from("org_profiles")
+        .select("id, name, defaults")
+        .limit(1);
+
+      if (cancelled) return;
+      if (orgErr || !orgRows || orgRows.length === 0) {
+        setStatusMsg("Using local fallback defaults (check org_members owner row in Supabase).");
+        return;
+      }
+
+      const org = orgRows[0];
+      setOrgId(org.id);
+      setOrgName(org.name);
+      const mergedDefaults: UnderwriteInput = {
+        ...FALLBACK_ORG_DEFAULTS,
+        ...(org.defaults ?? {}),
+        waterfall: {
+          ...FALLBACK_ORG_DEFAULTS.waterfall,
+          ...((org.defaults as Partial<UnderwriteInput> | undefined)?.waterfall ?? {}),
+        },
+      };
+      setOrgDefaults(mergedDefaults);
+
+      const { data: dealRows, error: dealErr } = await supabase
+        .from("deals")
+        .select("id, org_id, title, address_or_link, overrides")
+        .eq("org_id", org.id)
+        .order("updated_at", { ascending: false });
+
+      if (cancelled || dealErr) return;
+      const list = (dealRows ?? []) as DealRecord[];
+      setDeals(list);
+      if (list.length > 0) {
+        selectDeal(list[0]);
+      }
+    }
+    loadWorkspace();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function selectDeal(deal: DealRecord) {
+    setActiveDealId(deal.id);
+    setDealTitle(deal.title);
+    setAddressQuery(deal.address_or_link ?? "");
+    setOverrides(deal.overrides ?? {});
+    setStatusMsg(`Loaded ${deal.title}`);
+  }
+
+  function startNewDeal() {
+    setActiveDealId(null);
+    setDealTitle("New Parcel");
+    setAddressQuery("");
+    setOverrides({});
+    setStatusMsg("New deal started (land cost = 0).");
+  }
+
+  async function handleSaveDeal() {
+    if (!orgId) {
+      setStatusMsg("No org_id found. Confirm your org_members owner row first.");
+      return;
+    }
+    setSaving(true);
+    setStatusMsg("");
+    const payload = {
+      org_id: orgId,
+      title: dealTitle.trim() || "Untitled Parcel",
+      address_or_link: addressQuery.trim(),
+      overrides,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (activeDealId) {
+      const { data, error } = await supabase
+        .from("deals")
+        .update(payload)
+        .eq("id", activeDealId)
+        .select("id, org_id, title, address_or_link, overrides")
+        .single();
+      setSaving(false);
+      if (error) {
+        setStatusMsg(`Save failed: ${error.message}`);
+        return;
+      }
+      const saved = data as DealRecord;
+      setDeals((prev) => prev.map((d) => (d.id === saved.id ? saved : d)));
+      setStatusMsg(`Saved ${saved.title}`);
+    } else {
+      const { data, error } = await supabase
+        .from("deals")
+        .insert(payload)
+        .select("id, org_id, title, address_or_link, overrides")
+        .single();
+      setSaving(false);
+      if (error) {
+        setStatusMsg(`Create failed: ${error.message}`);
+        return;
+      }
+      const created = data as DealRecord;
+      setActiveDealId(created.id);
+      setDeals((prev) => [created, ...prev]);
+      setStatusMsg(`Created ${created.title}`);
+    }
+  }
 
   const effectiveInput: UnderwriteInput = {
-    ...ORG_DEFAULTS,
+    ...orgDefaults,
     ...overrides,
     waterfall: {
-      ...ORG_DEFAULTS.waterfall,
+      ...orgDefaults.waterfall,
       ...(overrides.waterfall ?? {}),
     },
   };
@@ -135,10 +262,22 @@ export function DealWorkspace() {
         }}
       >
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h1 style={{ margin: 0, fontSize: 22, letterSpacing: "-0.02em" }}>
               Kiger-SurveyOS
             </h1>
+            <span
+              style={{
+                fontSize: 11,
+                padding: "2px 8px",
+                borderRadius: 999,
+                background: "var(--panel-2)",
+                border: "1px solid var(--border)",
+                color: "var(--muted)",
+              }}
+            >
+              {orgName}
+            </span>
             <span
               style={{
                 fontSize: 11,
@@ -153,31 +292,96 @@ export function DealWorkspace() {
             </span>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
-            Org defaults stay visible alongside actual deal overrides. Land cost starts blank (0) per deal.
+            {statusMsg || "Org defaults stay visible alongside actual deal overrides. Land cost starts blank (0) per deal."}
           </p>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <select
+            value={activeDealId ?? ""}
+            onChange={(e) => {
+              const found = deals.find((d) => d.id === e.target.value);
+              if (found) selectDeal(found);
+            }}
+            style={{
+              padding: "9px 10px",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--panel-2)",
+              color: "var(--text)",
+            }}
+          >
+            <option value="">{deals.length ? "Select saved deal" : "No saved deals yet"}</option>
+            {deals.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+          </select>
           <input
             type="text"
-            placeholder="Address or property link"
-            value={addressQuery}
-            onChange={(e) => setAddressQuery(e.target.value)}
+            placeholder="Deal name"
+            value={dealTitle}
+            onChange={(e) => setDealTitle(e.target.value)}
             style={{
-              width: 260,
-              padding: "9px 12px",
+              width: 150,
+              padding: "9px 10px",
               borderRadius: 8,
               border: "1px solid var(--border)",
               background: "var(--panel-2)",
               color: "var(--text)",
             }}
           />
+          <input
+            type="text"
+            placeholder="Address or property link"
+            value={addressQuery}
+            onChange={(e) => setAddressQuery(e.target.value)}
+            style={{
+              width: 220,
+              padding: "9px 10px",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--panel-2)",
+              color: "var(--text)",
+            }}
+          />
+          <button
+            type="button"
+            onClick={startNewDeal}
+            style={{
+              padding: "9px 12px",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "transparent",
+              color: "var(--text)",
+              cursor: "pointer",
+            }}
+          >
+            New
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveDeal}
+            disabled={saving}
+            style={{
+              padding: "9px 14px",
+              borderRadius: 8,
+              border: "none",
+              background: "var(--accent)",
+              color: "var(--accent-text)",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {saving ? "Saving..." : "Save Deal"}
+          </button>
           {overrideCount > 0 && (
             <button
               type="button"
               onClick={() => setOverrides({})}
               style={{
-                padding: "9px 12px",
+                padding: "9px 10px",
                 borderRadius: 8,
                 border: "1px solid var(--border)",
                 background: "transparent",
@@ -185,14 +389,14 @@ export function DealWorkspace() {
                 cursor: "pointer",
               }}
             >
-              Clear Overrides
+              Clear
             </button>
           )}
           <button
             type="button"
             onClick={handleSignOut}
             style={{
-              padding: "9px 12px",
+              padding: "9px 10px",
               borderRadius: 8,
               border: "1px solid var(--border)",
               background: "transparent",
@@ -320,7 +524,7 @@ export function DealWorkspace() {
                 >
                   <label style={{ fontSize: 14, fontWeight: 500 }}>{label}</label>
                   <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                    Org default: {formatMetricValue(key, ORG_DEFAULTS[key])}
+                    Org default: {formatMetricValue(key, orgDefaults[key])}
                   </span>
                   <input
                     type="number"
@@ -387,7 +591,7 @@ export function DealWorkspace() {
         >
           <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>{activeTab}</h2>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
-            Phase 1 shell active. Next up: Supabase persistence and Turf/map parcel layers.
+            Supabase persistence wired. Next up: interactive Map/Turf parcel layers and Scopes &amp; Draws.
           </p>
         </section>
       )}
