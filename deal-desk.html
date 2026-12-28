@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Kiger Land Studio | Deal Desk</title>
+  <title>Kiger Land Studio | Operating System</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -11,67 +11,66 @@
   <style>
     :root {
       --navy: #13294b;
+      --navy-deep: #0c1b33;
       --carolina: #4b9cd3;
-      --carolina-soft: #eef7fd;
+      --carolina-soft: #e6f2fa;
+      --bg: #e9eef3;
+      --surface: #f8fafc;
+      --card: #ffffff;
+      --border: #cfd8e3;
       --slate: #334155;
       --muted: #64748b;
-      --bg: #f4f5f7;
-      --card: #ffffff;
-      --border: #dbe3ec;
       --green: #047857;
       --green-bg: #d1fae5;
       --amber: #92400e;
       --amber-bg: #fef3c7;
-      --blue: #075985;
-      --blue-bg: #e0f2fe;
       --red: #b91c1c;
       --red-bg: #fee2e2;
     }
     * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: #111827; padding-bottom: 84px; }
+    body { margin: 0; background: var(--bg); color: #0f172a; padding-bottom: 84px; }
     header {
-      background: #ffffff; color: #111827; border-bottom: 1px solid var(--border);
-      border-top: 4px solid var(--carolina);
+      background: var(--navy); color: #fff; border-bottom: 3px solid var(--carolina);
       padding: 10px 20px; display: flex; justify-content: space-between; align-items: center;
       gap: 12px; position: sticky; top: 0; z-index: 900; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; color: var(--navy); white-space: nowrap; }
-    .brand span { color: var(--blue); font-weight: 600; font-size: 11.5px; }
+    .brand { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
+    .brand span { color: #9ecae9; font-weight: 500; font-size: 11.5px; }
     nav.topnav { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
     nav.topnav button {
-      background: transparent; color: var(--slate); border: 1px solid transparent;
+      background: transparent; color: #cbd5e1; border: 1px solid transparent;
       padding: 6px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
-    nav.topnav button:hover { background: var(--carolina-soft); color: var(--navy); }
-    nav.topnav button.active { background: var(--navy); color: #fff; border-bottom: 2px solid var(--carolina); }
+    nav.topnav button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    nav.topnav button.active { background: var(--carolina); color: var(--navy-deep); font-weight: 700; }
     .header-right { display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: nowrap; }
     .role-pill {
-      background: var(--carolina-soft); color: var(--navy); border: 1px solid var(--carolina);
+      background: rgba(75,156,211,0.22); color: #d8eefb; border: 1px solid var(--carolina);
       padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase;
     }
-    main { max-width: 1380px; margin: 16px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 14px; }
+    main { max-width: 1400px; margin: 16px auto; padding: 0 18px; display: flex; flex-direction: column; gap: 14px; }
     .context-bar {
-      background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--carolina); border-radius: 10px;
-      padding: 9px 14px; display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--carolina); border-radius: 10px;
+      padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     }
     .context-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 18px; box-shadow: 0 1px 2px rgba(19,41,75,0.04);
+      padding: 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.06);
     }
+    .card-soft { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
     .card-header h2 { margin: 0; font-size: 16px; color: var(--navy); letter-spacing: -0.01em; }
-    .section-sub { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+    .section-sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
     .stamp {
       margin-top: 8px; padding: 7px 11px; border-radius: 6px;
-      background: var(--carolina-soft); border: 1px solid #b8dcf3; color: var(--navy); font-size: 11.5px;
+      background: var(--carolina-soft); border: 1px solid #b5d8f1; color: var(--navy); font-size: 11.5px;
     }
-    .scout-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 16px; align-items: start; }
+    .scout-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(330px, 1fr); gap: 16px; align-items: start; }
     @media (max-width: 1020px) { .scout-grid { grid-template-columns: 1fr; } }
     .layer-bar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-      margin-top: 10px; padding: 8px 10px; background: #f8fafc;
+      margin-top: 10px; padding: 8px 10px; background: var(--surface);
       border: 1px solid var(--border); border-radius: 8px; font-size: 12px;
     }
     .layer-check { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; font-weight: 600; color: var(--slate); cursor: pointer; }
@@ -79,103 +78,85 @@
     .login-box { max-width: 390px; margin: 80px auto; }
     label { display: flex; flex-direction: column; font-size: 11.5px; font-weight: 600; color: var(--slate); gap: 4px; }
     input, select, textarea {
-      width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px;
-      font-size: 13px; background: #fff; color: #111827;
+      width: 100%; padding: 7px 9px; border: 1px solid #b8c4d4; border-radius: 6px;
+      font-size: 13px; background: #fff; color: #0f172a;
     }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--carolina); box-shadow: 0 0 0 2px rgba(75,156,211,0.18); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--carolina); box-shadow: 0 0 0 2px rgba(75,156,211,0.22); }
     button {
       background: var(--navy); color: #fff; border: 0; padding: 8px 13px;
       border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12.5px;
     }
-    button.carolina { background: var(--carolina); color: var(--navy); }
-    button.secondary { background: #e5e7eb; color: #111827; }
-    button.small { padding: 4px 8px; font-size: 11.5px; background: #fff; color: var(--navy); border: 1px solid #cbd5e1; }
-    button.active-tool { background: var(--carolina); color: var(--navy); border-color: var(--navy); }
+    button.carolina { background: var(--carolina); color: var(--navy-deep); font-weight: 700; }
+    button.secondary { background: #dce4ed; color: var(--navy); }
+    button.small { padding: 4px 8px; font-size: 11.5px; background: #fff; color: var(--navy); border: 1px solid #b8c4d4; }
+    button.active-tool { background: var(--carolina); color: var(--navy-deep); border-color: var(--navy); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-    .tab-btn { background: #fff; color: var(--slate); border: 1px solid #cbd5e1; padding: 6px 11px; }
+    .tab-btn { background: var(--surface); color: var(--slate); border: 1px solid var(--border); padding: 6px 11px; }
     .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { background: var(--carolina-soft); font-weight: 600; color: var(--navy); white-space: nowrap; font-size: 11.5px; }
+    th { background: var(--navy); color: #fff; font-weight: 600; white-space: nowrap; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+    tbody tr:hover { background: var(--carolina-soft); }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .total-col { background: var(--carolina-soft); font-weight: 700; color: var(--navy); }
     .sub-num { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    .badge.blue { background: var(--carolina-soft); color: var(--navy); border: 1px solid #b8dcf3; }
+    .badge.blue { background: var(--carolina-soft); color: var(--navy); border: 1px solid var(--carolina); }
     .badge.amber { background: var(--amber-bg); color: var(--amber); }
     .badge.green { background: var(--green-bg); color: var(--green); }
     .badge.red { background: var(--red-bg); color: var(--red); }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
-    .thesis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
     .search-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
     .search-bar label { flex: 1; min-width: 220px; }
-    #gis-map { height: 420px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; background: #e2e8f0; }
+    #gis-map { height: 410px; width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; background: #cbd5e1; }
     .yield-box {
-      background: var(--carolina-soft); border: 1px solid #b8dcf3; border-radius: 8px;
-      padding: 10px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px;
-      align-items: center; justify-content: space-between; font-size: 12.5px;
+      background: var(--carolina-soft); border: 1px solid #b5d8f1; border-radius: 8px;
+      padding: 10px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 12.5px;
     }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
-    .kpi { background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--carolina); border-radius: 8px; padding: 10px 12px; }
-    .kpi span { display: block; font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--carolina); border-radius: 8px; padding: 10px 12px; }
+    .kpi span { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
     .kpi strong { font-size: 15.5px; color: var(--navy); font-variant-numeric: tabular-nums; }
     .hbu-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     .actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
     .status { font-size: 12.5px; color: var(--green); font-weight: 600; }
     .status.err { color: var(--red); }
-    .redacted-banner {
-      background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d;
-      padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
-    }
+    .redacted-banner { background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; }
     .fav-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .fav-chip {
-      background: var(--carolina-soft); color: var(--navy); border: 1px solid var(--carolina);
-      border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
-    .brief-box {
-      background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--carolina); border-radius: 8px;
-      padding: 12px; font-size: 12.5px; white-space: pre-wrap; margin-top: 10px; line-height: 1.45;
-    }
+    .fav-chip { background: var(--carolina-soft); color: var(--navy); border: 1px solid var(--carolina); border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .brief-box { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--carolina); border-radius: 8px; padding: 12px; font-size: 12.5px; white-space: pre-wrap; margin-top: 10px; line-height: 1.45; }
     .act-group { display: inline-flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
-    .agent-fab {
-      position: fixed; right: 20px; bottom: 18px; z-index: 999;
-      background: var(--navy); color: #fff; border: 2px solid var(--carolina);
-      border-radius: 999px; padding: 10px 16px; font-weight: 600; box-shadow: 0 6px 18px rgba(19,41,75,0.24);
-    }
-    .agent-drawer {
-      position: fixed; right: 20px; bottom: 68px; width: 390px; max-width: calc(100vw - 28px);
-      background: #fff; border: 1px solid var(--carolina); border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(19,41,75,0.18); padding: 14px; z-index: 999;
-    }
-    footer { max-width: 1380px; margin: 18px auto 12px; padding: 0 20px; color: var(--muted); font-size: 11.5px; }
+    .gate-list { display: flex; flex-direction: column; gap: 6px; }
+    .gate-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; }
+    .gate-item input[type="checkbox"] { width: auto; margin: 0; }
+    .agent-fab { position: fixed; right: 20px; bottom: 18px; z-index: 999; background: var(--navy); color: #fff; border: 2px solid var(--carolina); border-radius: 999px; padding: 10px 16px; font-weight: 600; box-shadow: 0 6px 18px rgba(19,41,75,0.28); }
+    .agent-drawer { position: fixed; right: 20px; bottom: 68px; width: 390px; max-width: calc(100vw - 28px); background: #fff; border: 2px solid var(--carolina); border-radius: 12px; box-shadow: 0 12px 28px rgba(19,41,75,0.22); padding: 14px; z-index: 999; }
+    footer { max-width: 1400px; margin: 18px auto 12px; padding: 0 18px; color: var(--slate); font-size: 11.5px; }
     .hidden { display: none !important; }
-    @media print {
-      header, nav, .context-bar, .agent-fab, .agent-drawer, .no-print { display: none !important; }
-      body { background: #fff; padding: 0; }
-      .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
-    }
+    @media print { header, nav, .context-bar, .agent-fab, .agent-drawer, .no-print { display: none !important; } body { background: #fff; padding: 0; } .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">Kiger Land Studio <span>The Kiger Organization</span></div>
+    <div class="brand" id="brand-title">Kiger Land Studio <span id="brand-company">The Kiger Organization</span></div>
     <nav id="topnav" class="topnav hidden">
-      <button type="button" data-view="scout" class="active" onclick="setView('scout')">Scout &amp; Map</button>
-      <button type="button" data-view="pipeline" onclick="setView('pipeline')">Pipeline &amp; Stages</button>
-      <button type="button" data-view="assumptions" onclick="setView('assumptions')">Assumptions &amp; Bids</button>
-      <button type="button" data-view="underwrite" onclick="setView('underwrite')">Underwrite &amp; HBU</button>
-      <button type="button" data-view="capital" onclick="setView('capital')">Capital &amp; Draws</button>
-      <button type="button" data-view="rooms" onclick="setView('rooms')">Deal Rooms</button>
+      <button type="button" data-view="scout" class="active" onclick="setView('scout')">1. Scout &amp; Sandbox</button>
+      <button type="button" data-view="pipeline" onclick="setView('pipeline')">2. Pipeline &amp; Gates</button>
+      <button type="button" data-view="assumptions" onclick="setView('assumptions')">3. Costs &amp; Bids</button>
+      <button type="button" data-view="underwrite" onclick="setView('underwrite')">4. Underwrite</button>
+      <button type="button" data-view="tasks" onclick="setView('tasks')">5. Tasks &amp; Timeline</button>
+      <button type="button" data-view="earnings" onclick="setView('earnings')">6. Earnings</button>
+      <button type="button" data-view="settings" onclick="setView('settings')">7. Company &amp; Buy-Box</button>
     </nav>
     <div id="user-bar" class="header-right hidden">
       <span id="role-pill" class="role-pill">ADMIN</span>
       <select id="view-as" style="width:auto;padding:4px 8px;font-size:12px;">
         <option value="actual">Role: Mine</option>
-        <option value="subcontractor">Preview: Subcontractor</option>
+        <option value="subcontractor">Preview: Sub</option>
       </select>
-      <span id="user-email" style="color:var(--muted);max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <span id="user-email" style="color:#d8eefb;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
       <button class="secondary small" type="button" onclick="signOut()">Sign out</button>
     </div>
   </header>
@@ -201,10 +182,11 @@
           <span style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;">Active Deal</span>
           <select id="global-deal" style="width:auto;min-width:255px;" onchange="syncAllDealSelectors(this.value)"></select>
           <span id="global-stage-pill" class="badge blue">Scouting</span>
-          <button id="global-advance-btn" type="button" class="small" onclick="advanceActiveDealStage()">Advance Stage &rarr;</button>
+          <button id="global-advance-btn" type="button" class="carolina small" onclick="advanceActiveDealStage()">Advance Stage &rarr;</button>
+          <span id="global-gate-hint" style="font-size:11.5px;color:var(--muted);"></span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="secondary small" type="button" onclick="window.print()">Print Sheet</button>
+          <button class="secondary small" type="button" onclick="window.print()">Print</button>
           <button class="secondary small" type="button" onclick="exportSnapshot()">Export JSON</button>
           <button class="secondary small" type="button" onclick="document.getElementById('import-file').click()">Import JSON</button>
           <input id="import-file" type="file" accept="application/json" class="hidden" onchange="importSnapshot(event)" />
@@ -212,26 +194,24 @@
         </div>
       </div>
 
-      <!-- VIEW 1: SCOUT & MAP -->
+      <!-- 1. SCOUT & HONEST PARCEL SANDBOX -->
       <section id="view-scout" class="view-section">
         <div class="scout-grid">
           <div class="card">
             <div class="card-header" style="margin-bottom:6px;">
-              <h2>Parcel GIS &amp; Preview Subdivision Canvas</h2>
+              <h2>Parcel GIS &amp; Locked Boundary Sandbox</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <button type="button" class="secondary small" onclick="setAltitude(10)">20k Regional</button>
                 <button type="button" class="secondary small" onclick="setAltitude(13)">5k Corridor</button>
                 <button type="button" class="secondary small" onclick="setAltitude(17)">500ft Parcel</button>
-                <button type="button" class="small" id="btn-draw-parcel" onclick="toggleDrawParcel()">Draw Parcel</button>
-                <button type="button" class="small" onclick="previewSubdivideParcel()">Preview Subdivide</button>
-                <button type="button" class="carolina small" onclick="applyPreviewToActiveDeal()">Apply to Active Deal</button>
+                <button type="button" class="small" id="btn-draw-parcel" onclick="toggleDrawParcel()">Draw Boundary</button>
+                <button type="button" class="small" id="btn-lock-boundary" onclick="toggleBoundaryLock()">Lock Edges</button>
+                <button type="button" class="carolina small" onclick="applySandboxToActiveDeal()">Apply to Active Deal</button>
                 <button type="button" class="secondary small" onclick="clearDrawnGeometry()">Clear</button>
               </div>
             </div>
             <div class="search-bar">
-              <label>Address or Link
-                <input id="p-search" placeholder="120 Oak Ridge Rd, Kernersville, NC" />
-              </label>
+              <label>Address or Link <input id="p-search" placeholder="120 Oak Ridge Rd, Kernersville, NC" /></label>
               <button type="button" onclick="parsePropertySearch()">Locate</button>
               <button type="button" class="secondary small" onclick="openExternalMap('street')">Street View</button>
               <button type="button" class="secondary small" onclick="openExternalMap('deeds')">NC Deeds</button>
@@ -243,21 +223,31 @@
               <label class="layer-check"><input id="lyr-nwi" type="checkbox" /> NWI Wetlands</label>
               <label class="layer-check"><input id="lyr-ncdeq" type="checkbox" /> NCDEQ Waters</label>
               <label class="layer-check"><input id="lyr-buffers" type="checkbox" checked onchange="renderBufferRings()" /> 50/100ft Rings</label>
-              <label class="layer-check"><input id="lyr-ssurgo" type="checkbox" onchange="renderCostSheet()" /> SSURGO Flag</label>
-              <button type="button" class="secondary small" onclick="clearOverlays()">Clear Layers</button>
               <span id="layer-status" style="color:var(--muted);margin-left:auto;">Parcels active</span>
             </div>
-            <div id="draw-status" class="status" style="margin-top:6px;">Preview-only mode: draw corners, drag handles, preview lots, then click Apply to Active Deal.</div>
+            <div class="form-grid" style="margin-top:10px;background:var(--surface);padding:10px;border-radius:8px;border:1px solid var(--border);">
+              <label>Access Edge
+                <select id="sb-access" onchange="recalcSandbox()">
+                  <option value="south">South Frontage</option>
+                  <option value="north">North Frontage</option>
+                  <option value="east">East Frontage</option>
+                  <option value="west">West Frontage</option>
+                </select>
+              </label>
+              <label>Road Width (ft) <input id="sb-road-w" type="number" value="50" oninput="recalcSandbox()" /></label>
+              <label>Setback (ft) <input id="sb-setback" type="number" value="35" oninput="recalcSandbox()" /></label>
+              <label>Avg Lot Depth (ft) <input id="sb-depth" type="number" value="200" oninput="recalcSandbox()" /></label>
+              <label>ROW / Open (%) <input id="sb-open-pct" type="number" value="20" oninput="recalcSandbox()" /></label>
+            </div>
+            <div id="draw-status" class="status" style="margin-top:6px;">Draw parcel corners, lock edges, then review engineering math below (preview-only until you click Apply to Active Deal).</div>
             <div id="gis-map"></div>
             <div class="kpi-grid">
-              <div class="kpi"><span>Preview Area</span><strong id="draw-acres">0.00 ac</strong></div>
-              <div class="kpi"><span>Preview Road Spine</span><strong id="draw-road-lf">0 LF</strong></div>
-              <div class="kpi"><span>Preview Lots</span><strong id="draw-lots">0 lots</strong></div>
-              <div class="kpi"><span>Preview Dev Cost</span><strong id="draw-dev-cost">$0</strong></div>
+              <div class="kpi"><span>Gross Drawn Area</span><strong id="draw-acres">0.00 ac</strong></div>
+              <div class="kpi"><span>Net Developable</span><strong id="draw-net-ac">0.00 ac</strong></div>
+              <div class="kpi"><span>Road Corridor Est.</span><strong id="draw-road-lf">0 LF</strong></div>
+              <div class="kpi"><span>Conservative Yield</span><strong id="draw-lots">0 lots</strong></div>
             </div>
-            <div class="stamp">
-              <strong>Illustrative Concept Only - Not a Survey.</strong> Conceptual Soil Probability Only - Requires Licensed NC Soil Scientist Perc &amp; County EHS Permit.
-            </div>
+            <div class="stamp"><strong>Sandbox Planning Estimate Only - Not a Survey.</strong> Final lot count requires licensed NC surveyor, soil scientist perc, and county EHS approval.</div>
           </div>
 
           <div class="card">
@@ -268,13 +258,7 @@
                 <label>Territory <select id="d-territory" onchange="populateCountySelect()"></select></label>
                 <label>County <select id="d-county" required></select></label>
                 <label>Year <input id="d-year" type="number" value="2026" required /></label>
-                <label>Source
-                  <select id="d-source" required>
-                    <option value="manual">Manual</option>
-                    <option value="gis_parcel">GIS Click</option>
-                    <option value="listing_link">Listing Link</option>
-                  </select>
-                </label>
+                <label>Target Close <input id="d-close-date" type="date" value="2027-06-30" /></label>
                 <label>Gross Acres <input id="d-acres" type="number" step="0.01" value="6.4" required /></label>
                 <label>ROW / Open % <input id="d-row-pct" type="number" step="1" value="20" required /></label>
                 <label>Min Lot (ac) <input id="d-min-lot" type="number" step="0.05" value="1.0" required /></label>
@@ -288,9 +272,7 @@
               <div class="yield-box">
                 <div>Net: <strong id="calc-net-acres">5.12 ac</strong></div>
                 <div>Auto Yield: <strong id="calc-auto-lots">5 lots</strong></div>
-                <label style="flex-direction:row;align-items:center;gap:6px;margin:0;">
-                  <input id="use-auto-lots" type="checkbox" checked style="width:auto;" /> Auto
-                </label>
+                <label style="flex-direction:row;align-items:center;gap:6px;margin:0;"><input id="use-auto-lots" type="checkbox" checked style="width:auto;" /> Auto</label>
               </div>
               <div class="actions">
                 <button type="submit">Add Deal</button>
@@ -303,22 +285,17 @@
         </div>
       </section>
 
-      <!-- VIEW 2: PIPELINE & STAGES -->
+      <!-- 2. PIPELINE & ORDER-OF-OPERATIONS GATES -->
       <section id="view-pipeline" class="view-section hidden">
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>Pipeline &amp; Stages</h2>
+              <h2>Pipeline, Buy-Box Fit &amp; Stage Gates</h2>
               <div id="status" class="status" style="color:var(--muted);font-weight:500;">Loading...</div>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-              <select id="stage-filter" style="width:auto;" onchange="renderTable()">
-                <option value="all">Stage: All</option>
-              </select>
-              <label style="flex-direction:row;align-items:center;gap:6px;margin:0;font-size:12px;">
-                <input id="offmarket-only" type="checkbox" style="width:auto;" onchange="renderTable()" />
-                Off-Market (10-30ac)
-              </label>
+              <select id="stage-filter" style="width:auto;" onchange="renderTable()"><option value="all">Stage: All</option></select>
+              <label style="flex-direction:row;align-items:center;gap:6px;margin:0;font-size:12px;"><input id="buybox-only" type="checkbox" style="width:auto;" onchange="renderTable()" /> Buy-Box Only</label>
             </div>
           </div>
 
@@ -338,7 +315,7 @@
         </div>
 
         <div id="quote-card" class="card">
-          <h2 style="margin:0 0 10px;font-size:16px;color:var(--navy);">Quote Override (Locked Ledger Source)</h2>
+          <h2 style="margin:0 0 10px;font-size:16px;color:var(--navy);">Quote Override (Ledger Source)</h2>
           <form id="quote-form">
             <div class="form-grid">
               <label style="grid-column: span 2;">Unlocked Project <select id="q-project" required></select></label>
@@ -352,21 +329,18 @@
               </label>
               <label>Amount ($) <input id="q-amount" type="number" step="1" required /></label>
             </div>
-            <div class="actions">
-              <button type="submit">Apply Override</button>
-              <span id="quote-status" class="status"></span>
-            </div>
+            <div class="actions"><button type="submit">Apply Override</button><span id="quote-status" class="status"></span></div>
           </form>
         </div>
       </section>
 
-      <!-- VIEW 3: ASSUMPTIONS, LINE-ITEM COST BREAKDOWN & ESTIMATE FILES -->
+      <!-- 3. COSTS & BIDS -->
       <section id="view-assumptions" class="view-section hidden">
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>Itemized Cost Sheet &amp; Estimate Backup</h2>
-              <p class="section-sub" style="margin:2px 0 0;">Break down every hard and soft cost line item, attach GC/engineer estimate files, and push verified figures into Deal Quotes.</p>
+              <h2>Itemized Cost Sheet &amp; Vendor Bids</h2>
+              <p class="section-sub" style="margin:2px 0 0;">Line-item hard/soft costs plus GC &amp; engineer estimate backup. Print for lenders and partners.</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="secondary small" onclick="resetAssumptionsToDeal()">Sync From Deal</button>
@@ -384,7 +358,7 @@
           </div>
 
           <div class="grid-2">
-            <div class="card" style="background:#f8fafc;">
+            <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Soft &amp; Pre-Development Line Items</h3>
               <table>
                 <thead><tr><th>Line Item</th><th class="num">Amount ($)</th></tr></thead>
@@ -398,7 +372,7 @@
               </table>
             </div>
 
-            <div class="card" style="background:#f8fafc;">
+            <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Hard Cost Line Items (Site &amp; Utilities)</h3>
               <table>
                 <thead><tr><th>Line Item</th><th class="num">Amount ($)</th></tr></thead>
@@ -414,7 +388,7 @@
           </div>
 
           <div class="grid-2" style="margin-top:14px;">
-            <div class="card" style="background:#f8fafc;">
+            <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Carry, Financing &amp; Contingency</h3>
               <div class="form-grid">
                 <label>Hard Contingency (%) <input id="a-cont-pct" type="number" step="1" value="15" oninput="renderCostSheet()" /></label>
@@ -424,13 +398,10 @@
                 <label>Property Tax / Yr ($) <input id="a-tax" type="number" step="250" value="3200" oninput="renderCostSheet()" /></label>
                 <label>Selling Friction (%) <input id="a-sell-pct" type="number" step="0.5" value="7" oninput="renderCostSheet()" /></label>
               </div>
-              <div class="actions">
-                <button type="button" onclick="saveCostSheet()">Save Cost Sheet</button>
-                <span id="a-status" class="status"></span>
-              </div>
+              <div class="actions"><button type="button" onclick="saveCostSheet()">Save Cost Sheet</button><span id="a-status" class="status"></span></div>
             </div>
 
-            <div class="card" style="background:#f8fafc;">
+            <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Estimate File Vault (GC / Engineer Quotes)</h3>
               <form id="estimate-form" style="display:flex;flex-direction:column;gap:8px;">
                 <div class="form-grid">
@@ -446,10 +417,7 @@
                   <label>Quote ($) <input id="est-amount" type="number" step="100" required /></label>
                   <label>File <input id="est-file" type="file" accept=".pdf,.csv,.xlsx,.png,.jpg,.jpeg" /></label>
                 </div>
-                <div class="actions" style="margin-top:4px;">
-                  <button type="submit" class="small">Attach Estimate</button>
-                  <span id="est-status" class="status"></span>
-                </div>
+                <div class="actions" style="margin-top:2px;"><button type="submit" class="small">Attach Estimate</button><span id="est-status" class="status"></span></div>
               </form>
               <div style="overflow-x:auto;margin-top:10px;">
                 <table>
@@ -462,10 +430,10 @@
         </div>
       </section>
 
-      <!-- VIEW 4: UNDERWRITE & HBU -->
+      <!-- 4. UNDERWRITE & FUNDING -->
       <section id="view-underwrite" class="view-section hidden">
         <div class="card">
-          <div class="card-header"><h2>Residual Land Model &amp; HBU Gate</h2></div>
+          <div class="card-header"><h2>Residual Land Model &amp; HBU Check</h2></div>
           <div class="form-grid">
             <label>Lot Comp Price ($) <input id="uw-lot-price" type="number" step="1000" value="85000" oninput="renderUnderwriting()" /></label>
             <label>New Home Price ($) <input id="uw-home-price" type="number" step="5000" value="380000" oninput="renderUnderwriting()" /></label>
@@ -473,9 +441,7 @@
             <label>Debt IR (%) <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="renderUnderwriting()" /></label>
             <label>Hold Months <input id="uw-hold" type="number" min="1" value="12" oninput="renderUnderwriting()" /></label>
             <label style="justify-content:center;">
-              <span style="display:flex;align-items:center;gap:6px;margin-top:14px;">
-                <input id="uw-staggered" type="checkbox" style="width:auto;" onchange="renderUnderwriting()" /> Staggered (Mo 7-12)
-              </span>
+              <span style="display:flex;align-items:center;gap:6px;margin-top:14px;"><input id="uw-staggered" type="checkbox" style="width:auto;" onchange="renderUnderwriting()" /> Staggered (Mo 7-12)</span>
             </label>
           </div>
           <div class="kpi-grid">
@@ -489,54 +455,47 @@
           <div id="hbu-row" class="hbu-row"></div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h2>Site Designer &amp; County Rule Audit</h2>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="tab-btn active" id="mode-auto" onclick="setDesignerMode('auto')">Auto-Optimize</button>
-              <button type="button" class="tab-btn" id="mode-manual" onclick="setDesignerMode('manual')">Manual Sandbox</button>
-            </div>
-          </div>
-          <div class="form-grid">
-            <label>Road LF <input id="sd-road-lf" type="number" value="420" oninput="renderCostSheet()" /></label>
-            <label>Slope % <input id="sd-slope" type="number" step="0.5" value="6" oninput="renderCostSheet()" /></label>
-            <label>Culverts <input id="sd-culverts" type="number" min="0" value="1" oninput="renderCostSheet()" /></label>
-            <label>Minor Sub Cap <input id="sd-minor-cap" type="number" min="1" value="5" oninput="renderCostSheet()" /></label>
-            <label>Diesel Index % <input id="sd-diesel" type="number" step="1" value="0" oninput="renderCostSheet()" /></label>
-            <label>Well-Septic Buffer (ft) <input id="sd-buffer" type="number" value="50" oninput="renderCostSheet()" /></label>
-          </div>
-          <div class="kpi-grid">
-            <div class="kpi"><span>Road / ROW Cost</span><strong id="sd-road-cost">$0</strong></div>
-            <div class="kpi"><span>Septic Primary + 100% Rep</span><strong id="sd-septic-zones">0 zones</strong></div>
-            <div class="kpi"><span>Subdivision Trigger</span><strong id="sd-trigger">Minor</strong></div>
-            <div class="kpi"><span>Slope / Perc Gate</span><strong id="sd-gate">Clear</strong></div>
-          </div>
-        </div>
-
         <div class="grid-2">
           <div class="card">
-            <h2 style="margin:0 0 6px;font-size:16px;color:var(--navy);">Deal Thesis (Poorvu 4-Part Lens)</h2>
-            <p class="section-sub">Qualitative deal diagnosis: does the dirt, debt stack, players, and municipal climate fit together?</p>
-            <div class="thesis-grid">
-              <label>Property (Dirt &amp; exit fit) <input id="th-prop" placeholder="Frontage, slope, septic fit" /></label>
-              <label>Capital Markets (Debt fit) <input id="th-cap" placeholder="Bank LTC and rate sensitivity" /></label>
-              <label>Players (Counterparties) <input id="th-players" placeholder="Seller, builder, county EHS" /></label>
-              <label>External Env (Macro &amp; UDO) <input id="th-ext" placeholder="Rates, diesel, moratoria" /></label>
+            <div class="card-header"><h2>Funding Stack &amp; Draws (Net Owed)</h2></div>
+            <div class="kpi-grid" style="margin-top:0;">
+              <div class="kpi"><span>Bank / LTC (Owed)</span><strong id="fs-bank">$0</strong></div>
+              <div class="kpi"><span>LP Equity (Owed)</span><strong id="fs-lp">$0</strong></div>
+              <div class="kpi"><span>GP Equity (Owed)</span><strong id="fs-gp">$0</strong></div>
+              <div class="kpi"><span>Paid to Date</span><strong id="fs-paid">$0</strong></div>
+              <div class="kpi"><span>Total Still Owed</span><strong id="fs-owed">$0</strong></div>
             </div>
-            <div class="actions">
-              <button type="button" onclick="saveThesis()">Save Thesis</button>
-              <span id="th-status" class="status"></span>
-            </div>
-            <div style="overflow-x:auto;margin-top:12px;">
+            <form id="draw-form" style="margin-top:12px;">
+              <div class="form-grid">
+                <label>Bucket
+                  <select id="fs-bucket">
+                    <option value="bank_ltc">Bank / LTC</option>
+                    <option value="lp">LP Equity</option>
+                    <option value="gp">GP Equity</option>
+                    <option value="seller_carry">Seller Carry</option>
+                  </select>
+                </label>
+                <label>Status
+                  <select id="fs-status">
+                    <option value="owed" selected>Owed</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </label>
+                <label>Amount ($) <input id="fs-amount" type="number" step="100" required /></label>
+                <label>Memo <input id="fs-memo" placeholder="Draw / deposit" /></label>
+              </div>
+              <div class="actions"><button type="submit">Log Draw</button><span id="fs-msg" class="status"></span></div>
+            </form>
+            <div style="overflow-x:auto;margin-top:10px;">
               <table>
-                <thead><tr><th>Risk</th><th>Severity</th><th class="num">Exposure</th><th>Mitigation</th></tr></thead>
-                <tbody id="risk-body"></tbody>
+                <thead><tr><th>Bucket</th><th>Status</th><th class="num">Amount</th><th>Memo</th><th>Action</th></tr></thead>
+                <tbody id="fs-body"></tbody>
               </table>
             </div>
           </div>
 
           <div class="card">
-            <h2 style="margin:0 0 10px;font-size:16px;color:var(--navy);">Submarket &amp; Deal Intel</h2>
+            <div class="card-header"><h2>Deal Memo &amp; Submarket Intel</h2></div>
             <form id="intel-form">
               <div class="form-grid">
                 <label>Zoning / Moratorium
@@ -546,142 +505,132 @@
                     <option value="moratorium">Water/Sewer Moratorium</option>
                   </select>
                 </label>
-                <label>Exit Velocity
-                  <select id="in-velocity">
-                    <option value="fast">Fast (&lt;6m)</option>
-                    <option value="normal" selected>Normal (6-12m)</option>
-                    <option value="slow">Slow (12m+)</option>
-                  </select>
-                </label>
-                <label style="grid-column: span 2;">Demand Catalyst / Corridor
-                  <input id="in-catalyst" placeholder="I-40 / I-74 access, Toyota Battery NC spillover" />
-                </label>
-                <label style="grid-column: 1 / -1;">Intel Summary
-                  <textarea id="in-notes" rows="3" placeholder="School district, county EHS turnaround, utility tie-in distance..."></textarea>
+                <label>Target Close Date <input id="in-close-date" type="date" /></label>
+                <label style="grid-column: 1 / -1;">Deal Memo (Why we buy / Key risks)
+                  <textarea id="in-notes" rows="4" placeholder="Corridor catalyst, seller motivation, county EHS turnaround, builder takeout..."></textarea>
                 </label>
               </div>
-              <div class="actions">
-                <button type="submit">Save Intel</button>
-                <span id="in-status" class="status"></span>
-              </div>
+              <div class="actions"><button type="submit">Save Deal Memo</button><span id="in-status" class="status"></span></div>
             </form>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 5: CAPITAL & DRAWS -->
-      <section id="view-capital" class="view-section hidden">
-        <div class="card">
-          <div class="card-header"><h2>Funding Stack &amp; Draws (Net Owed)</h2></div>
-          <div class="kpi-grid">
-            <div class="kpi"><span>Bank / LTC (Owed)</span><strong id="fs-bank">$0</strong></div>
-            <div class="kpi"><span>LP Equity (Owed)</span><strong id="fs-lp">$0</strong></div>
-            <div class="kpi"><span>GP Equity (Owed)</span><strong id="fs-gp">$0</strong></div>
-            <div class="kpi"><span>Seller Carry (Owed)</span><strong id="fs-carry">$0</strong></div>
-            <div class="kpi"><span>Paid to Date</span><strong id="fs-paid">$0</strong></div>
-            <div class="kpi"><span>Total Still Owed</span><strong id="fs-owed">$0</strong></div>
-          </div>
-          <form id="draw-form" style="margin-top:12px;">
-            <div class="form-grid">
-              <label>Bucket
-                <select id="fs-bucket">
-                  <option value="bank_ltc">Bank / LTC</option>
-                  <option value="lp">LP Equity</option>
-                  <option value="gp">GP Equity</option>
-                  <option value="seller_carry">Seller Carry</option>
-                </select>
-              </label>
-              <label>Status
-                <select id="fs-status">
-                  <option value="owed" selected>Owed (Commitment/Draw)</option>
-                  <option value="paid">Paid (Disbursed)</option>
-                </select>
-              </label>
-              <label>Amount ($) <input id="fs-amount" type="number" step="100" required /></label>
-              <label style="grid-column: span 2;">Memo <input id="fs-memo" placeholder="Initial deposit or grading draw #1" /></label>
+      <!-- 5. TASKS, GATES & TIMELINE -->
+      <section id="view-tasks" class="view-section hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Order-of-Operations Gate Checklist</h2>
+              <span id="gate-stage-badge" class="badge blue">Scouting</span>
             </div>
-            <div class="actions">
-              <button type="submit">Log Draw</button>
-              <span id="fs-msg" class="status"></span>
-            </div>
-          </form>
-          <div style="overflow-x:auto;margin-top:12px;">
-            <table>
-              <thead><tr><th>Bucket</th><th>Status</th><th class="num">Amount</th><th>Memo</th><th>Action</th></tr></thead>
-              <tbody id="fs-body"></tbody>
-            </table>
+            <p class="section-sub">Check required items to unlock advancing from the current stage to the next stage.</p>
+            <div id="gate-list" class="gate-list"></div>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="card-header"><h2>Org Defaults &amp; Scenario Settings</h2></div>
-          <form id="org-form">
-            <div class="form-grid">
-              <label>Conservative Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
-              <label>Conservative Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
-              <label>Upside Land Discount % <input id="o-ask-land" type="number" step="0.1" required /></label>
-              <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
-              <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
+          <div class="card">
+            <div class="card-header"><h2>Project Task List &amp; Owners</h2></div>
+            <form id="task-form" style="margin-bottom:12px;">
+              <div class="form-grid">
+                <label style="grid-column: span 2;">Task <input id="t-title" required placeholder="e.g. Order boundary survey" /></label>
+                <label>Owner Role
+                  <select id="t-owner">
+                    <option value="Acquisition Lead">Acquisition Lead</option>
+                    <option value="Field / GC">Field / GC</option>
+                    <option value="Lender">Lender</option>
+                    <option value="Closing Attorney">Closing Attorney</option>
+                  </select>
+                </label>
+                <label>Due Date <input id="t-due" type="date" /></label>
+              </div>
+              <div class="actions"><button type="submit">Add Task</button></div>
+            </form>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Done</th><th>Task</th><th>Owner</th><th>Due</th><th>Action</th></tr></thead>
+                <tbody id="task-body"></tbody>
+              </table>
             </div>
-            <div class="actions">
-              <button type="submit">Save Defaults</button>
-              <span id="org-status" class="status"></span>
-            </div>
-          </form>
+          </div>
         </div>
       </section>
 
-      <!-- VIEW 6: DEAL ROOMS & NOTES -->
-      <section id="view-rooms" class="view-section hidden">
+      <!-- 6. QUARTERLY & ANNUAL EARNINGS -->
+      <section id="view-earnings" class="view-section hidden">
         <div class="card">
           <div class="card-header">
-            <h2>Curated Deal-Room Briefs &amp; Sign-Off</h2>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="br-role" style="width:auto;" onchange="renderBrief()">
-                <option value="acquisition">Acquisition Lead</option>
-                <option value="field">Field / GC</option>
-                <option value="lender">Lender (LTC)</option>
-                <option value="lp">LP Partner</option>
-                <option value="sub">Subcontractor</option>
-              </select>
-              <button type="button" class="carolina small" onclick="signOffRole()">Sign Off Role</button>
-              <button type="button" class="secondary small" onclick="copyBrief()">Copy Brief</button>
-              <button type="button" class="small" onclick="window.print()">Print Brief</button>
+            <h2>Quarterly &amp; Annual Earnings (Projected vs. Actual Cash)</h2>
+            <span class="badge blue">Side-by-Side Rollup</span>
+          </div>
+          <div class="kpi-grid" style="margin-top:0;margin-bottom:14px;">
+            <div class="kpi"><span>Pipeline Gross Proj.</span><strong id="e-proj-rev">$0</strong></div>
+            <div class="kpi"><span>Pipeline Net Profit Proj.</span><strong id="e-proj-prof">$0</strong></div>
+            <div class="kpi"><span>Actual Paid Draws</span><strong id="e-act-paid">$0</strong></div>
+            <div class="kpi"><span>Total Still Owed</span><strong id="e-act-owed">$0</strong></div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Quarterly Performance</h3>
+              <table>
+                <thead><tr><th>Quarter</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead>
+                <tbody id="earn-q-body"></tbody>
+              </table>
+            </div>
+            <div>
+              <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Annual Performance</h3>
+              <table>
+                <thead><tr><th>Year</th><th class="num">Deals</th><th class="num">Proj. Profit</th><th class="num">Actual Paid</th></tr></thead>
+                <tbody id="earn-y-body"></tbody>
+              </table>
             </div>
           </div>
-          <div id="signoff-badges" class="hbu-row" style="margin-top:0;"></div>
-          <div id="brief-out" class="brief-box"></div>
         </div>
+      </section>
 
-        <div class="card">
-          <div class="card-header">
-            <h2>Site Notes &amp; Bids</h2>
-            <button class="secondary small" type="button" onclick="loadNotes()">Refresh</button>
+      <!-- 7. COMPANY PROFILE & BUY-BOX -->
+      <section id="view-settings" class="view-section hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Company Profile &amp; Branding</h2>
+            <p class="section-sub">Each company sets its own workspace identity, license info, and deal buy-box guidelines.</p>
+            <form id="company-form">
+              <div class="form-grid">
+                <label style="grid-column: span 2;">Company Name <input id="cp-name" value="The Kiger Organization" /></label>
+                <label>Broker / GC License # <input id="cp-license" value="NC #355236" /></label>
+                <label>Primary Region <input id="cp-region" value="Piedmont Triad, NC" /></label>
+                <label>Min Acres (Buy-Box) <input id="cp-min-ac" type="number" step="0.5" value="2" /></label>
+                <label>Max Acres (Buy-Box) <input id="cp-max-ac" type="number" step="0.5" value="35" /></label>
+                <label>Target Margin (%) <input id="cp-margin" type="number" step="0.5" value="18" /></label>
+                <label>Min DSCR <input id="cp-dscr" type="number" step="0.05" value="1.25" /></label>
+              </div>
+              <div class="actions"><button type="submit">Save Company Profile</button><span id="cp-status" class="status"></span></div>
+            </form>
           </div>
-          <form id="note-form" style="margin-bottom:14px;">
-            <div class="form-grid">
-              <label style="grid-column: span 2;">Property <select id="n-project" required></select></label>
-              <label>Type
-                <select id="n-type" required>
-                  <option value="site_note">Site Note</option>
-                  <option value="sub_bid">Sub Bid ($)</option>
-                  <option value="perc_soil">Perc / Soil</option>
-                  <option value="issue">Flag</option>
-                </select>
-              </label>
-              <label>Bid ($) <input id="n-bid" type="number" step="1" /></label>
-              <label style="grid-column: 1 / -1;">Note <input id="n-text" required /></label>
+
+          <div class="card">
+            <h2 style="margin:0 0 8px;font-size:16px;color:var(--navy);">Site Notes &amp; Bids</h2>
+            <form id="note-form" style="margin-bottom:12px;">
+              <div class="form-grid">
+                <label>Property <select id="n-project" required></select></label>
+                <label>Type
+                  <select id="n-type" required>
+                    <option value="site_note">Site Note</option>
+                    <option value="sub_bid">Sub Bid ($)</option>
+                    <option value="perc_soil">Perc / Soil</option>
+                    <option value="issue">Flag</option>
+                  </select>
+                </label>
+                <label>Bid ($) <input id="n-bid" type="number" step="1" /></label>
+                <label style="grid-column: 1 / -1;">Note <input id="n-text" required /></label>
+              </div>
+              <div class="actions"><button type="submit">Post Note</button><span id="note-status" class="status"></span></div>
+            </form>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Property</th><th>Type</th><th>Note</th><th class="num">Bid</th><th>Action</th></tr></thead>
+                <tbody id="notes-body"></tbody>
+              </table>
             </div>
-            <div class="actions">
-              <button type="submit">Post Note</button>
-              <span id="note-status" class="status"></span>
-            </div>
-          </form>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>Property</th><th>Type</th><th>Note</th><th class="num">Bid</th><th>Author</th><th>Action</th></tr></thead>
-              <tbody id="notes-body"></tbody>
-            </table>
           </div>
         </div>
       </section>
@@ -698,24 +647,31 @@
       <button type="button" class="small" onclick="runAgentAudit('audit')">Audit Deal</button>
       <button type="button" class="small" onclick="runAgentAudit('killswitch')">Kill-Switch</button>
       <button type="button" class="small" onclick="runAgentAudit('maxbid')">Max Bid</button>
-      <button type="button" class="small" onclick="runAgentAudit('stress')">+15% Hard</button>
+      <button type="button" class="small" onclick="runAgentAudit('buybox')">Buy-Box</button>
     </div>
     <form id="agent-form" style="display:flex;gap:6px;margin-bottom:8px;">
-      <input id="agent-input" placeholder="Ask: margin, leverage, septic, stage, max bid..." />
+      <input id="agent-input" placeholder="Ask: margin, leverage, buy-box, max bid..." />
       <button type="submit" class="small" style="background:var(--navy);color:#fff;border:0;">Run</button>
     </form>
     <div id="agent-out" class="brief-box" style="margin-top:0;max-height:220px;overflow-y:auto;">Click Audit Deal or type a question.</div>
   </div>
 
-  <footer>Tax: NC County GIS | Fuel: EIA | Parcels: NC OneMap | Flood: FEMA NFHL | Wetlands: NWI | Waters: NCDEQ | Desktop Est. Only</footer>
+  <footer>Kiger Land Studio | Carolina Navy &amp; Blue Operating System | NC OneMap / FEMA / NWI / NCDEQ | Desktop Planning Estimates</footer>
 
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
 
-    const STAGES = ["Scouting", "Underwriting", "LOI / Option", "Due Diligence / Perc", "Closing", "Development", "Exit"];
-    const ROLES = ["acquisition", "field", "lender", "lp", "sub"];
-    const ROLE_LABELS = { acquisition: "Acquisition Lead", field: "Field / GC", lender: "Lender (LTC)", lp: "LP Partner", sub: "Subcontractor" };
+    const STAGES = ["Scouting", "Underwriting", "LOI / Commitment", "Due Diligence / Perc", "Closing", "Development", "Exit"];
+    const GATE_TEMPLATES = {
+      "Scouting": ["Confirm parcel boundary & acreage", "Check FEMA/NWI/waters overlay"],
+      "Underwriting": ["Complete itemized cost sheet", "Verify comps & residual land bid"],
+      "LOI / Commitment": ["Seller LOI/option signed", "Earnest money deposit scheduled"],
+      "Due Diligence / Perc": ["Soil scientist perc test completed", "Boundary/topo survey received"],
+      "Closing": ["Title & attorney settlement approved", "Loan / equity funds wired"],
+      "Development": ["County grading/EHS permits issued", "GC draws & inspections tracked"],
+      "Exit": ["Final plat recorded", "Lot/home closing proceeds reconciled"]
+    };
 
     const OVERLAY_URLS = {
       parcels: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
@@ -728,40 +684,32 @@
       "Piedmont Triad": ["Alamance", "Davidson", "Davie", "Forsyth", "Guilford", "Randolph", "Stokes"],
       "Triangle": ["Chatham", "Durham", "Franklin", "Granville", "Harnett", "Johnston", "Lee", "Orange", "Person", "Vance", "Wake"],
       "Charlotte Metro": ["Anson", "Cabarrus", "Cleveland", "Gaston", "Iredell", "Lincoln", "Mecklenburg", "Rowan", "Stanly", "Union"],
-      "Foothills & Northwest": ["Alexander", "Alleghany", "Ashe", "Burke", "Caldwell", "McDowell", "Rutherford", "Surry", "Watauga", "Wilkes", "Yadkin"],
-      "Mountains": ["Avery", "Buncombe", "Cherokee", "Clay", "Graham", "Haywood", "Henderson", "Jackson", "Macon", "Madison", "Mitchell", "Polk", "Swain", "Transylvania", "Yancey"],
-      "Sandhills": ["Bladen", "Cumberland", "Hoke", "Montgomery", "Moore", "Richmond", "Robeson", "Scotland"],
-      "Coastal Plain": ["Beaufort", "Bertie", "Camden", "Carteret", "Chowan", "Columbus", "Craven", "Currituck", "Dare", "Duplin", "Edgecombe", "Gates", "Greene", "Halifax", "Hertford", "Hyde", "Jones", "Lenoir", "Martin", "Nash", "New Hanover", "Northampton", "Onslow", "Pamlico", "Pasquotank", "Pender", "Perquimans", "Pitt", "Sampson", "Tyrrell", "Warren", "Washington", "Wayne", "Wilson"]
+      "Coastal Plain": ["Beaufort", "Brunswick", "Carteret", "Craven", "New Hanover", "Onslow", "Pender", "Pitt", "Wake"]
     };
-
     const COUNTY_TO_TERRITORY = {};
     Object.entries(NC_TERRITORIES).forEach(([terr, list]) => list.forEach((c) => { COUNTY_TO_TERRITORY[c.toLowerCase()] = terr; }));
 
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
-    let fundingDrawsByProject = {}, intelByProject = {}, thesisByProject = {}, stagesByProject = {}, costSheetByProject = {}, estimatesByProject = {}, signoffsByProject = {};
-    let designerMode = "auto", drawingMode = false;
-    let drawPoints = [], drawPolygon = null, drawHandles = [], subdivGroup = null;
-    let previewMetrics = { acres: 0, roadLf: 0, lots: 0, devCost: 0 };
+    let fundingDrawsByProject = {}, intelByProject = {}, stagesByProject = {}, costSheetByProject = {}, estimatesByProject = {};
+    let gatesByProject = {}, tasksByProject = {}, closeDatesByProject = {};
+    let companyProfile = { name: "The Kiger Organization", license: "NC #355236", region: "Piedmont Triad, NC", minAc: 2, maxAc: 35, targetMargin: 18, minDscr: 1.25 };
+    let drawingMode = false, boundaryLocked = false;
+    let drawPoints = [], drawPolygon = null, drawHandles = [];
+    let sandboxMetrics = { acres: 0, netAc: 0, roadLf: 0, lots: 0 };
     let currentDeals = [], currentNotes = [], currentUserEmail = "", currentUserId = "";
     let activeWorkspaceId = null, activeCase = "base", userRole = "admin", previewRole = "actual";
     let gisMap = null, gisMarker = null, lastLatLng = null, bufferLayerGroup = null;
     const layers = { parcels: null, fema: null, nwi: null, ncdeq: null };
 
-    const keyFor = (prefix) => `kls_${prefix}_${activeWorkspaceId || "default"}`;
-    const loadObj = (prefix) => { try { return JSON.parse(localStorage.getItem(keyFor(prefix)) || "{}"); } catch (_) { return {}; } };
-    const saveObj = (prefix, obj) => { try { localStorage.setItem(keyFor(prefix), JSON.stringify(obj)); } catch (_) {} };
+    const keyFor = (p) => `kls4_${p}_${activeWorkspaceId || "default"}`;
+    const loadObj = (p) => { try { return JSON.parse(localStorage.getItem(keyFor(p)) || "{}"); } catch (_) { return {}; } };
+    const saveObj = (p, o) => { try { localStorage.setItem(keyFor(p), JSON.stringify(o)); } catch (_) {} };
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
     const cleanYear = (y) => String(y || "").replace(/^CY\s*/i, "").trim();
     const effectiveRole = () => (previewRole === "subcontractor" ? "subcontractor" : userRole);
     const dealStage = (pid) => stagesByProject[pid] || "Scouting";
 
     function showAuthError(msg) { const el = document.getElementById("auth-error"); if (el) el.textContent = msg || ""; }
-    window.addEventListener("error", (ev) => {
-      const msg = ev && ev.message ? ev.message : "";
-      if (msg.includes("message port") || msg.includes("FrameDoesNotExist")) return;
-      showAuthError(msg);
-    });
-
     let sb = null;
     function initSupabase() {
       if (sb) return sb;
@@ -773,7 +721,7 @@
 
     function setView(view) {
       const isSub = effectiveRole() === "subcontractor";
-      if (isSub && view !== "pipeline" && view !== "rooms") view = "pipeline";
+      if (isSub && view !== "pipeline" && view !== "settings") view = "pipeline";
       location.hash = "/" + view;
       document.querySelectorAll(".view-section").forEach((s) => s.classList.add("hidden"));
       const target = document.getElementById("view-" + view);
@@ -781,7 +729,8 @@
       document.querySelectorAll("#topnav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
       if (view === "scout" && !isSub) { initGISMap(); setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 180); }
       if (view === "assumptions") { renderCostSheet(); renderEstimates(); }
-      if (view === "rooms") renderBrief();
+      if (view === "tasks") { renderGates(); renderTasks(); }
+      if (view === "earnings") renderEarnings();
     }
 
     function renderLoggedOut() { document.getElementById("auth-view").classList.remove("hidden"); document.getElementById("app-view").classList.add("hidden"); document.getElementById("user-bar").classList.add("hidden"); document.getElementById("topnav").classList.add("hidden"); }
@@ -789,407 +738,398 @@
     function loadFavoriteCountiesLocal() { try { const arr = JSON.parse(localStorage.getItem(keyFor("fav_counties")) || "null"); if (Array.isArray(arr) && arr.length) favoriteCounties = arr; } catch (_) {} }
     function renderFavoriteChips() { const box = document.getElementById("fav-county-chips"); if (box) box.innerHTML = favoriteCounties.map((c) => `<button type="button" class="fav-chip" onclick="selectFavoriteCounty('${c}')">&#9733; ${c}</button>`).join(""); }
     function selectFavoriteCounty(county) { document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()] || "Piedmont Triad"; populateCountySelect(county); }
-
-    async function toggleFavoriteCounty() {
-      const county = document.getElementById("d-county").value; if (!county) return;
-      if (favoriteCounties.includes(county)) { if (favoriteCounties.length > 1) favoriteCounties = favoriteCounties.filter((c) => c !== county); } else favoriteCounties = [...favoriteCounties, county];
-      try { localStorage.setItem(keyFor("fav_counties"), JSON.stringify(favoriteCounties)); } catch (_) {}
-      if (sb && activeWorkspaceId) await sb.from("org_settings").update({ favorite_counties: favoriteCounties }).eq("workspace_id", activeWorkspaceId);
-      renderFavoriteChips();
-    }
-
+    async function toggleFavoriteCounty() { const county = document.getElementById("d-county").value; if (!county) return; favoriteCounties = favoriteCounties.includes(county) ? (favoriteCounties.length > 1 ? favoriteCounties.filter((c) => c !== county) : favoriteCounties) : [...favoriteCounties, county]; localStorage.setItem(keyFor("fav_counties"), JSON.stringify(favoriteCounties)); renderFavoriteChips(); }
     function populateTerritorySelect() { const tSel = document.getElementById("d-territory"); if (!tSel) return; tSel.innerHTML = `<option value="Favorites">Org Favorites (${favoriteCounties.length})</option>` + Object.keys(NC_TERRITORIES).map((k) => `<option value="${k}">${k}</option>`).join(""); tSel.value = "Favorites"; populateCountySelect(); }
-    function populateCountySelect(preferredCounty) { const tVal = document.getElementById("d-territory").value, cSel = document.getElementById("d-county"); const list = tVal === "Favorites" ? favoriteCounties : (NC_TERRITORIES[tVal] || []); cSel.innerHTML = list.map((c) => `<option value="${c}">${c}</option>`).join(""); if (preferredCounty && list.includes(preferredCounty)) cSel.value = preferredCounty; renderFavoriteChips(); }
-    const noteTypeLabel = (t) => ({ site_note: '<span class="badge blue">Site Note</span>', sub_bid: '<span class="badge green">Sub Bid</span>', perc_soil: '<span class="badge amber">Perc / Soil</span>', issue: '<span class="badge red">Flag</span>' }[t] || `<span class="badge blue">${t}</span>`);
+    function populateCountySelect(pref) { const tVal = document.getElementById("d-territory").value, cSel = document.getElementById("d-county"); const list = tVal === "Favorites" ? favoriteCounties : (NC_TERRITORIES[tVal] || []); cSel.innerHTML = list.map((c) => `<option value="${c}">${c}</option>`).join(""); if (pref && list.includes(pref)) cSel.value = pref; renderFavoriteChips(); }
 
+    function activeDeal() { const pid = document.getElementById("global-deal")?.value; return currentDeals.find((d) => d.project_id === pid) || currentDeals[0] || null; }
     function calcCases(d) {
       const baseLand = Number(d.base_land_cost || 0), baseHard = Number(d.base_hard_cost || 0), baseCarry = Number(d.base_carry_cost || 0), baseSoft = Number(d.base_soft_cost || 0);
       const baseAllIn = baseLand + baseHard + baseCarry + baseSoft;
       const consHard = baseHard * (1 + Number(d.downside_hard_pct || 0) / 100);
       const upsideLand = baseLand * (1 - Math.abs(Number(d.seller_ask_land_pct || 10)) / 100);
-      return {
-        base: { land: baseLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: baseAllIn },
-        downside: { land: baseLand, hard: consHard, carrySoft: baseCarry + baseSoft, allIn: baseLand + consHard + baseCarry + baseSoft },
-        seller_ask: { land: upsideLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: upsideLand + baseHard + baseCarry + baseSoft }
-      };
+      return { base: { land: baseLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: baseAllIn }, downside: { land: baseLand, hard: consHard, carrySoft: baseCarry + baseSoft, allIn: baseLand + consHard + baseCarry + baseSoft }, seller_ask: { land: upsideLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: upsideLand + baseHard + baseCarry + baseSoft } };
     }
-
     function bucketNetOwed(draws, bucket) {
       const owed = draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
       const paid = draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
       return Math.max(0, owed - paid);
     }
+    function buyBoxStatus(d) {
+      const ac = Number(d.acres || 0);
+      return ac >= Number(companyProfile.minAc || 0) && ac <= Number(companyProfile.maxAc || 999);
+    }
 
-    function activeDeal() { const pid = document.getElementById("global-deal")?.value; return currentDeals.find((d) => d.project_id === pid) || currentDeals[0] || null; }
-    function updateGlobalStageUI() { const d = activeDeal(); if (!d) return; const st = dealStage(d.project_id); document.getElementById("global-stage-pill").textContent = st; document.getElementById("global-advance-btn").disabled = Boolean(d.is_locked) || STAGES.indexOf(st) >= STAGES.length - 1; }
+    function gateDoneCount(pid, stage) {
+      const req = GATE_TEMPLATES[stage] || [];
+      const done = (gatesByProject[pid] && gatesByProject[pid][stage]) || {};
+      return { done: req.filter((_, i) => done[i]).length, total: req.length };
+    }
+
+    function updateGlobalStageUI() {
+      const d = activeDeal(); if (!d) return;
+      const st = dealStage(d.project_id), gc = gateDoneCount(d.project_id, st);
+      document.getElementById("global-stage-pill").textContent = st;
+      document.getElementById("global-gate-hint").textContent = `Gates: ${gc.done}/${gc.total}`;
+      document.getElementById("global-advance-btn").disabled = Boolean(d.is_locked) || STAGES.indexOf(st) >= STAGES.length - 1;
+    }
 
     function syncAllDealSelectors(pid) {
       if (!pid) return;
       const g = document.getElementById("global-deal"); if (g && g.value !== pid) g.value = pid;
-      updateGlobalStageUI(); resetAssumptionsToDeal(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderThesis(); renderCostSheet(); renderEstimates(); renderBrief();
+      updateGlobalStageUI(); resetAssumptionsToDeal(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderGates(); renderTasks(); renderEarnings();
     }
 
-    function setDealStage(pid, nextStage) { const d = currentDeals.find((x) => x.project_id === pid); if (d && d.is_locked) { alert("Unlock this record before changing its stage."); return; } stagesByProject[pid] = nextStage; saveObj("stages", stagesByProject); updateGlobalStageUI(); renderTable(); renderBrief(); }
-    function advanceDealStage(pid) { const d = currentDeals.find((x) => x.project_id === pid); if (!d || d.is_locked) return; const idx = STAGES.indexOf(dealStage(pid)); if (idx >= 0 && idx < STAGES.length - 1) setDealStage(pid, STAGES[idx + 1]); }
-    function advanceActiveDealStage() { const d = activeDeal(); if (d) advanceDealStage(d.project_id); }
-
-    function resetAssumptionsToDeal() {
-      const d = activeDeal(); if (!d) return;
-      const s = costSheetByProject[d.project_id] || {}, c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1);
-      document.getElementById("a-land").value = s.land ?? Math.round(c.base.land || 140000);
-      document.getElementById("a-closing").value = s.closing ?? 6500;
-      document.getElementById("a-survey").value = s.survey ?? 8500;
-      document.getElementById("a-soil").value = s.soil ?? 4500;
-      document.getElementById("a-eng").value = s.eng ?? 12000;
-      document.getElementById("a-permit").value = s.permit ?? 4000;
-      document.getElementById("a-clear").value = s.clear ?? 28800;
-      document.getElementById("a-grade").value = s.grade ?? 34000;
-      document.getElementById("a-road").value = s.road ?? 48300;
-      document.getElementById("a-util").value = s.util ?? (lots * 9200);
-      document.getElementById("a-cont-pct").value = s.contPct ?? 15;
-      document.getElementById("a-ltc").value = s.ltc ?? Number(d.ltc_pct || 65);
-      document.getElementById("a-ir").value = s.ir ?? Number(d.debt_ir_pct || 7.5);
-      document.getElementById("a-hold").value = s.hold ?? Number(d.hold_months || 12);
-      document.getElementById("a-tax").value = s.tax ?? 3200;
-      document.getElementById("a-sell-pct").value = s.sellPct ?? 7;
-      renderCostSheet();
-    }
-
-    function readCostSheet() {
-      return {
-        land: Number(document.getElementById("a-land").value) || 0, closing: Number(document.getElementById("a-closing").value) || 0,
-        survey: Number(document.getElementById("a-survey").value) || 0, soil: Number(document.getElementById("a-soil").value) || 0,
-        eng: Number(document.getElementById("a-eng").value) || 0, permit: Number(document.getElementById("a-permit").value) || 0,
-        clear: Number(document.getElementById("a-clear").value) || 0, grade: Number(document.getElementById("a-grade").value) || 0,
-        road: Number(document.getElementById("a-road").value) || 0, util: Number(document.getElementById("a-util").value) || 0,
-        contPct: Number(document.getElementById("a-cont-pct").value) || 0, ltc: Number(document.getElementById("a-ltc").value) || 65,
-        ir: Number(document.getElementById("a-ir").value) || 7.5, hold: Number(document.getElementById("a-hold").value) || 12,
-        tax: Number(document.getElementById("a-tax").value) || 0, sellPct: Number(document.getElementById("a-sell-pct").value) || 7
-      };
-    }
-
-    function renderCostSheet() {
-      const d = activeDeal(); if (!d) return;
-      const a = readCostSheet();
-      const soft = a.closing + a.survey + a.soil + a.eng + a.permit;
-      const rawHard = a.clear + a.grade + a.road + a.util;
-      const dieselMult = 1 + (Number(document.getElementById("sd-diesel")?.value) || 0) / 100;
-      const hard = rawHard * (1 + a.contPct / 100) * dieselMult;
-      const loan = (a.land + hard) * (a.ltc / 100);
-      const carry = loan * (a.ir / 100) * (a.hold / 12) + a.tax * (a.hold / 12);
-      document.getElementById("a-sum-land").textContent = fmt(a.land);
-      document.getElementById("a-sum-soft").textContent = fmt(soft);
-      document.getElementById("a-sum-dev").textContent = fmt(hard);
-      document.getElementById("a-sum-carry").textContent = fmt(carry);
-      document.getElementById("a-sum-total").textContent = fmt(a.land + soft + hard + carry);
-
-      const roadLf = Number(document.getElementById("sd-road-lf")?.value) || 420;
-      const culverts = Number(document.getElementById("sd-culverts")?.value) || 1;
-      const minorCap = Number(document.getElementById("sd-minor-cap")?.value) || 5;
-      const slope = Number(document.getElementById("sd-slope")?.value) || 6;
-      const bufferFt = Number(document.getElementById("sd-buffer")?.value) || 50;
-      const ssurgo = document.getElementById("lyr-ssurgo")?.checked;
-      const lots = Math.max(1, Number(d.lots) || 1);
-      document.getElementById("sd-road-cost").textContent = fmt((roadLf * 115 + culverts * 8500) * (designerMode === "auto" ? 0.92 : 1.0) * dieselMult);
-      document.getElementById("sd-septic-zones").textContent = `${lots} Primary + ${lots} Rep`;
-      document.getElementById("sd-trigger").textContent = lots > minorCap ? "Major Subdiv" : "Minor Subdiv";
-      document.getElementById("sd-gate").textContent = slope > 12 ? "Slope >12%" : (bufferFt < 50 ? "Buffer <50ft" : (ssurgo ? "SSURGO Audit" : "Clear"));
-    }
-
-    function saveCostSheet() {
-      const d = activeDeal(); if (!d) return;
-      costSheetByProject[d.project_id] = readCostSheet();
-      saveObj("cost_sheet", costSheetByProject);
-      document.getElementById("a-status").textContent = "Cost sheet saved!";
-    }
-
-    async function pushAssumptionsToQuotes() {
-      const d = activeDeal(); if (!d || !sb) return;
-      if (d.is_locked) { alert("Unlock deal before pushing quote overrides."); return; }
-      const a = readCostSheet();
-      const soft = a.closing + a.survey + a.soil + a.eng + a.permit;
-      const hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100);
-      const carry = ((a.land + hard) * (a.ltc / 100)) * (a.ir / 100) * (a.hold / 12) + a.tax * (a.hold / 12);
-      const pairs = [["land", a.land], ["hard_cost", hard], ["closing_soft", soft], ["debt_carry", carry]];
-      for (const [cat, amt] of pairs) {
-        await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", d.project_id).eq("category", cat);
-        await sb.from("project_quotes").insert([{ project_id: d.project_id, category: cat, true_quote_amount: Math.round(amt), is_active_override: true }]);
+    function tryAdvanceStage(pid) {
+      const d = currentDeals.find((x) => x.project_id === pid); if (!d || d.is_locked) return;
+      const cur = dealStage(pid), idx = STAGES.indexOf(cur); if (idx < 0 || idx >= STAGES.length - 1) return;
+      const gc = gateDoneCount(pid, cur);
+      if (gc.done < gc.total) {
+        const ok = confirm(`Gate incomplete (${gc.done}/${gc.total}) for ${cur}. Override and advance to ${STAGES[idx + 1]}?`);
+        if (!ok) { setView("tasks"); return; }
       }
-      costSheetByProject[d.project_id] = a; saveObj("cost_sheet", costSheetByProject);
-      document.getElementById("a-status").textContent = "Pushed to Deal Quotes!";
-      await loadDeals();
+      stagesByProject[pid] = STAGES[idx + 1]; saveObj("stages", stagesByProject);
+      updateGlobalStageUI(); renderTable(); renderGates();
+    }
+    function advanceActiveDealStage() { const d = activeDeal(); if (d) tryAdvanceStage(d.project_id); }
+
+    function toggleGateItem(pid, stage, idx) {
+      if (!gatesByProject[pid]) gatesByProject[pid] = {};
+      if (!gatesByProject[pid][stage]) gatesByProject[pid][stage] = {};
+      gatesByProject[pid][stage][idx] = !gatesByProject[pid][stage][idx];
+      saveObj("gates", gatesByProject); updateGlobalStageUI(); renderGates();
     }
 
-    function renderEstimates() {
-      const d = activeDeal(), tbody = document.getElementById("est-body"); if (!d || !tbody) return;
-      const rows = estimatesByProject[d.project_id] || [];
-      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No estimate files attached.</td></tr>`; return; }
-      tbody.innerHTML = rows.map((r, idx) => `<tr><td><strong>${r.vendor}</strong></td><td>${r.cat}</td><td class="num">${fmt(r.amount)}</td><td>${r.fileName || "Quote entry"}</td><td><button class="small" type="button" onclick="deleteEstimate('${d.project_id}', ${idx})">Remove</button></td></tr>`).join("");
+    function renderGates() {
+      const d = activeDeal(), list = document.getElementById("gate-list"); if (!d || !list) return;
+      const st = dealStage(d.project_id), req = GATE_TEMPLATES[st] || [], done = (gatesByProject[d.project_id] && gatesByProject[d.project_id][st]) || {};
+      document.getElementById("gate-stage-badge").textContent = st;
+      list.innerHTML = req.map((txt, i) => `
+        <label class="gate-item" style="flex-direction:row;">
+          <span style="display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" ${done[i] ? "checked" : ""} onchange="toggleGateItem('${d.project_id}', '${st}', ${i})" />
+            ${txt}
+          </span>
+          <span class="badge ${done[i] ? "green" : "amber"}">${done[i] ? "Done" : "Required"}</span>
+        </label>
+      `).join("");
     }
 
-    function deleteEstimate(pid, idx) { const rows = estimatesByProject[pid] || []; rows.splice(idx, 1); estimatesByProject[pid] = rows; saveObj("estimates", estimatesByProject); renderEstimates(); }
+    function renderTasks() {
+      const d = activeDeal(), tbody = document.getElementById("task-body"); if (!d || !tbody) return;
+      const rows = tasksByProject[d.project_id] || [];
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No tasks yet.</td></tr>`; return; }
+      tbody.innerHTML = rows.map((t, i) => `
+        <tr>
+          <td><input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} onchange="toggleTask('${d.project_id}', ${i})" /></td>
+          <td style="${t.done ? "text-decoration:line-through;color:var(--muted);" : ""}"><strong>${t.title}</strong></td>
+          <td>${t.owner}</td>
+          <td>${t.due || "-"}</td>
+          <td><button class="small" type="button" onclick="deleteTask('${d.project_id}', ${i})">Delete</button></td>
+        </tr>
+      `).join("");
+    }
+    function toggleTask(pid, i) { tasksByProject[pid][i].done = !tasksByProject[pid][i].done; saveObj("tasks", tasksByProject); renderTasks(); }
+    function deleteTask(pid, i) { tasksByProject[pid].splice(i, 1); saveObj("tasks", tasksByProject); renderTasks(); }
 
-    function toggleDrawParcel() { drawingMode = !drawingMode; document.getElementById("btn-draw-parcel").classList.toggle("active-tool", drawingMode); document.getElementById("draw-status").textContent = drawingMode ? "Draw mode ON: click corners on the map, then click Preview Subdivide." : "Preview-only mode: drag handles or click Preview Subdivide."; }
+    function renderEarnings() {
+      let projRev = 0, projProf = 0, actPaid = 0, actOwed = 0;
+      const qMap = {}, yMap = {};
+      currentDeals.forEach((d) => {
+        const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1);
+        const rev = lots * 85000 * 0.93, prof = rev - c.base.allIn;
+        const closeDt = closeDatesByProject[d.project_id] || `${cleanYear(d.record_year) || 2027}-06-30`;
+        const yr = closeDt.slice(0, 4), mo = Number(closeDt.slice(5, 7)) || 6, q = `${yr} Q${Math.ceil(mo / 3)}`;
+        const draws = fundingDrawsByProject[d.project_id] || [];
+        const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+        const owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) => s + bucketNetOwed(draws, b), 0);
+        projRev += rev; projProf += prof; actPaid += paid; actOwed += owed;
+        if (!qMap[q]) qMap[q] = { deals: 0, prof: 0, paid: 0 }; qMap[q].deals++; qMap[q].prof += prof; qMap[q].paid += paid;
+        if (!yMap[yr]) yMap[yr] = { deals: 0, prof: 0, paid: 0 }; yMap[yr].deals++; yMap[yr].prof += prof; yMap[yr].paid += paid;
+      });
+      document.getElementById("e-proj-rev").textContent = fmt(projRev);
+      document.getElementById("e-proj-prof").textContent = fmt(projProf);
+      document.getElementById("e-act-paid").textContent = fmt(actPaid);
+      document.getElementById("e-act-owed").textContent = fmt(actOwed);
+      document.getElementById("earn-q-body").innerHTML = Object.entries(qMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join("");
+      document.getElementById("earn-y-body").innerHTML = Object.entries(yMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join("");
+    }
 
+    function applyCompanyBranding() {
+      document.getElementById("brand-company").textContent = companyProfile.name || "The Kiger Organization";
+      document.getElementById("cp-name").value = companyProfile.name || "";
+      document.getElementById("cp-license").value = companyProfile.license || "";
+      document.getElementById("cp-region").value = companyProfile.region || "";
+      document.getElementById("cp-min-ac").value = companyProfile.minAc ?? 2;
+      document.getElementById("cp-max-ac").value = companyProfile.maxAc ?? 35;
+      document.getElementById("cp-margin").value = companyProfile.targetMargin ?? 18;
+      document.getElementById("cp-dscr").value = companyProfile.minDscr ?? 1.25;
+    }
+
+    function toggleDrawParcel() {
+      if (boundaryLocked) { alert("Unlock boundary edges first."); return; }
+      drawingMode = !drawingMode;
+      document.getElementById("btn-draw-parcel").classList.toggle("active-tool", drawingMode);
+      document.getElementById("draw-status").textContent = drawingMode ? "Draw mode ON: click parcel corners on map." : "Draw mode paused.";
+    }
+    function toggleBoundaryLock() {
+      boundaryLocked = !boundaryLocked;
+      if (boundaryLocked) drawingMode = false;
+      document.getElementById("btn-draw-parcel").classList.remove("active-tool");
+      document.getElementById("btn-lock-boundary").classList.toggle("active-tool", boundaryLocked);
+      document.getElementById("btn-lock-boundary").textContent = boundaryLocked ? "Edges Locked" : "Lock Edges";
+      drawHandles.forEach((m) => boundaryLocked ? m.dragging.disable() : m.dragging.enable());
+      document.getElementById("draw-status").textContent = boundaryLocked ? "Parcel edges locked for sandbox sizing." : "Parcel edges unlocked for dragging.";
+    }
     function clearDrawnGeometry() {
-      drawingMode = false; document.getElementById("btn-draw-parcel").classList.remove("active-tool"); drawPoints = [];
+      drawingMode = false; boundaryLocked = false; drawPoints = [];
+      document.getElementById("btn-draw-parcel").classList.remove("active-tool");
+      document.getElementById("btn-lock-boundary").classList.remove("active-tool");
+      document.getElementById("btn-lock-boundary").textContent = "Lock Edges";
       if (drawPolygon && gisMap) { gisMap.removeLayer(drawPolygon); drawPolygon = null; }
       drawHandles.forEach((m) => { if (gisMap) gisMap.removeLayer(m); }); drawHandles = [];
-      if (subdivGroup && gisMap) { gisMap.removeLayer(subdivGroup); subdivGroup = null; }
-      previewMetrics = { acres: 0, roadLf: 0, lots: 0, devCost: 0 };
-      document.getElementById("draw-acres").textContent = "0.00 ac"; document.getElementById("draw-road-lf").textContent = "0 LF";
-      document.getElementById("draw-lots").textContent = "0 lots"; document.getElementById("draw-dev-cost").textContent = "$0";
-      document.getElementById("draw-status").textContent = "Preview cleared (active deal untouched).";
+      sandboxMetrics = { acres: 0, netAc: 0, roadLf: 0, lots: 0 };
+      ["draw-acres", "draw-net-ac", "draw-road-lf", "draw-lots"].forEach((id) => { document.getElementById(id).textContent = id === "draw-road-lf" ? "0 LF" : id === "draw-lots" ? "0 lots" : "0.00 ac"; });
     }
-
     function polygonAreaAcres(pts) {
       if (!pts || pts.length < 3 || !gisMap) return 0;
       let area = 0;
       for (let i = 0; i < pts.length; i++) { const p1 = gisMap.latLngToLayerPoint(pts[i]), p2 = gisMap.latLngToLayerPoint(pts[(i + 1) % pts.length]); area += (p1.x * p2.y - p2.x * p1.y); }
-      const metersPerPx = 40075016.686 * Math.cos(pts[0].lat * Math.PI / 180) / Math.pow(2, gisMap.getZoom() + 8);
-      return Math.abs(area / 2) * metersPerPx * metersPerPx * 0.000247105;
+      const mpp = 40075016.686 * Math.cos(pts[0].lat * Math.PI / 180) / Math.pow(2, gisMap.getZoom() + 8);
+      return Math.abs(area / 2) * mpp * mpp * 0.000247105;
     }
-
     function redrawParcelPolygon() {
       if (!gisMap) return;
       if (drawPolygon) gisMap.removeLayer(drawPolygon);
       drawHandles.forEach((m) => gisMap.removeLayer(m)); drawHandles = [];
       if (!drawPoints.length) return;
-      drawPolygon = L.polygon(drawPoints, { color: "#13294b", weight: 2.5, fillColor: "#4b9cd3", fillOpacity: 0.18 }).addTo(gisMap);
-      drawPoints.forEach((pt, idx) => { const m = L.marker(pt, { draggable: true }).addTo(gisMap); m.on("drag", (ev) => { drawPoints[idx] = ev.target.getLatLng(); drawPolygon.setLatLngs(drawPoints); previewSubdivideParcel(); }); drawHandles.push(m); });
-      previewSubdivideParcel();
+      drawPolygon = L.polygon(drawPoints, { color: "#13294b", weight: 2.5, fillColor: "#4b9cd3", fillOpacity: 0.2 }).addTo(gisMap);
+      drawPoints.forEach((pt, idx) => { const m = L.marker(pt, { draggable: !boundaryLocked }).addTo(gisMap); m.on("drag", (ev) => { drawPoints[idx] = ev.target.getLatLng(); drawPolygon.setLatLngs(drawPoints); recalcSandbox(); }); drawHandles.push(m); });
+      recalcSandbox();
     }
-
-    function previewSubdivideParcel() {
-      if (!gisMap) return;
-      if (drawPoints.length < 3) {
-        const c = gisMap.getCenter(), dLat = 0.0018, dLng = 0.0024;
-        drawPoints = [L.latLng(c.lat + dLat, c.lng - dLng), L.latLng(c.lat + dLat, c.lng + dLng), L.latLng(c.lat - dLat, c.lng + dLng), L.latLng(c.lat - dLat, c.lng - dLng)];
-        redrawParcelPolygon(); return;
-      }
-      const ac = polygonAreaAcres(drawPoints), rowPct = Number(document.getElementById("d-row-pct")?.value) || 20, minLot = Math.max(0.25, Number(document.getElementById("d-min-lot")?.value) || 1);
-      const lots = Math.max(1, Math.floor((ac * (1 - rowPct / 100)) / minLot));
-      const roadLf = Math.round(Math.sqrt(Math.max(1, ac) * 43560) * 0.55);
-      const devCost = roadLf * 115 + lots * 9200;
-      previewMetrics = { acres: ac, roadLf, lots, devCost };
-      if (subdivGroup) gisMap.removeLayer(subdivGroup);
-      subdivGroup = L.layerGroup().addTo(gisMap);
-      const b = drawPolygon.getBounds(), midLat = (b.getNorth() + b.getSouth()) / 2;
-      L.polyline([[midLat, b.getWest()], [midLat, b.getEast()]], { color: "#13294b", weight: 3.5, dashArray: "6 4" }).addTo(subdivGroup);
-      const splits = Math.max(1, Math.min(8, lots));
-      for (let i = 1; i < splits; i++) { const lng = b.getWest() + (b.getEast() - b.getWest()) * (i / splits); L.polyline([[b.getSouth(), lng], [b.getNorth(), lng]], { color: "#4b9cd3", weight: 1.5, dashArray: "3 3" }).addTo(subdivGroup); }
+    function recalcSandbox() {
+      const ac = polygonAreaAcres(drawPoints);
+      const openPct = Math.min(60, Math.max(0, Number(document.getElementById("sb-open-pct").value) || 20));
+      const roadW = Math.max(30, Number(document.getElementById("sb-road-w").value) || 50);
+      const depth = Math.max(80, Number(document.getElementById("sb-depth").value) || 200);
+      const netAc = ac * (1 - openPct / 100);
+      const roadLf = ac > 0 ? Math.round((ac * 43560 * 0.14) / roadW) : 0;
+      const minLotSqFt = Math.max(10000, depth * 120);
+      const lots = ac > 0 ? Math.max(1, Math.floor((netAc * 43560) / minLotSqFt)) : 0;
+      sandboxMetrics = { acres: ac, netAc, roadLf, lots };
       document.getElementById("draw-acres").textContent = ac.toFixed(2) + " ac";
+      document.getElementById("draw-net-ac").textContent = netAc.toFixed(2) + " ac";
       document.getElementById("draw-road-lf").textContent = roadLf + " LF";
       document.getElementById("draw-lots").textContent = lots + " lots";
-      document.getElementById("draw-dev-cost").textContent = fmt(devCost);
-      document.getElementById("draw-status").textContent = `Preview only: ${lots} lots, ${roadLf} LF spine. Click Apply to Active Deal to sync.`;
     }
-
-    function applyPreviewToActiveDeal() {
-      const d = activeDeal(); if (!d) return;
-      if (!previewMetrics.acres) previewSubdivideParcel();
-      document.getElementById("d-acres").value = previewMetrics.acres.toFixed(2);
-      document.getElementById("d-lots").value = previewMetrics.lots;
-      document.getElementById("sd-road-lf").value = previewMetrics.roadLf;
-      document.getElementById("a-road").value = Math.round(previewMetrics.roadLf * 115);
-      document.getElementById("a-util").value = Math.round(previewMetrics.lots * 9200);
+    function applySandboxToActiveDeal() {
+      if (!sandboxMetrics.acres) { alert("Draw a parcel boundary first."); return; }
+      document.getElementById("d-acres").value = sandboxMetrics.acres.toFixed(2);
+      document.getElementById("d-lots").value = sandboxMetrics.lots;
+      document.getElementById("a-road").value = Math.round(sandboxMetrics.roadLf * 115);
       updateAutoYield(); renderCostSheet(); renderUnderwriting();
-      document.getElementById("draw-status").textContent = `Applied preview (${previewMetrics.acres.toFixed(2)} ac, ${previewMetrics.lots} lots, ${previewMetrics.roadLf} LF) to forms & cost sheet.`;
+      document.getElementById("draw-status").textContent = `Applied sandbox (${sandboxMetrics.acres.toFixed(2)} ac, ${sandboxMetrics.lots} lots, ${sandboxMetrics.roadLf} LF road) to forms & cost sheet.`;
     }
 
-    function setDesignerMode(mode) { designerMode = mode; document.getElementById("mode-auto").classList.toggle("active", mode === "auto"); document.getElementById("mode-manual").classList.toggle("active", mode === "manual"); renderCostSheet(); }
-
-    function signOffRole() {
+    function resetAssumptionsToDeal() {
       const d = activeDeal(); if (!d) return;
-      const role = document.getElementById("br-role")?.value || "acquisition";
-      signoffsByProject[d.project_id] = { ...(signoffsByProject[d.project_id] || {}), [role]: new Date().toLocaleDateString() };
-      saveObj("signoffs", signoffsByProject); renderBrief();
+      const s = costSheetByProject[d.project_id] || {}, c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1);
+      document.getElementById("a-land").value = s.land ?? Math.round(c.base.land || 140000);
+      document.getElementById("a-closing").value = s.closing ?? 6500; document.getElementById("a-survey").value = s.survey ?? 8500;
+      document.getElementById("a-soil").value = s.soil ?? 4500; document.getElementById("a-eng").value = s.eng ?? 12000;
+      document.getElementById("a-permit").value = s.permit ?? 4000; document.getElementById("a-clear").value = s.clear ?? 28800;
+      document.getElementById("a-grade").value = s.grade ?? 34000; document.getElementById("a-road").value = s.road ?? 48300;
+      document.getElementById("a-util").value = s.util ?? (lots * 9200); document.getElementById("a-cont-pct").value = s.contPct ?? 15;
+      document.getElementById("a-ltc").value = s.ltc ?? Number(d.ltc_pct || 65); document.getElementById("a-ir").value = s.ir ?? Number(d.debt_ir_pct || 7.5);
+      document.getElementById("a-hold").value = s.hold ?? Number(d.hold_months || 12); document.getElementById("a-tax").value = s.tax ?? 3200;
+      document.getElementById("a-sell-pct").value = s.sellPct ?? 7;
+      renderCostSheet();
     }
-
-    function renderBrief() {
-      const d = activeDeal(), out = document.getElementById("brief-out"), badges = document.getElementById("signoff-badges"); if (!d || !out) return;
-      const role = document.getElementById("br-role")?.value || "acquisition", c = calcCases(d), draws = fundingDrawsByProject[d.project_id] || [];
-      const owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) => s + bucketNetOwed(draws, b), 0);
-      const st = dealStage(d.project_id), stamp = "Stamp: Illustrative Concept Only - Not a Survey.";
-      const signed = signoffsByProject[d.project_id] || {};
-      if (badges) badges.innerHTML = ROLES.map((r) => `<span class="badge ${signed[r] ? "green" : "blue"}">${ROLE_LABELS[r]}: ${signed[r] ? "Signed " + signed[r] : "Pending"}</span>`).join("");
-      if (role === "sub") out.textContent = `${d.name} (${d.county}) | Stage: ${st} | ${d.acres} ac / ${d.lots} lots | Hard Budget: ${fmt(c.base.hard)}\n${stamp}`;
-      else if (role === "field") out.textContent = `${d.name} (${d.county}) | Stage: ${st} | Road LF: ${document.getElementById("sd-road-lf").value} | Slope: ${document.getElementById("sd-slope").value}% | Hard: ${fmt(c.base.hard)}\n${stamp}`;
-      else if (role === "lender") out.textContent = `${d.name} (${d.county}) | Stage: ${st} | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Owed Stack: ${fmt(owed)}\n${stamp}`;
-      else if (role === "lp") out.textContent = `${d.name} (${d.county}) | Stage: ${st} | Base All-In: ${fmt(c.base.allIn)} | Upside All-In: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)}\n${stamp}`;
-      else out.textContent = `${d.name} (${d.county}) | Stage: ${st} | Base: ${fmt(c.base.allIn)} | Conservative: ${fmt(c.downside.allIn)} | Upside: ${fmt(c.seller_ask.allIn)} | Owed: ${fmt(owed)}\n${stamp}`;
+    function readCostSheet() { return { land: Number(document.getElementById("a-land").value) || 0, closing: Number(document.getElementById("a-closing").value) || 0, survey: Number(document.getElementById("a-survey").value) || 0, soil: Number(document.getElementById("a-soil").value) || 0, eng: Number(document.getElementById("a-eng").value) || 0, permit: Number(document.getElementById("a-permit").value) || 0, clear: Number(document.getElementById("a-clear").value) || 0, grade: Number(document.getElementById("a-grade").value) || 0, road: Number(document.getElementById("a-road").value) || 0, util: Number(document.getElementById("a-util").value) || 0, contPct: Number(document.getElementById("a-cont-pct").value) || 0, ltc: Number(document.getElementById("a-ltc").value) || 65, ir: Number(document.getElementById("a-ir").value) || 7.5, hold: Number(document.getElementById("a-hold").value) || 12, tax: Number(document.getElementById("a-tax").value) || 0, sellPct: Number(document.getElementById("a-sell-pct").value) || 7 }; }
+    function renderCostSheet() {
+      const a = readCostSheet(), soft = a.closing + a.survey + a.soil + a.eng + a.permit;
+      const hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100);
+      const carry = ((a.land + hard) * (a.ltc / 100)) * (a.ir / 100) * (a.hold / 12) + a.tax * (a.hold / 12);
+      document.getElementById("a-sum-land").textContent = fmt(a.land); document.getElementById("a-sum-soft").textContent = fmt(soft);
+      document.getElementById("a-sum-dev").textContent = fmt(hard); document.getElementById("a-sum-carry").textContent = fmt(carry);
+      document.getElementById("a-sum-total").textContent = fmt(a.land + soft + hard + carry);
     }
-
-    function copyBrief() { const txt = document.getElementById("brief-out")?.textContent || ""; if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {}); }
-    function toggleAgentDrawer() { const dr = document.getElementById("agent-drawer"); dr.classList.toggle("hidden"); if (!dr.classList.contains("hidden")) runAgentAudit("audit"); }
+    function saveCostSheet() { const d = activeDeal(); if (!d) return; costSheetByProject[d.project_id] = readCostSheet(); saveObj("cost_sheet", costSheetByProject); document.getElementById("a-status").textContent = "Cost sheet saved!"; }
+    async function pushAssumptionsToQuotes() {
+      const d = activeDeal(); if (!d || !sb) return;
+      if (d.is_locked) { alert("Unlock deal before pushing quote overrides."); return; }
+      const a = readCostSheet(), soft = a.closing + a.survey + a.soil + a.eng + a.permit, hard = (a.clear + a.grade + a.road + a.util) * (1 + a.contPct / 100);
+      const carry = ((a.land + hard) * (a.ltc / 100)) * (a.ir / 100) * (a.hold / 12) + a.tax * (a.hold / 12);
+      for (const [cat, amt] of [["land", a.land], ["hard_cost", hard], ["closing_soft", soft], ["debt_carry", carry]]) {
+        await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", d.project_id).eq("category", cat);
+        await sb.from("project_quotes").insert([{ project_id: d.project_id, category: cat, true_quote_amount: Math.round(amt), is_active_override: true }]);
+      }
+      costSheetByProject[d.project_id] = a; saveObj("cost_sheet", costSheetByProject);
+      document.getElementById("a-status").textContent = "Pushed to Deal Quotes!"; await loadDeals();
+    }
+    function renderEstimates() {
+      const d = activeDeal(), tbody = document.getElementById("est-body"); if (!d || !tbody) return;
+      const rows = estimatesByProject[d.project_id] || [];
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No estimate files attached.</td></tr>`; return; }
+      tbody.innerHTML = rows.map((r, i) => `<tr><td><strong>${r.vendor}</strong></td><td>${r.cat}</td><td class="num">${fmt(r.amount)}</td><td>${r.fileName}</td><td><button class="small" type="button" onclick="deleteEstimate('${d.project_id}', ${i})">Remove</button></td></tr>`).join("");
+    }
+    function deleteEstimate(pid, i) { estimatesByProject[pid].splice(i, 1); saveObj("estimates", estimatesByProject); renderEstimates(); }
 
     function computeUw(d) {
-      const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1), acres = Number(d.acres) || 0;
-      const lotPrice = Math.max(0, Number(document.getElementById("uw-lot-price").value) || 0), homePrice = Math.max(1, Number(document.getElementById("uw-home-price").value) || 380000);
-      const frictionPct = Math.max(0, Number(document.getElementById("uw-friction").value) || 0), debtIr = Math.max(0, Number(document.getElementById("uw-debt-ir").value) || 0);
-      const baseHold = Math.max(1, Number(document.getElementById("uw-hold").value) || 12), effHold = document.getElementById("uw-staggered")?.checked ? baseHold + 2.5 : baseHold;
-      const targetMargin = Number(d.target_margin_pct || 18), grossRev = lots * lotPrice, netRev = grossRev * (1 - frictionPct / 100), netProfit = netRev - c.base.allIn;
+      const c = calcCases(d), lots = Math.max(1, Number(d.lots) || 1), lotPrice = Math.max(0, Number(document.getElementById("uw-lot-price").value) || 0);
+      const homePrice = Math.max(1, Number(document.getElementById("uw-home-price").value) || 380000), frictionPct = Math.max(0, Number(document.getElementById("uw-friction").value) || 0);
+      const debtIr = Math.max(0, Number(document.getElementById("uw-debt-ir").value) || 0), effHold = (Number(document.getElementById("uw-hold").value) || 12) + (document.getElementById("uw-staggered")?.checked ? 2.5 : 0);
+      const targetMargin = Number(companyProfile.targetMargin || 18), grossRev = lots * lotPrice, netRev = grossRev * (1 - frictionPct / 100), netProfit = netRev - c.base.allIn;
       const marginPct = netRev > 0 ? (netProfit / netRev) * 100 : 0, years = effHold / 12;
       const unlevIrr = c.base.allIn > 0 ? (Math.pow(Math.max(0.01, netRev / c.base.allIn), 1 / years) - 1) * 100 : 0;
-      const equity = Math.max(1, c.base.allIn * 0.35), levIrr = (Math.pow(Math.max(0.01, (equity + netProfit) / equity), 1 / years) - 1) * 100;
-      const residualLand = Math.max(0, netRev - c.base.hard - c.base.carrySoft - (netRev * (targetMargin / 100))), lotSharePct = (lotPrice / homePrice) * 100;
-      return { c, lots, acres, debtIr, effHold, targetMargin, grossRev, netRev, netProfit, marginPct, unlevIrr, levIrr, residualLand, lotSharePct, posLev: unlevIrr > debtIr };
+      const eq = Math.max(1, c.base.allIn * 0.35), levIrr = (Math.pow(Math.max(0.01, (eq + netProfit) / eq), 1 / years) - 1) * 100;
+      const residualLand = Math.max(0, netRev - c.base.hard - c.base.carrySoft - (netRev * (targetMargin / 100)));
+      return { c, lots, debtIr, targetMargin, grossRev, netRev, netProfit, marginPct, unlevIrr, levIrr, residualLand, lotSharePct: (lotPrice / homePrice) * 100, posLev: unlevIrr > debtIr };
     }
+    function renderUnderwriting() {
+      const d = activeDeal(), hbu = document.getElementById("hbu-row"); if (!d || !hbu) return;
+      const u = computeUw(d);
+      document.getElementById("kpi-gross").textContent = fmt(u.grossRev); document.getElementById("kpi-net").textContent = fmt(u.netRev);
+      document.getElementById("kpi-profit").textContent = fmt(u.netProfit); document.getElementById("kpi-margin").textContent = u.marginPct.toFixed(1) + "%";
+      document.getElementById("kpi-irr").textContent = `${u.unlevIrr.toFixed(1)}% / ${u.levIrr.toFixed(1)}%`; document.getElementById("kpi-residual").textContent = fmt(u.residualLand);
+      hbu.innerHTML = [
+        `<span class="badge ${buyBoxStatus(d) ? "green" : "amber"}">Buy-Box: ${buyBoxStatus(d) ? "PASS" : "OUTSIDE"}</span>`,
+        `<span class="badge ${u.marginPct >= u.targetMargin ? "green" : "red"}">Margin: ${u.marginPct.toFixed(1)}%</span>`,
+        `<span class="badge ${u.lotSharePct <= 25 ? "green" : "amber"}">Builder Rule: ${u.lotSharePct.toFixed(1)}%</span>`,
+        `<span class="badge ${u.posLev ? "blue" : "amber"}">${u.posLev ? "Positive Lev" : "Negative Lev"}</span>`
+      ].join("");
+    }
+    function renderIntel() { const d = activeDeal(); if (!d) return; const rec = intelByProject[d.project_id] || {}; document.getElementById("in-zoning").value = rec.zoning || "clear"; document.getElementById("in-close-date").value = closeDatesByProject[d.project_id] || `${cleanYear(d.record_year) || 2027}-06-30`; document.getElementById("in-notes").value = rec.notes || ""; document.getElementById("in-status").textContent = ""; }
+    function renderFundingStack() {
+      const d = activeDeal(), tbody = document.getElementById("fs-body"); if (!d || !tbody) return;
+      const draws = fundingDrawsByProject[d.project_id] || [];
+      const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry");
+      const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+      document.getElementById("fs-bank").textContent = fmt(bank); document.getElementById("fs-lp").textContent = fmt(lp);
+      document.getElementById("fs-gp").textContent = fmt(gp); document.getElementById("fs-paid").textContent = fmt(paid);
+      document.getElementById("fs-owed").textContent = fmt(bank + lp + gp + carry);
+      if (!draws.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged.</td></tr>`; return; }
+      tbody.innerHTML = draws.map((r, i) => `<tr><td>${r.bucket}</td><td><span class="badge ${r.status === "paid" ? "green" : "amber"}">${r.status.toUpperCase()}</span></td><td class="num">${fmt(r.amount)}</td><td>${r.memo || "-"}</td><td><button class="small" type="button" onclick="deleteDraw('${d.project_id}', ${i})">Delete</button></td></tr>`).join("");
+    }
+    async function deleteDraw(pid, i) { const rem = fundingDrawsByProject[pid][i]; fundingDrawsByProject[pid].splice(i, 1); saveObj("draws", fundingDrawsByProject); if (sb && rem && rem.id) await sb.from("project_draws").delete().eq("id", rem.id); renderFundingStack(); renderEarnings(); }
 
-    function runAgentAudit(kind, queryText) {
+    function toggleAgentDrawer() { const dr = document.getElementById("agent-drawer"); dr.classList.toggle("hidden"); if (!dr.classList.contains("hidden")) runAgentAudit("audit"); }
+    function runAgentAudit(kind, qText) {
       const d = activeDeal(), out = document.getElementById("agent-out"); if (!d || !out) return;
-      const u = computeUw(d), draws = fundingDrawsByProject[d.project_id] || [], owed = ["bank_ltc", "lp", "gp", "seller_carry"].reduce((s, b) => s + bucketNetOwed(draws, b), 0);
-      const minorCap = Math.max(1, Number(document.getElementById("sd-minor-cap").value) || 5), st = dealStage(d.project_id), q = String(queryText || kind || "").toLowerCase();
-      if (kind === "stress") { document.getElementById("o-down-hard").value = 15; document.getElementById("sd-diesel").value = 10; activeCase = "downside"; document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.classList.toggle("active", b.dataset.case === "downside")); renderTable(); renderCostSheet(); out.textContent = `Applied +15% Conservative hard cost and +10% diesel index to ${d.name}.\nConservative All-In: ${fmt(u.c.downside.allIn)} vs Base: ${fmt(u.c.base.allIn)}.`; return; }
-      if (q.includes("max bid") || q.includes("maxbid") || q.includes("residual")) { out.textContent = `${d.name} Max Bid Solve\nResidual Land Bid (${u.targetMargin}% margin): ${fmt(u.residualLand)}\nCurrent Base Land: ${fmt(u.c.base.land)}\nSpread: ${fmt(u.residualLand - u.c.base.land)}`; return; }
-      if (q.includes("kill") || q.includes("septic") || q.includes("cap")) {
-        const flags = []; if (u.marginPct < u.targetMargin) flags.push(`FAIL Margin ${u.marginPct.toFixed(1)}% < ${u.targetMargin}%`); if (!u.posLev) flags.push(`FAIL Negative Leverage (${u.unlevIrr.toFixed(1)}% vs ${u.debtIr}%)`); if (u.lots > minorCap) flags.push(`FLAG Major Subdiv Trigger (${u.lots} > ${minorCap})`); if (u.lotSharePct > 25) flags.push(`FLAG Builder Rule ${u.lotSharePct.toFixed(1)}% > 25%`);
-        out.textContent = `${d.name} Kill-Switch Check\nStage: ${st}\n` + (flags.length ? flags.join("\n") : "PASS: Margin, Leverage, Subdivision Cap, and Builder Rule are clear."); return;
-      }
-      out.textContent = `${d.name} (${d.county}) | Stage: ${st}\nBase: ${fmt(u.c.base.allIn)} | Cons: ${fmt(u.c.downside.allIn)} | Upside: ${fmt(u.c.seller_ask.allIn)}\nNet Profit: ${fmt(u.netProfit)} (${u.marginPct.toFixed(1)}% margin)\nIRR (U/L): ${u.unlevIrr.toFixed(1)}% / ${u.levIrr.toFixed(1)}% (${u.posLev ? "Positive Lev" : "Negative Lev"})\nMax Residual Land: ${fmt(u.residualLand)}\nOwed Stack: ${fmt(owed)}`;
+      const u = computeUw(d), st = dealStage(d.project_id), gc = gateDoneCount(d.project_id, st), q = String(qText || kind || "").toLowerCase();
+      if (q.includes("buybox") || q.includes("buy-box")) { out.textContent = `${d.name} vs ${companyProfile.name} Buy-Box\nAcres: ${d.acres} (Rule: ${companyProfile.minAc}-${companyProfile.maxAc})\nMargin: ${u.marginPct.toFixed(1)}% (Target: ${companyProfile.targetMargin}%)\nStatus: ${buyBoxStatus(d) && u.marginPct >= u.targetMargin ? "PASS" : "REVIEW"}`; return; }
+      if (q.includes("max bid") || q.includes("maxbid")) { out.textContent = `${d.name} Max Bid\nResidual Land (${u.targetMargin}% margin): ${fmt(u.residualLand)}\nCurrent Land: ${fmt(u.c.base.land)}\nSpread: ${fmt(u.residualLand - u.c.base.land)}`; return; }
+      if (q.includes("kill")) { out.textContent = `${d.name} Kill-Switch\nStage: ${st} (Gates ${gc.done}/${gc.total})\nMargin: ${u.marginPct >= u.targetMargin ? "PASS" : "FAIL"} | Leverage: ${u.posLev ? "PASS" : "FAIL"} | Builder Rule: ${u.lotSharePct <= 25 ? "PASS" : "FLAG"}`; return; }
+      out.textContent = `${d.name} (${d.county})\nStage: ${st} | Gates: ${gc.done}/${gc.total}\nBase All-In: ${fmt(u.c.base.allIn)} | Net Profit: ${fmt(u.netProfit)} (${u.marginPct.toFixed(1)}%)\nMax Residual Land: ${fmt(u.residualLand)}`;
     }
 
-    function setAltitude(zoom) { if (gisMap) gisMap.setZoom(zoom); }
-    function renderIntel() { const d = activeDeal(); if (!d) return; const rec = intelByProject[d.project_id] || {}; document.getElementById("in-zoning").value = rec.zoning || "clear"; document.getElementById("in-velocity").value = rec.velocity || "normal"; document.getElementById("in-catalyst").value = rec.catalyst || ""; document.getElementById("in-notes").value = rec.notes || ""; document.getElementById("in-status").textContent = ""; }
-    function renderFundingStack() { const d = activeDeal(), tbody = document.getElementById("fs-body"); if (!d || !tbody) return; const draws = fundingDrawsByProject[d.project_id] || []; const bank = bucketNetOwed(draws, "bank_ltc"), lp = bucketNetOwed(draws, "lp"), gp = bucketNetOwed(draws, "gp"), carry = bucketNetOwed(draws, "seller_carry"); const paidTotal = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0); document.getElementById("fs-bank").textContent = fmt(bank); document.getElementById("fs-lp").textContent = fmt(lp); document.getElementById("fs-gp").textContent = fmt(gp); document.getElementById("fs-carry").textContent = fmt(carry); document.getElementById("fs-paid").textContent = fmt(paidTotal); document.getElementById("fs-owed").textContent = fmt(bank + lp + gp + carry); if (!draws.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged.</td></tr>`; return; } const names = { bank_ltc: "Bank / LTC", lp: "LP Equity", gp: "GP Equity", seller_carry: "Seller Carry" }; tbody.innerHTML = draws.map((row, idx) => `<tr><td><strong>${names[row.bucket] || row.bucket}</strong></td><td><span class="badge ${row.status === "paid" ? "green" : "amber"}">${row.status.toUpperCase()}</span></td><td class="num">${fmt(row.amount)}</td><td>${row.memo || "-"}</td><td><button class="small" type="button" onclick="deleteDraw('${d.project_id}', ${idx})">Delete</button></td></tr>`).join(""); }
-    async function deleteDraw(projectId, idx) { const list = fundingDrawsByProject[projectId] || [], removed = list[idx]; list.splice(idx, 1); fundingDrawsByProject[projectId] = list; saveObj("draws", fundingDrawsByProject); if (sb && removed && removed.id) await sb.from("project_draws").delete().eq("id", removed.id); renderFundingStack(); renderBrief(); }
-    function renderUnderwriting() { const d = activeDeal(), hbuBox = document.getElementById("hbu-row"); if (!d || !hbuBox) return; const u = computeUw(d); document.getElementById("kpi-gross").textContent = fmt(u.grossRev); document.getElementById("kpi-net").textContent = fmt(u.netRev); document.getElementById("kpi-profit").textContent = fmt(u.netProfit); document.getElementById("kpi-margin").textContent = u.marginPct.toFixed(1) + "%"; document.getElementById("kpi-irr").textContent = `${u.unlevIrr.toFixed(1)}% / ${u.levIrr.toFixed(1)}%`; document.getElementById("kpi-residual").textContent = fmt(u.residualLand); const chip = (label, ok) => `<span class="badge ${ok ? "green" : "red"}">${ok ? "PASS" : "FLAG"}: ${label}</span>`; hbuBox.innerHTML = [chip("Legal", Boolean(d.county)), chip("Physical", u.acres >= 0.5 && u.lots >= 1), chip(`Feasible (${u.targetMargin}% + Lev)`, u.marginPct >= u.targetMargin && u.posLev), `<span class="badge ${u.lotSharePct <= 25 ? "green" : "amber"}">Builder Rule: ${u.lotSharePct.toFixed(1)}%</span>`, `<span class="badge ${u.posLev ? "blue" : "amber"}">${u.posLev ? "Positive Lev" : "Negative Lev"}</span>`, `<span class="badge blue">Tax: ${u.effHold > 12 ? "Cap Gains Flag" : "Dealer Ord. Income"}</span>`, `<span class="badge blue">HBU: ${u.lots >= 3 ? "Subdivision" : (u.acres >= 3 ? "Estate Hold" : "Infill")}</span>`].join(""); }
-    async function renameDeal(pid, oldName) { const next = prompt("Rename property:", oldName || ""); if (!next || !next.trim() || next.trim() === oldName) return; const { error } = await sb.from("projects").update({ name: next.trim() }).eq("id", pid); if (!error) await loadDeals(); }
-    async function toggleLockDeal(pid, currentlyLocked) { const { error } = await sb.from("projects").update({ is_locked: !currentlyLocked }).eq("id", pid); if (!error) await loadDeals(); }
-
-    function exportSnapshot() {
-      const payload = { exported_at: new Date().toISOString(), workspace_id: activeWorkspaceId, favorite_counties: favoriteCounties, stages: stagesByProject, cost_sheet: costSheetByProject, estimates: estimatesByProject, signoffs: signoffsByProject, funding_draws: fundingDrawsByProject, submarket_intel: intelByProject, thesis: thesisByProject, deals: currentDeals, notes: currentNotes };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `kiger-land-studio-snapshot-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url);
-    }
-
-    async function importSnapshot(event) {
-      const file = event.target.files && event.target.files[0]; if (!file || !sb) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        if (parsed.stages) { stagesByProject = { ...stagesByProject, ...parsed.stages }; saveObj("stages", stagesByProject); }
-        if (parsed.cost_sheet) { costSheetByProject = { ...costSheetByProject, ...parsed.cost_sheet }; saveObj("cost_sheet", costSheetByProject); }
-        if (parsed.estimates) { estimatesByProject = { ...estimatesByProject, ...parsed.estimates }; saveObj("estimates", estimatesByProject); }
-        if (parsed.signoffs) { signoffsByProject = { ...signoffsByProject, ...parsed.signoffs }; saveObj("signoffs", signoffsByProject); }
-        if (parsed.funding_draws) { fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws }; saveObj("draws", fundingDrawsByProject); }
-        if (parsed.submarket_intel) { intelByProject = { ...intelByProject, ...parsed.submarket_intel }; saveObj("intel", intelByProject); }
-        if (parsed.thesis) { thesisByProject = { ...thesisByProject, ...parsed.thesis }; saveObj("thesis", thesisByProject); }
-        const deals = Array.isArray(parsed.deals) ? parsed.deals : [];
-        if (deals.length && activeWorkspaceId) { await sb.from("projects").insert(deals.map((d) => ({ workspace_id: activeWorkspaceId, name: d.name, county: d.county || "Forsyth", record_year: Number(cleanYear(d.record_year)) || 2026, is_locked: Boolean(d.is_locked), source_type: "manual", acres: Number(d.acres) || 1, lots: Number(d.lots) || 1, desktop_land_bid: Number(d.base_land_cost) || 100000, desktop_hard_cost_per_lot: d.lots ? (Number(d.base_hard_cost) || 0) / Number(d.lots) : 24000, ltc_pct: 65, debt_ir_pct: 7.5, hold_months: 12 }))); await loadDeals(); }
-      } finally { event.target.value = ""; }
-    }
-
+    function setAltitude(z) { if (gisMap) gisMap.setZoom(z); }
     function renderBufferRings() { if (!gisMap) return; if (bufferLayerGroup) { gisMap.removeLayer(bufferLayerGroup); bufferLayerGroup = null; } if (!lastLatLng || !document.getElementById("lyr-buffers")?.checked) return; bufferLayerGroup = L.layerGroup([L.circle(lastLatLng, { radius: 15.24, color: "#13294b", weight: 1.5, fillOpacity: 0.08 }), L.circle(lastLatLng, { radius: 30.48, color: "#4b9cd3", weight: 1.3, dashArray: "4 4", fillOpacity: 0.05 })]).addTo(gisMap); }
-    function clearOverlays() { ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq", "lyr-ssurgo", "lyr-buffers"].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = false; }); syncOverlays(); renderBufferRings(); renderCostSheet(); }
-
     function syncOverlays() {
       if (!gisMap || !L.esri || typeof L.esri.dynamicMapLayer !== "function") return;
-      const config = [{ key: "parcels", id: "lyr-parcels", opacity: 0.72, label: "Parcels" }, { key: "fema", id: "lyr-fema", opacity: 0.35, label: "FEMA" }, { key: "nwi", id: "lyr-nwi", opacity: 0.25, label: "NWI" }, { key: "ncdeq", id: "lyr-ncdeq", opacity: 0.35, label: "NCDEQ" }];
-      const active = [], failed = [];
-      config.forEach((cfg) => { const checked = document.getElementById(cfg.id)?.checked; if (checked) { if (!layers[cfg.key]) { try { layers[cfg.key] = L.esri.dynamicMapLayer({ url: OVERLAY_URLS[cfg.key], opacity: cfg.opacity, useCors: true }); layers[cfg.key].on("requesterror", () => { if (!failed.includes(cfg.label)) failed.push(cfg.label); updateLayerStatus(active, failed); }); } catch (_) { failed.push(cfg.label); } } if (layers[cfg.key] && !gisMap.hasLayer(layers[cfg.key])) layers[cfg.key].addTo(gisMap); active.push(cfg.label); } else if (layers[cfg.key] && gisMap.hasLayer(layers[cfg.key])) gisMap.removeLayer(layers[cfg.key]); });
-      updateLayerStatus(active, failed);
+      const cfg = [{ k: "parcels", id: "lyr-parcels", o: 0.72 }, { k: "fema", id: "lyr-fema", o: 0.35 }, { k: "nwi", id: "lyr-nwi", o: 0.25 }, { k: "ncdeq", id: "lyr-ncdeq", o: 0.35 }];
+      const active = [];
+      cfg.forEach((c) => { if (document.getElementById(c.id)?.checked) { if (!layers[c.k]) layers[c.k] = L.esri.dynamicMapLayer({ url: OVERLAY_URLS[c.k], opacity: c.o, useCors: true }); if (!gisMap.hasLayer(layers[c.k])) layers[c.k].addTo(gisMap); active.push(c.k); } else if (layers[c.k] && gisMap.hasLayer(layers[c.k])) gisMap.removeLayer(layers[c.k]); });
+      document.getElementById("layer-status").textContent = active.length ? `Active: ${active.join(", ")}` : "Imagery only";
     }
-
-    function updateLayerStatus(active, failed) { const el = document.getElementById("layer-status"); if (el) el.textContent = failed.length ? `Delayed: ${failed.join(", ")}` : (active.length ? `Active: ${active.join(" + ")}` : "Imagery only"); }
-
     function initGISMap() {
       if (gisMap || typeof L === "undefined") return;
       gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(gisMap);
       syncOverlays();
       gisMap.on("click", function (e) {
-        if (drawingMode) { drawPoints.push(e.latlng); redrawParcelPolygon(); return; }
+        if (drawingMode && !boundaryLocked) { drawPoints.push(e.latlng); redrawParcelPolygon(); return; }
         lastLatLng = e.latlng; renderBufferRings();
         if (!L.esri || typeof L.esri.identifyFeatures !== "function") return;
-        L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (error, fc) {
-          if (error || !fc || !fc.features || !fc.features.length) return;
-          const p = fc.features[0].properties || {}, addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel", county = (p.cntyname || p.county || "").trim(), acres = Number(p.gisacres || p.calcacres || p.acres || 0);
+        L.esri.identifyFeatures({ url: OVERLAY_URLS.parcels }).on(gisMap).at(e.latlng).run(function (err, fc) {
+          if (err || !fc || !fc.features || !fc.features.length) return;
+          const p = fc.features[0].properties || {}, addr = p.sadd || p.siteadd || "Selected NC Parcel", county = (p.cntyname || "").trim(), acres = Number(p.gisacres || p.acres || 0);
           document.getElementById("d-name").value = addr;
           if (county && COUNTY_TO_TERRITORY[county.toLowerCase()]) { document.getElementById("d-territory").value = COUNTY_TO_TERRITORY[county.toLowerCase()]; populateCountySelect(county.charAt(0).toUpperCase() + county.slice(1).toLowerCase()); }
           if (acres > 0) { document.getElementById("d-acres").value = acres.toFixed(2); updateAutoYield(); }
-          document.getElementById("d-source").value = "gis_parcel";
           if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(e.latlng).addTo(gisMap).bindPopup(`<strong>${addr}</strong>`).openPopup();
         });
       });
     }
+    function updateAutoYield() { const g = Math.max(0, Number(document.getElementById("d-acres").value) || 0), r = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0)), m = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1); const net = g * (1 - r / 100), lots = Math.floor(net / m); document.getElementById("calc-net-acres").textContent = net.toFixed(2) + " ac"; document.getElementById("calc-auto-lots").textContent = lots > 0 ? `${lots} lots` : "1 lot (min)"; if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = lots > 0 ? lots : 1; }
+    async function parsePropertySearch() { const raw = document.getElementById("p-search").value.trim(); if (!raw) return; document.getElementById("d-name").value = raw; try { const hits = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw + ", NC")}`)).json(); if (hits && hits[0] && gisMap) { const ll = [Number(hits[0].lat), Number(hits[0].lon)]; lastLatLng = ll; gisMap.setView(ll, 16); if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(ll).addTo(gisMap).bindPopup(`<strong>${raw}</strong>`).openPopup(); renderBufferRings(); } } catch (_) {} }
+    function openExternalMap(w) { const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC"); window.open(w === "deeds" ? "https://www.nconemap.gov/" : w === "fema" ? "https://msc.fema.gov/portal/home" : `https://www.google.com/maps/search/?api=1&query=${q}`, "_blank", "noopener"); }
 
-    function updateAutoYield() { const gross = Math.max(0, Number(document.getElementById("d-acres").value) || 0), rowPct = Math.min(80, Math.max(0, Number(document.getElementById("d-row-pct").value) || 0)), minLot = Math.max(0.05, Number(document.getElementById("d-min-lot").value) || 1); const net = gross * (1 - rowPct / 100), rawLots = Math.floor(net / minLot); document.getElementById("calc-net-acres").textContent = net.toFixed(2) + " ac"; document.getElementById("calc-auto-lots").textContent = rawLots > 0 ? `${rawLots} lot${rawLots === 1 ? "" : "s"}` : "1 lot (min)"; if (document.getElementById("use-auto-lots").checked) document.getElementById("d-lots").value = rawLots > 0 ? rawLots : 1; }
-    async function parsePropertySearch() { const raw = document.getElementById("p-search").value.trim(); if (!raw) return; let address = raw, isLink = false; if (raw.startsWith("http")) { isLink = true; const slug = new URL(raw).pathname.split("/").filter((s) => s && s !== "homedetails" && s !== "property" && !s.endsWith("_zpid"))[0] || ""; address = decodeURIComponent(slug).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || raw; } document.getElementById("d-name").value = address; document.getElementById("d-source").value = isLink ? "listing_link" : "gis_parcel"; try { const hits = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address + ", NC")}`)).json(); if (hits && hits[0] && gisMap) { const ll = [Number(hits[0].lat), Number(hits[0].lon)]; lastLatLng = ll; gisMap.setView(ll, 16); if (gisMarker) gisMap.removeLayer(gisMarker); gisMarker = L.marker(ll).addTo(gisMap).bindPopup(`<strong>${address}</strong>`).openPopup(); renderBufferRings(); } } catch (_) {} }
-    function openExternalMap(which) { const q = encodeURIComponent(document.getElementById("p-search").value.trim() || "Piedmont Triad, NC"); const url = which === "deeds" ? "https://www.nconemap.gov/" : which === "fema" ? "https://msc.fema.gov/portal/home" : `https://www.google.com/maps/search/?api=1&query=${q}`; window.open(url, "_blank", "noopener"); }
-
-    function applyRoleUI() { const isSub = effectiveRole() === "subcontractor"; document.getElementById("role-pill").textContent = effectiveRole().toUpperCase(); document.getElementById("sub-banner").classList.toggle("hidden", !isSub); document.getElementById("context-bar").classList.toggle("hidden", isSub); document.getElementById("quote-card").classList.toggle("hidden", isSub); document.getElementById("case-tabs").classList.toggle("hidden", isSub); document.querySelectorAll("#topnav button").forEach((b) => { b.classList.toggle("hidden", isSub && b.dataset.view !== "pipeline" && b.dataset.view !== "rooms"); }); const initial = location.hash.replace("#/", ""); setView(["scout", "pipeline", "assumptions", "underwrite", "capital", "rooms"].includes(initial) ? initial : (isSub ? "pipeline" : "scout")); renderTable(); }
+    function applyRoleUI() { const isSub = effectiveRole() === "subcontractor"; document.getElementById("role-pill").textContent = effectiveRole().toUpperCase(); document.getElementById("sub-banner").classList.toggle("hidden", !isSub); document.getElementById("context-bar").classList.toggle("hidden", isSub); document.getElementById("quote-card").classList.toggle("hidden", isSub); document.getElementById("case-tabs").classList.toggle("hidden", isSub); document.querySelectorAll("#topnav button").forEach((b) => b.classList.toggle("hidden", isSub && b.dataset.view !== "pipeline" && b.dataset.view !== "settings")); const init = location.hash.replace("#/", ""); setView(["scout", "pipeline", "assumptions", "underwrite", "tasks", "earnings", "settings"].includes(init) ? init : (isSub ? "pipeline" : "scout")); renderTable(); }
     async function renderSession(session) { if (!session) { renderLoggedOut(); return; } showAuthError(""); currentUserEmail = session.user.email || ""; currentUserId = session.user.id || ""; document.getElementById("auth-view").classList.add("hidden"); document.getElementById("app-view").classList.remove("hidden"); document.getElementById("user-bar").classList.remove("hidden"); document.getElementById("topnav").classList.remove("hidden"); document.getElementById("user-email").textContent = currentUserEmail; try { const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1); userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin"; } catch (_) { userRole = "admin"; } applyRoleUI(); await loadDeals(); }
-    async function checkSession() { const client = initSupabase(); if (!client) return; const { data: { session }, error } = await client.auth.getSession(); if (error) { showAuthError(error.message); return; } await renderSession(session); }
-    async function signIn(e) { if (e) e.preventDefault(); showAuthError(""); const client = initSupabase(); if (!client) return; const btn = document.getElementById("login-btn"); btn.disabled = true; btn.textContent = "Signing in..."; try { const { data, error } = await client.auth.signInWithPassword({ email: document.getElementById("email").value.trim(), password: document.getElementById("password").value }); if (error) { showAuthError(error.message); return; } if (!data || !data.session) { showAuthError("No session returned."); return; } await renderSession(data.session); } catch (err) { showAuthError(err && err.message ? err.message : "Sign-in failed."); } finally { btn.disabled = false; btn.textContent = "Sign In"; } }
-    async function signOut() { const client = initSupabase(); if (client) await client.auth.signOut(); previewRole = "actual"; document.getElementById("view-as").value = "actual"; renderLoggedOut(); }
-
-    async function hydrateRemoteModules() {
-      if (!sb || !activeWorkspaceId) return;
-      try { const { data: dr } = await sb.from("project_draws").select("*").eq("workspace_id", activeWorkspaceId).order("created_at", { ascending: false }); if (Array.isArray(dr) && dr.length) { const map = {}; dr.forEach((row) => { if (!map[row.project_id]) map[row.project_id] = []; map[row.project_id].push(row); }); fundingDrawsByProject = map; saveObj("draws", fundingDrawsByProject); } } catch (_) {}
-      try { const { data: intl } = await sb.from("project_intel").select("*").eq("workspace_id", activeWorkspaceId); if (Array.isArray(intl) && intl.length) { const map = {}; intl.forEach((r) => { map[r.project_id] = r; }); intelByProject = { ...intelByProject, ...map }; saveObj("intel", intelByProject); } } catch (_) {}
-      try { const { data: th } = await sb.from("project_thesis").select("*").eq("workspace_id", activeWorkspaceId); if (Array.isArray(th) && th.length) { const map = {}; th.forEach((r) => { map[r.project_id] = r; }); thesisByProject = { ...thesisByProject, ...map }; saveObj("thesis", thesisByProject); } } catch (_) {}
-    }
+    async function checkSession() { const c = initSupabase(); if (!c) return; const { data: { session }, error } = await c.auth.getSession(); if (error) { showAuthError(error.message); return; } await renderSession(session); }
+    async function signIn(e) { if (e) e.preventDefault(); showAuthError(""); const c = initSupabase(); if (!c) return; const btn = document.getElementById("login-btn"); btn.disabled = true; try { const { data, error } = await c.auth.signInWithPassword({ email: document.getElementById("email").value.trim(), password: document.getElementById("password").value }); if (error) { showAuthError(error.message); return; } await renderSession(data.session); } finally { btn.disabled = false; } }
+    async function signOut() { const c = initSupabase(); if (c) await c.auth.signOut(); previewRole = "actual"; document.getElementById("view-as").value = "actual"; renderLoggedOut(); }
 
     async function loadDeals() {
-      const status = document.getElementById("status");
+      const st = document.getElementById("status");
       try {
         const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
-        if (error) { status.textContent = error.message; return; }
-        currentDeals = data || [];
-        if (currentDeals.length > 0) { activeWorkspaceId = currentDeals[0].workspace_id; if (Array.isArray(currentDeals[0].favorite_counties) && currentDeals[0].favorite_counties.length) favoriteCounties = currentDeals[0].favorite_counties; fillOrgForm(currentDeals[0]); }
-        else { const { data: ws } = await sb.from("workspaces").select("id").limit(1); if (ws && ws[0]) activeWorkspaceId = ws[0].id; }
-        loadFavoriteCountiesLocal(); stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); signoffsByProject = loadObj("signoffs"); fundingDrawsByProject = loadObj("draws"); intelByProject = loadObj("intel"); thesisByProject = loadObj("thesis");
-        await hydrateRemoteModules(); populateTerritorySelect(); status.textContent = `${currentDeals.length} deal(s)`;
+        if (error) { st.textContent = error.message; return; }
+        currentDeals = data || []; if (currentDeals.length) activeWorkspaceId = currentDeals[0].workspace_id;
+        loadFavoriteCountiesLocal(); stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); fundingDrawsByProject = loadObj("draws"); intelByProject = loadObj("intel"); gatesByProject = loadObj("gates"); tasksByProject = loadObj("tasks"); closeDatesByProject = loadObj("close_dates");
+        const cpSaved = loadObj("company_profile"); if (cpSaved && cpSaved.name) companyProfile = cpSaved;
+        applyCompanyBranding(); populateTerritorySelect();
+        st.textContent = `${currentDeals.length} deal(s)`;
         const opts = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county}, ${d.lots} lots)</option>`).join("");
         document.getElementById("global-deal").innerHTML = opts;
-        document.getElementById("q-project").innerHTML = currentDeals.filter((d) => !d.is_locked).map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+        document.getElementById("q-project").innerHTML = currentDeals.filter((d) => !d.is_locked).map((d) => `<option value="${d.project_id}">${d.name}</option>`).join("");
         document.getElementById("n-project").innerHTML = opts;
-        updateGlobalStageUI(); resetAssumptionsToDeal(); renderTable(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderThesis(); renderCostSheet(); renderEstimates(); renderBrief();
+        updateGlobalStageUI(); resetAssumptionsToDeal(); renderTable(); renderUnderwriting(); renderFundingStack(); renderIntel(); renderEstimates(); renderGates(); renderTasks(); renderEarnings();
         await loadNotes();
-      } catch (err) { status.textContent = err && err.message ? err.message : "Pipeline load error."; }
+      } catch (err) { st.textContent = err.message; }
     }
-
-    function fillOrgForm(d) { document.getElementById("o-down-lot").value = d.downside_lot_pct ?? 0; document.getElementById("o-down-hard").value = d.downside_hard_pct ?? 0; document.getElementById("o-ask-land").value = d.seller_ask_land_pct ?? 0; document.getElementById("o-margin").value = d.target_margin_pct ?? 0; document.getElementById("o-dscr").value = d.min_dscr ?? 1.25; }
-    async function deleteNote(noteId) { const { error } = await sb.from("project_notes").delete().eq("id", noteId); if (!error) await loadNotes(); }
-    async function loadNotes() { const tbody = document.getElementById("notes-body"); const { data, error } = await sb.from("project_notes").select("*").order("created_at", { ascending: false }).limit(50); if (error) { tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`; return; } currentNotes = data || []; if (!currentNotes.length) { tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No notes.</td></tr>`; return; } const dealNames = Object.fromEntries(currentDeals.map((d) => [d.project_id, d.name])); const canDeleteAny = userRole === "admin" || userRole === "owner"; tbody.innerHTML = currentNotes.map((n) => `<tr><td><strong>${dealNames[n.project_id] || "Parcel"}</strong></td><td>${noteTypeLabel(n.note_type)}</td><td>${n.note_text}</td><td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td><td style="font-size:12px;color:var(--muted);">${n.author_email || "Member"}</td><td>${(canDeleteAny || n.author_id === currentUserId) ? `<button class="small" type="button" onclick="deleteNote('${n.id}')">Delete</button>` : "-"}</td></tr>`).join(""); }
-    function stageSelectCell(d) { const cur = dealStage(d.project_id); const opts = STAGES.map((s) => `<option value="${s}" ${s === cur ? "selected" : ""}>${s}</option>`).join(""); return `<select style="width:auto;padding:4px 6px;font-size:11.5px;" ${d.is_locked ? "disabled" : ""} onchange="setDealStage('${d.project_id}', this.value)">${opts}</select>`; }
-    function actionCell(d) { const safeName = String(d.name || "").replace(/'/g, "\\'"); return `<div class="act-group">${d.is_locked ? "" : `<button class="small" type="button" onclick="advanceDealStage('${d.project_id}')">Advance</button>`}${d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`}<button class="small" type="button" onclick="renameDeal('${d.project_id}', '${safeName}')">Rename</button><button class="small" type="button" onclick="toggleLockDeal('${d.project_id}', ${Boolean(d.is_locked)})">${d.is_locked ? "Unlock" : "Lock"}</button></div>`; }
+    async function loadNotes() { const tbody = document.getElementById("notes-body"); const { data } = await sb.from("project_notes").select("*").order("created_at", { ascending: false }).limit(50); currentNotes = data || []; const names = Object.fromEntries(currentDeals.map((d) => [d.project_id, d.name])); tbody.innerHTML = currentNotes.length ? currentNotes.map((n) => `<tr><td>${names[n.project_id] || "Parcel"}</td><td>${n.note_type}</td><td>${n.note_text}</td><td class="num">${n.bid_amount ? fmt(n.bid_amount) : "-"}</td><td><button class="small" type="button" onclick="deleteNote('${n.id}')">Delete</button></td></tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No notes.</td></tr>`; }
+    async function deleteNote(id) { await sb.from("project_notes").delete().eq("id", id); await loadNotes(); }
+    async function renameDeal(pid, oldName) { const next = prompt("Rename property:", oldName || ""); if (next && next.trim()) { await sb.from("projects").update({ name: next.trim() }).eq("id", pid); await loadDeals(); } }
+    async function toggleLockDeal(pid, cur) { await sb.from("projects").update({ is_locked: !cur }).eq("id", pid); await loadDeals(); }
 
     function renderTable() {
       const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
-      const offMarketOnly = document.getElementById("offmarket-only")?.checked, stFilter = document.getElementById("stage-filter")?.value || "all";
-      let rows = offMarketOnly ? currentDeals.filter((d) => Number(d.acres) >= 10 && Number(d.acres) <= 30) : currentDeals;
+      const stFilter = document.getElementById("stage-filter")?.value || "all", bbOnly = document.getElementById("buybox-only")?.checked;
+      let rows = currentDeals;
       if (stFilter !== "all") rows = rows.filter((d) => dealStage(d.project_id) === stFilter);
+      if (bbOnly) rows = rows.filter(buyBoxStatus);
       const isSub = effectiveRole() === "subcontractor";
-      if (isSub) { thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Stage</th><th>Acres / Lots</th><th class="num">Hard Cost</th></tr>`; tbody.innerHTML = rows.map((d) => `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td><span class="badge blue">${dealStage(d.project_id)}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(calcCases(d).base.hard)}</strong></td></tr>`).join(""); return; }
-      if (activeCase === "all") { thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Actions</th></tr>`; tbody.innerHTML = rows.map((d) => { const c = calcCases(d), consD = c.downside.allIn - c.base.allIn, upD = c.seller_ask.allIn - c.base.allIn; return `<tr><td><strong>${d.name}</strong></td><td>${stageSelectCell(d)}</td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num total-col">${fmt(c.base.allIn)}</td><td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consD >= 0 ? "+" : ""}${fmt(consD)}</span></td><td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upD >= 0 ? "+" : ""}${fmt(upD)}</span></td><td>${actionCell(d)}</td></tr>`; }).join(""); return; }
-      const label = { base: "Base All-In", downside: "Conservative All-In", seller_ask: "Upside All-In" }[activeCase];
-      thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${label}</th><th>Actions</th></tr>`;
-      tbody.innerHTML = rows.map((d) => { const c = calcCases(d), p = c[activeCase]; return `<tr><td><strong>${d.name}</strong></td><td>${stageSelectCell(d)}</td><td>${d.county}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(p.land)}</td><td class="num">${fmt(p.hard)}</td><td class="num">${fmt(p.carrySoft)}</td><td class="num total-col">${fmt(p.allIn)}</td><td>${actionCell(d)}</td></tr>`; }).join("");
+      if (isSub) { thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>Yield</th><th class="num">Hard Cost</th></tr>`; tbody.innerHTML = rows.map((d) => `<tr><td><strong>${d.name}</strong></td><td><span class="badge blue">${dealStage(d.project_id)}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num"><strong>${fmt(calcCases(d).base.hard)}</strong></td></tr>`).join(""); return; }
+      thead.innerHTML = `<tr><th>Property</th><th>Stage</th><th>Buy-Box</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">All-In (${activeCase})</th><th>Actions</th></tr>`;
+      tbody.innerHTML = rows.map((d) => {
+        const c = calcCases(d), p = activeCase === "all" ? c.base : c[activeCase], safe = String(d.name || "").replace(/'/g, "\\'");
+        return `<tr><td><strong>${d.name}</strong></td><td><span class="badge blue">${dealStage(d.project_id)}</span></td><td><span class="badge ${buyBoxStatus(d) ? "green" : "amber"}">${buyBoxStatus(d) ? "Fit" : "Out"}</span></td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(p.land)}</td><td class="num">${fmt(p.hard)}</td><td class="num total-col">${fmt(p.allIn)}</td><td><div class="act-group">${d.is_locked ? "" : `<button class="small" type="button" onclick="tryAdvanceStage('${d.project_id}')">Advance</button>`}<button class="small" type="button" onclick="renameDeal('${d.project_id}', '${safe}')">Rename</button><button class="small" type="button" onclick="toggleLockDeal('${d.project_id}', ${Boolean(d.is_locked)})">${d.is_locked ? "Unlock" : "Lock"}</button></div></td></tr>`;
+      }).join("");
     }
 
-    function prefillQuote(projectId) { document.getElementById("q-project").value = projectId; document.getElementById("q-amount").focus(); setView("pipeline"); }
+    function exportSnapshot() {
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), company_profile: companyProfile, stages: stagesByProject, gates: gatesByProject, tasks: tasksByProject, close_dates: closeDatesByProject, cost_sheet: costSheetByProject, estimates: estimatesByProject, funding_draws: fundingDrawsByProject, intel: intelByProject }, null, 2)], { type: "application/json" });
+      const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = `kiger-land-os-v4-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(u);
+    }
+    async function importSnapshot(ev) {
+      const f = ev.target.files?.[0]; if (!f) return;
+      const p = JSON.parse(await f.text());
+      if (p.company_profile) { companyProfile = p.company_profile; saveObj("company_profile", companyProfile); applyCompanyBranding(); }
+      if (p.stages) { stagesByProject = p.stages; saveObj("stages", stagesByProject); }
+      if (p.gates) { gatesByProject = p.gates; saveObj("gates", gatesByProject); }
+      if (p.tasks) { tasksByProject = p.tasks; saveObj("tasks", tasksByProject); }
+      if (p.cost_sheet) { costSheetByProject = p.cost_sheet; saveObj("cost_sheet", costSheetByProject); }
+      if (p.estimates) { estimatesByProject = p.estimates; saveObj("estimates", estimatesByProject); }
+      if (p.funding_draws) { fundingDrawsByProject = p.funding_draws; saveObj("draws", fundingDrawsByProject); }
+      await loadDeals(); ev.target.value = "";
+    }
 
     document.getElementById("login-form").addEventListener("submit", signIn);
     document.getElementById("view-as").addEventListener("change", (e) => { previewRole = e.target.value; applyRoleUI(); });
     ["lyr-parcels", "lyr-fema", "lyr-nwi", "lyr-ncdeq"].forEach((id) => document.getElementById(id).addEventListener("change", syncOverlays));
     ["d-acres", "d-row-pct", "d-min-lot", "use-auto-lots"].forEach((id) => { document.getElementById(id).addEventListener("input", updateAutoYield); document.getElementById(id).addEventListener("change", updateAutoYield); });
-    document.querySelectorAll(".tab-btn[data-case]").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); activeCase = btn.dataset.case; renderTable(); }));
+    document.querySelectorAll(".tab-btn[data-case]").forEach((b) => b.addEventListener("click", () => { document.querySelectorAll(".tab-btn[data-case]").forEach((x) => x.classList.remove("active")); b.classList.add("active"); activeCase = b.dataset.case; renderTable(); }));
     document.getElementById("agent-form").addEventListener("submit", (e) => { e.preventDefault(); runAgentAudit("query", document.getElementById("agent-input").value); });
-
-    document.getElementById("estimate-form").addEventListener("submit", (e) => {
-      e.preventDefault(); const d = activeDeal(); if (!d) return;
-      const f = document.getElementById("est-file").files?.[0];
-      const entry = { vendor: document.getElementById("est-vendor").value.trim(), cat: document.getElementById("est-cat").value, amount: Number(document.getElementById("est-amount").value) || 0, fileName: f ? f.name : "Manual quote" };
-      estimatesByProject[d.project_id] = [entry, ...(estimatesByProject[d.project_id] || [])];
-      saveObj("estimates", estimatesByProject); e.target.reset(); document.getElementById("est-status").textContent = "Attached!"; renderEstimates();
-    });
-
-    document.getElementById("intel-form").addEventListener("submit", async (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; const row = { project_id: d.project_id, workspace_id: activeWorkspaceId, zoning: document.getElementById("in-zoning").value, velocity: document.getElementById("in-velocity").value, catalyst: document.getElementById("in-catalyst").value.trim(), notes: document.getElementById("in-notes").value.trim() }; intelByProject[d.project_id] = row; saveObj("intel", intelByProject); const st = document.getElementById("in-status"); if (sb) { const { error } = await sb.from("project_intel").upsert([row], { onConflict: "project_id" }); st.className = error ? "status err" : "status"; st.textContent = error ? "Saved locally" : "Intel synced!"; } else st.textContent = "Saved locally!"; });
-    document.getElementById("draw-form").addEventListener("submit", async (e) => { e.preventDefault(); const d = activeDeal(), amt = Number(document.getElementById("fs-amount").value); if (!d || !amt) return; const row = { workspace_id: activeWorkspaceId, project_id: d.project_id, bucket: document.getElementById("fs-bucket").value, status: document.getElementById("fs-status").value, amount: amt, memo: document.getElementById("fs-memo").value.trim() }; let savedRow = row; const msg = document.getElementById("fs-msg"); if (sb) { const { data, error } = await sb.from("project_draws").insert([row]).select().single(); if (!error && data) { savedRow = data; msg.textContent = "Draw synced!"; } else msg.textContent = "Saved locally."; } else msg.textContent = "Draw logged!"; fundingDrawsByProject[d.project_id] = [savedRow, ...(fundingDrawsByProject[d.project_id] || [])]; saveObj("draws", fundingDrawsByProject); document.getElementById("fs-amount").value = ""; document.getElementById("fs-memo").value = ""; renderFundingStack(); renderBrief(); });
-    document.getElementById("deal-form").addEventListener("submit", async (e) => { e.preventDefault(); updateAutoYield(); const rawLots = Number(document.getElementById("d-lots").value); const { error } = await sb.from("projects").insert([{ workspace_id: activeWorkspaceId, name: document.getElementById("d-name").value.trim(), county: document.getElementById("d-county").value, record_year: Number(document.getElementById("d-year").value), is_locked: false, source_type: document.getElementById("d-source").value || "manual", acres: Number(document.getElementById("d-acres").value), lots: rawLots > 0 ? rawLots : 1, desktop_land_bid: Number(document.getElementById("d-land").value), desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value), ltc_pct: Number(document.getElementById("d-ltc").value), debt_ir_pct: Number(document.getElementById("d-ir").value), hold_months: Number(document.getElementById("d-hold").value) }]); const st = document.getElementById("deal-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Deal added!"; if (!error) { e.target.reset(); populateTerritorySelect(); updateAutoYield(); await loadDeals(); } });
-    document.getElementById("note-form").addEventListener("submit", async (e) => { e.preventDefault(); const bidRaw = document.getElementById("n-bid").value.trim(); const { error } = await sb.from("project_notes").insert([{ workspace_id: activeWorkspaceId, project_id: document.getElementById("n-project").value, author_email: currentUserEmail, note_type: document.getElementById("n-type").value, bid_amount: bidRaw ? Number(bidRaw) : null, note_text: document.getElementById("n-text").value.trim() }]); const st = document.getElementById("note-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Posted!"; if (!error) { document.getElementById("n-bid").value = ""; document.getElementById("n-text").value = ""; await loadNotes(); } });
-    document.getElementById("quote-form").addEventListener("submit", async (e) => { e.preventDefault(); const pid = document.getElementById("q-project").value, cat = document.getElementById("q-category").value, amt = Number(document.getElementById("q-amount").value); await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", pid).eq("category", cat); const { error } = await sb.from("project_quotes").insert([{ project_id: pid, category: cat, true_quote_amount: amt, is_active_override: true }]); const st = document.getElementById("quote-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Applied!"; if (!error) { document.getElementById("q-amount").value = ""; await loadDeals(); } });
-    document.getElementById("org-form").addEventListener("submit", async (e) => { e.preventDefault(); const { error } = await sb.from("org_settings").update({ downside_lot_pct: Number(document.getElementById("o-down-lot").value), downside_hard_pct: Number(document.getElementById("o-down-hard").value), seller_ask_land_pct: Number(document.getElementById("o-ask-land").value), target_margin_pct: Number(document.getElementById("o-margin").value), min_dscr: Number(document.getElementById("o-dscr").value) }).eq("workspace_id", activeWorkspaceId); const st = document.getElementById("org-status"); st.className = error ? "status err" : "status"; st.textContent = error ? error.message : "Saved!"; if (!error) await loadDeals(); });
+    document.getElementById("company-form").addEventListener("submit", (e) => { e.preventDefault(); companyProfile = { name: document.getElementById("cp-name").value.trim(), license: document.getElementById("cp-license").value.trim(), region: document.getElementById("cp-region").value.trim(), minAc: Number(document.getElementById("cp-min-ac").value) || 0, maxAc: Number(document.getElementById("cp-max-ac").value) || 999, targetMargin: Number(document.getElementById("cp-margin").value) || 18, minDscr: Number(document.getElementById("cp-dscr").value) || 1.25 }; saveObj("company_profile", companyProfile); applyCompanyBranding(); renderTable(); renderUnderwriting(); document.getElementById("cp-status").textContent = "Company profile saved!"; });
+    document.getElementById("task-form").addEventListener("submit", (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; tasksByProject[d.project_id] = [{ title: document.getElementById("t-title").value.trim(), owner: document.getElementById("t-owner").value, due: document.getElementById("t-due").value, done: false }, ...(tasksByProject[d.project_id] || [])]; saveObj("tasks", tasksByProject); e.target.reset(); renderTasks(); });
+    document.getElementById("estimate-form").addEventListener("submit", (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; const f = document.getElementById("est-file").files?.[0]; estimatesByProject[d.project_id] = [{ vendor: document.getElementById("est-vendor").value.trim(), cat: document.getElementById("est-cat").value, amount: Number(document.getElementById("est-amount").value) || 0, fileName: f ? f.name : "Manual quote" }, ...(estimatesByProject[d.project_id] || [])]; saveObj("estimates", estimatesByProject); e.target.reset(); document.getElementById("est-status").textContent = "Attached!"; renderEstimates(); });
+    document.getElementById("intel-form").addEventListener("submit", (e) => { e.preventDefault(); const d = activeDeal(); if (!d) return; intelByProject[d.project_id] = { zoning: document.getElementById("in-zoning").value, notes: document.getElementById("in-notes").value.trim() }; closeDatesByProject[d.project_id] = document.getElementById("in-close-date").value; saveObj("intel", intelByProject); saveObj("close_dates", closeDatesByProject); document.getElementById("in-status").textContent = "Saved!"; renderEarnings(); });
+    document.getElementById("draw-form").addEventListener("submit", async (e) => { e.preventDefault(); const d = activeDeal(), amt = Number(document.getElementById("fs-amount").value); if (!d || !amt) return; const row = { workspace_id: activeWorkspaceId, project_id: d.project_id, bucket: document.getElementById("fs-bucket").value, status: document.getElementById("fs-status").value, amount: amt, memo: document.getElementById("fs-memo").value.trim() }; fundingDrawsByProject[d.project_id] = [row, ...(fundingDrawsByProject[d.project_id] || [])]; saveObj("draws", fundingDrawsByProject); e.target.reset(); document.getElementById("fs-msg").textContent = "Draw logged!"; renderFundingStack(); renderEarnings(); });
+    document.getElementById("deal-form").addEventListener("submit", async (e) => { e.preventDefault(); updateAutoYield(); const { data, error } = await sb.from("projects").insert([{ workspace_id: activeWorkspaceId, name: document.getElementById("d-name").value.trim(), county: document.getElementById("d-county").value, record_year: Number(document.getElementById("d-year").value), is_locked: false, source_type: "manual", acres: Number(document.getElementById("d-acres").value), lots: Math.max(1, Number(document.getElementById("d-lots").value)), desktop_land_bid: Number(document.getElementById("d-land").value), desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value), ltc_pct: Number(document.getElementById("d-ltc").value), debt_ir_pct: Number(document.getElementById("d-ir").value), hold_months: Number(document.getElementById("d-hold").value) }]).select().single(); if (!error && data && document.getElementById("d-close-date").value) { closeDatesByProject[data.id] = document.getElementById("d-close-date").value; saveObj("close_dates", closeDatesByProject); } document.getElementById("deal-status").textContent = error ? error.message : "Deal added!"; if (!error) { e.target.reset(); populateTerritorySelect(); updateAutoYield(); await loadDeals(); } });
+    document.getElementById("note-form").addEventListener("submit", async (e) => { e.preventDefault(); const b = document.getElementById("n-bid").value.trim(); const { error } = await sb.from("project_notes").insert([{ workspace_id: activeWorkspaceId, project_id: document.getElementById("n-project").value, author_email: currentUserEmail, note_type: document.getElementById("n-type").value, bid_amount: b ? Number(b) : null, note_text: document.getElementById("n-text").value.trim() }]); document.getElementById("note-status").textContent = error ? error.message : "Posted!"; if (!error) { e.target.reset(); await loadNotes(); } });
+    document.getElementById("quote-form").addEventListener("submit", async (e) => { e.preventDefault(); const pid = document.getElementById("q-project").value, cat = document.getElementById("q-category").value, amt = Number(document.getElementById("q-amount").value); await sb.from("project_quotes").update({ is_active_override: false }).eq("project_id", pid).eq("category", cat); const { error } = await sb.from("project_quotes").insert([{ project_id: pid, category: cat, true_quote_amount: amt, is_active_override: true }]); document.getElementById("quote-status").textContent = error ? error.message : "Applied!"; if (!error) { document.getElementById("q-amount").value = ""; await loadDeals(); } });
 
     populateStageFilter(); populateTerritorySelect(); updateAutoYield(); checkSession();
   </script>
