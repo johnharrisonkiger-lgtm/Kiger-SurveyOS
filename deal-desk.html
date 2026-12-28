@@ -57,7 +57,7 @@
     .layer-check input { width: auto; margin: 0; }
     .login-box { max-width: 390px; margin: 80px auto; }
     label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
-    input, select {
+    input, select, textarea {
       width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
       font-size: 13px; background: #fff; color: #111827;
     }
@@ -188,7 +188,7 @@
         <div class="kpi-grid">
           <div class="kpi"><span>Gross Revenue</span><strong id="kpi-gross">$0</strong></div>
           <div class="kpi"><span>Net Revenue</span><strong id="kpi-net">$0</strong></div>
-          <div class="kpi"><span>Net Profit (Plan)</span><strong id="kpi-profit">$0</strong></div>
+          <div class="kpi"><span>Net Profit (Base)</span><strong id="kpi-profit">$0</strong></div>
           <div class="kpi"><span>Dev Margin</span><strong id="kpi-margin">0.0%</strong></div>
           <div class="kpi"><span>Unlevered / Levered IRR</span><strong id="kpi-irr">0% / 0%</strong></div>
           <div class="kpi"><span>Max Residual Land</span><strong id="kpi-residual">$0</strong></div>
@@ -211,10 +211,10 @@
         </div>
 
         <div id="case-tabs" class="tabs">
-          <button class="tab-btn active" type="button" data-case="base">Current Plan</button>
-          <button class="tab-btn" type="button" data-case="downside">Cost Spike (+15% Hard)</button>
-          <button class="tab-btn" type="button" data-case="seller_ask">Seller Ask Test</button>
-          <button class="tab-btn" type="button" data-case="all">All 3 Side-by-Side</button>
+          <button class="tab-btn active" type="button" data-case="base">Base</button>
+          <button class="tab-btn" type="button" data-case="downside">Conservative</button>
+          <button class="tab-btn" type="button" data-case="seller_ask">Upside</button>
+          <button class="tab-btn" type="button" data-case="all">Compare All 3</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -270,6 +270,42 @@
             <tbody id="fs-body"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- New Section: Submarket & Deal Intel -->
+      <div id="intel-card" class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Submarket &amp; Deal Intel</h2>
+          <select id="in-deal" style="width:auto;min-width:260px;" onchange="renderIntel()"></select>
+        </div>
+        <form id="intel-form">
+          <div class="form-grid">
+            <label>Zoning / Moratorium
+              <select id="in-zoning">
+                <option value="clear">Clear / By-Right</option>
+                <option value="conditional">Conditional / Rezoning</option>
+                <option value="moratorium">Water/Sewer Moratorium</option>
+              </select>
+            </label>
+            <label>Exit Velocity
+              <select id="in-velocity">
+                <option value="fast">Fast (&lt; 6 mo)</option>
+                <option value="normal" selected>Normal (6 to 12 mo)</option>
+                <option value="slow">Slow (12+ mo)</option>
+              </select>
+            </label>
+            <label style="grid-column: span 2;">Demand Catalyst / Corridor
+              <input id="in-catalyst" placeholder="e.g. I-40 / I-74 access, Toyota Battery NC spillover" />
+            </label>
+            <label style="grid-column: 1 / -1;">Intel Summary
+              <textarea id="in-notes" rows="2" placeholder="School district, county EHS turnaround, utility tie-in distance..."></textarea>
+            </label>
+          </div>
+          <div class="actions">
+            <button type="submit">Save Intel</button>
+            <span id="in-status" class="status"></span>
+          </div>
+        </form>
       </div>
 
       <div id="notes-card" class="card">
@@ -401,9 +437,9 @@
         </div>
         <form id="org-form">
           <div class="form-grid">
-            <label>Spike Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
-            <label>Spike Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
-            <label>Ask Test Land % <input id="o-ask-land" type="number" step="0.1" required /></label>
+            <label>Conservative Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
+            <label>Conservative Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
+            <label>Upside Land Discount % <input id="o-ask-land" type="number" step="0.1" required /></label>
             <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
             <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
           </div>
@@ -444,9 +480,11 @@
 
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
     let fundingDrawsByProject = {};
+    let intelByProject = {};
 
     function favStorageKey() { return `kls_fav_counties_${activeWorkspaceId || "default"}`; }
     function drawsStorageKey() { return `kls_draws_${activeWorkspaceId || "default"}`; }
+    function intelStorageKey() { return `kls_intel_${activeWorkspaceId || "default"}`; }
 
     function loadFavoriteCountiesLocal() {
       try {
@@ -464,6 +502,17 @@
 
     function saveDrawsLocal() {
       try { localStorage.setItem(drawsStorageKey(), JSON.stringify(fundingDrawsByProject)); } catch (_) {}
+    }
+
+    function loadIntelLocal() {
+      try {
+        const raw = localStorage.getItem(intelStorageKey());
+        if (raw) { const obj = JSON.parse(raw); if (obj && typeof obj === "object") intelByProject = obj; }
+      } catch (_) {}
+    }
+
+    function saveIntelLocal() {
+      try { localStorage.setItem(intelStorageKey(), JSON.stringify(intelByProject)); } catch (_) {}
     }
 
     function renderFavoriteChips() {
@@ -552,13 +601,33 @@
       const baseLand = Number(d.base_land_cost || 0), baseHard = Number(d.base_hard_cost || 0);
       const baseCarry = Number(d.base_carry_cost || 0), baseSoft = Number(d.base_soft_cost || 0);
       const baseAllIn = baseLand + baseHard + baseCarry + baseSoft;
-      const downHard = baseHard * (1 + Number(d.downside_hard_pct || 0) / 100);
-      const askLand = baseLand * (1 + Number(d.seller_ask_land_pct || 0) / 100);
+      const consHard = baseHard * (1 + Number(d.downside_hard_pct || 0) / 100);
+      const upsideLand = baseLand * (1 - Math.abs(Number(d.seller_ask_land_pct || 10)) / 100);
       return {
         base: { land: baseLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: baseAllIn },
-        downside: { land: baseLand, hard: downHard, carrySoft: baseCarry + baseSoft, allIn: baseLand + downHard + baseCarry + baseSoft },
-        seller_ask: { land: askLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: askLand + baseHard + baseCarry + baseSoft }
+        downside: { land: baseLand, hard: consHard, carrySoft: baseCarry + baseSoft, allIn: baseLand + consHard + baseCarry + baseSoft },
+        seller_ask: { land: upsideLand, hard: baseHard, carrySoft: baseCarry + baseSoft, allIn: upsideLand + baseHard + baseCarry + baseSoft }
       };
+    }
+
+    function fillIntelSelect() {
+      const sel = document.getElementById("in-deal");
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+      if (prev && currentDeals.some((d) => d.project_id === prev)) sel.value = prev;
+      renderIntel();
+    }
+
+    function renderIntel() {
+      const sel = document.getElementById("in-deal");
+      if (!sel || !currentDeals.length) return;
+      const rec = intelByProject[sel.value] || {};
+      document.getElementById("in-zoning").value = rec.zoning || "clear";
+      document.getElementById("in-velocity").value = rec.velocity || "normal";
+      document.getElementById("in-catalyst").value = rec.catalyst || "";
+      document.getElementById("in-notes").value = rec.notes || "";
+      document.getElementById("in-status").textContent = "";
     }
 
     function fillFundingSelect() {
@@ -683,6 +752,7 @@
         workspace_id: activeWorkspaceId,
         favorite_counties: favoriteCounties,
         funding_draws: fundingDrawsByProject,
+        submarket_intel: intelByProject,
         deals: currentDeals,
         notes: currentNotes
       };
@@ -704,6 +774,10 @@
         if (parsed.funding_draws && typeof parsed.funding_draws === "object") {
           fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws };
           saveDrawsLocal();
+        }
+        if (parsed.submarket_intel && typeof parsed.submarket_intel === "object") {
+          intelByProject = { ...intelByProject, ...parsed.submarket_intel };
+          saveIntelLocal();
         }
         const deals = Array.isArray(parsed.deals) ? parsed.deals : [];
         if (!deals.length || !activeWorkspaceId) return;
@@ -860,7 +934,7 @@
     function applyRoleUI() {
       const isSub = effectiveRole() === "subcontractor";
       document.getElementById("role-pill").textContent = effectiveRole().toUpperCase();
-      ["sub-banner", "search-card", "uw-card", "stack-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
+      ["sub-banner", "search-card", "uw-card", "stack-card", "intel-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
         const el = document.getElementById(id);
         if (!el) return;
         if (idx === 0) el.classList.toggle("hidden", !isSub);
@@ -926,6 +1000,7 @@
         activeWorkspaceId = currentDeals[0].workspace_id;
         loadFavoriteCountiesLocal();
         loadDrawsLocal();
+        loadIntelLocal();
         if (Array.isArray(currentDeals[0].favorite_counties) && currentDeals[0].favorite_counties.length) {
           favoriteCounties = currentDeals[0].favorite_counties;
         }
@@ -935,12 +1010,14 @@
         if (ws && ws[0]) activeWorkspaceId = ws[0].id;
         loadFavoriteCountiesLocal();
         loadDrawsLocal();
+        loadIntelLocal();
       }
       populateTerritorySelect();
       status.textContent = `${currentDeals.length} deal(s)`;
       renderTable();
       fillUnderwritingSelect();
       fillFundingSelect();
+      fillIntelSelect();
       fillProjectDropdown();
       fillNoteProjectDropdown();
       await loadNotes();
@@ -1003,17 +1080,19 @@
       }
 
       if (activeCase === "all") {
-        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Current Plan</th><th class="num">Cost Spike</th><th class="num">Seller Ask</th><th>Action</th></tr>`;
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Base</th><th class="num">Conservative</th><th class="num">Upside</th><th>Action</th></tr>`;
         tbody.innerHTML = currentDeals.map((d) => {
           const c = calcCases(d);
+          const consDelta = c.downside.allIn - c.base.allIn;
+          const upDelta = c.seller_ask.allIn - c.base.allIn;
           const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
           return `<tr>
             <td><strong>${d.name}</strong></td>
             <td>${d.county}</td>
             <td>${d.acres} ac / ${d.lots} lots</td>
             <td class="num total-col">${fmt(c.base.allIn)}</td>
-            <td class="num">${fmt(c.downside.allIn)}<span class="sub-num">+${fmt(c.downside.allIn - c.base.allIn)}</span></td>
-            <td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">+${fmt(c.seller_ask.allIn - c.base.allIn)}</span></td>
+            <td class="num">${fmt(c.downside.allIn)}<span class="sub-num">${consDelta >= 0 ? "+" : ""}${fmt(consDelta)}</span></td>
+            <td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">${upDelta >= 0 ? "+" : ""}${fmt(upDelta)}</span></td>
             <td>${btn}</td>
           </tr>`;
         }).join("");
@@ -1021,17 +1100,17 @@
       }
 
       const caseMeta = {
-        base: { label: "Plan All-In" },
-        downside: { label: "Spike All-In" },
-        seller_ask: { label: "Ask All-In" }
+        base: { label: "Base All-In" },
+        downside: { label: "Conservative All-In" },
+        seller_ask: { label: "Upside All-In" }
       }[activeCase];
 
-      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Delta vs Plan</th><th>Action</th></tr>`;
+      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Delta vs Base</th><th>Action</th></tr>`;
       tbody.innerHTML = currentDeals.map((d) => {
         const c = calcCases(d), picked = c[activeCase], delta = picked.allIn - c.base.allIn;
         const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
         const varianceHtml = activeCase === "base"
-          ? `<span style="color:var(--muted);font-size:12px;">Plan</span>`
+          ? `<span style="color:var(--muted);font-size:12px;">Base</span>`
           : (delta <= 0 ? `<span class="badge green">${fmt(delta)}</span>` : `<span class="badge red">+${fmt(delta)}</span>`);
         return `<tr>
           <td><strong>${d.name}</strong></td>
@@ -1065,6 +1144,21 @@
       activeCase = btn.dataset.case;
       renderTable();
     }));
+
+    document.getElementById("intel-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pid = document.getElementById("in-deal").value;
+      if (!pid) return;
+      intelByProject[pid] = {
+        zoning: document.getElementById("in-zoning").value,
+        velocity: document.getElementById("in-velocity").value,
+        catalyst: document.getElementById("in-catalyst").value.trim(),
+        notes: document.getElementById("in-notes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      saveIntelLocal();
+      document.getElementById("in-status").textContent = "Intel saved!";
+    });
 
     document.getElementById("draw-form").addEventListener("submit", (e) => {
       e.preventDefault();
