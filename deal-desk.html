@@ -72,9 +72,11 @@
     .tab-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
     .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { background: #f8fafc; font-weight: 600; color: var(--slate); white-space: nowrap; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; font-weight: 600; color: var(--slate); white-space: nowrap; font-size: 12px; }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .total-col { background: #f8fafc; font-weight: 700; color: var(--navy); }
+    .sub-num { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
     .badge.blue { background: var(--blue-bg); color: var(--blue); }
     .badge.amber { background: var(--amber-bg); color: var(--amber); }
@@ -99,7 +101,6 @@
     .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
     .status { font-size: 13px; color: var(--green); font-weight: 600; }
     .status.err { color: var(--red); }
-    .case-box { font-size: 11.5px; line-height: 1.45; }
     .redacted-banner {
       background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d;
       padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
@@ -187,7 +188,7 @@
         <div class="kpi-grid">
           <div class="kpi"><span>Gross Revenue</span><strong id="kpi-gross">$0</strong></div>
           <div class="kpi"><span>Net Revenue</span><strong id="kpi-net">$0</strong></div>
-          <div class="kpi"><span>Net Profit (Base)</span><strong id="kpi-profit">$0</strong></div>
+          <div class="kpi"><span>Net Profit (Plan)</span><strong id="kpi-profit">$0</strong></div>
           <div class="kpi"><span>Dev Margin</span><strong id="kpi-margin">0.0%</strong></div>
           <div class="kpi"><span>Unlevered / Levered IRR</span><strong id="kpi-irr">0% / 0%</strong></div>
           <div class="kpi"><span>Max Residual Land</span><strong id="kpi-residual">$0</strong></div>
@@ -210,10 +211,10 @@
         </div>
 
         <div id="case-tabs" class="tabs">
-          <button class="tab-btn active" type="button" data-case="base">Base Case</button>
-          <button class="tab-btn" type="button" data-case="downside">Downside</button>
-          <button class="tab-btn" type="button" data-case="seller_ask">Seller Ask</button>
-          <button class="tab-btn" type="button" data-case="all">3-Case View</button>
+          <button class="tab-btn active" type="button" data-case="base">Underwritten Plan</button>
+          <button class="tab-btn" type="button" data-case="downside">Cost Shock</button>
+          <button class="tab-btn" type="button" data-case="seller_ask">Ask Price Test</button>
+          <button class="tab-btn" type="button" data-case="all">Compare All 3</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -224,19 +225,18 @@
         </div>
       </div>
 
-      <!-- Funding-Stack Draw Buckets & Paid / Owed Tracker -->
       <div id="stack-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Funding Stack &amp; Draws</h2>
           <select id="fs-deal" style="width:auto;min-width:260px;" onchange="renderFundingStack()"></select>
         </div>
         <div class="kpi-grid">
-          <div class="kpi"><span>Bank / LTC</span><strong id="fs-bank">$0</strong></div>
-          <div class="kpi"><span>LP Equity</span><strong id="fs-lp">$0</strong></div>
-          <div class="kpi"><span>GP Equity</span><strong id="fs-gp">$0</strong></div>
-          <div class="kpi"><span>Seller Carry</span><strong id="fs-carry">$0</strong></div>
+          <div class="kpi"><span>Bank / LTC (Owed)</span><strong id="fs-bank">$0</strong></div>
+          <div class="kpi"><span>LP Equity (Owed)</span><strong id="fs-lp">$0</strong></div>
+          <div class="kpi"><span>GP Equity (Owed)</span><strong id="fs-gp">$0</strong></div>
+          <div class="kpi"><span>Seller Carry (Owed)</span><strong id="fs-carry">$0</strong></div>
           <div class="kpi"><span>Paid to Date</span><strong id="fs-paid">$0</strong></div>
-          <div class="kpi"><span>Owed / Remaining</span><strong id="fs-owed">$0</strong></div>
+          <div class="kpi"><span>Total Still Owed</span><strong id="fs-owed">$0</strong></div>
         </div>
         <form id="draw-form" style="margin-top:12px;">
           <div class="form-grid">
@@ -250,8 +250,8 @@
             </label>
             <label>Status
               <select id="fs-status">
-                <option value="paid">Paid</option>
-                <option value="owed">Owed</option>
+                <option value="owed">Owed (Commitment/Draw)</option>
+                <option value="paid">Paid (Disbursed)</option>
               </select>
             </label>
             <label>Amount ($) <input id="fs-amount" type="number" step="100" required /></label>
@@ -401,9 +401,9 @@
         </div>
         <form id="org-form">
           <div class="form-grid">
-            <label>Downside Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
-            <label>Downside Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
-            <label>Seller Ask % <input id="o-ask-land" type="number" step="0.1" required /></label>
+            <label>Shock Lot % <input id="o-down-lot" type="number" step="0.1" required /></label>
+            <label>Shock Hard % <input id="o-down-hard" type="number" step="0.1" required /></label>
+            <label>Ask Test Land % <input id="o-ask-land" type="number" step="0.1" required /></label>
             <label>Target Margin % <input id="o-margin" type="number" step="0.1" required /></label>
             <label>Min DSCR <input id="o-dscr" type="number" step="0.01" required /></label>
           </div>
@@ -570,6 +570,12 @@
       renderFundingStack();
     }
 
+    function bucketNetOwed(draws, bucket) {
+      const owed = draws.filter((x) => x.bucket === bucket && x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
+      const paid = draws.filter((x) => x.bucket === bucket && x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+      return Math.max(0, owed - paid);
+    }
+
     function renderFundingStack() {
       const sel = document.getElementById("fs-deal");
       const tbody = document.getElementById("fs-body");
@@ -577,20 +583,19 @@
       const d = currentDeals.find((x) => x.project_id === sel.value) || currentDeals[0];
       const draws = fundingDrawsByProject[d.project_id] || [];
 
-      const sumBy = (bucket) => draws.filter((x) => x.bucket === bucket).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const bank = sumBy("bank_ltc");
-      const lp = sumBy("lp");
-      const gp = sumBy("gp");
-      const carry = sumBy("seller_carry");
-      const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
-      const owed = draws.filter((x) => x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
+      const bank = bucketNetOwed(draws, "bank_ltc");
+      const lp = bucketNetOwed(draws, "lp");
+      const gp = bucketNetOwed(draws, "gp");
+      const carry = bucketNetOwed(draws, "seller_carry");
+      const paidTotal = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+      const owedTotal = bank + lp + gp + carry;
 
       document.getElementById("fs-bank").textContent = fmt(bank);
       document.getElementById("fs-lp").textContent = fmt(lp);
       document.getElementById("fs-gp").textContent = fmt(gp);
       document.getElementById("fs-carry").textContent = fmt(carry);
-      document.getElementById("fs-paid").textContent = fmt(paid);
-      document.getElementById("fs-owed").textContent = fmt(owed);
+      document.getElementById("fs-paid").textContent = fmt(paidTotal);
+      document.getElementById("fs-owed").textContent = fmt(owedTotal);
 
       if (!draws.length) {
         tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged for this deal yet.</td></tr>`;
@@ -660,15 +665,15 @@
       const physPass = acres >= 0.5 && lots >= 1;
       const posLev = unlevIrr > debtIr;
       const finPass = marginPct >= targetMargin && posLev;
-      const bestExit = lots >= 3 ? "Major/Minor Subdiv" : (acres >= 3 ? "Estate Hold" : "Infill/Lot");
+      const bestExit = lots >= 3 ? "Subdivision" : (acres >= 3 ? "Estate Hold" : "Infill");
 
       const chip = (label, ok) => `<span class="badge ${ok ? "green" : "red"}">${ok ? "PASS" : "FLAG"}: ${label}</span>`;
       hbuBox.innerHTML = [
-        chip("1. Legal", legalPass),
-        chip("2. Physical", physPass),
-        chip(`3. Feasible (${targetMargin}% + Lev)`, finPass),
-        `<span class="badge ${posLev ? "blue" : "amber"}">Leverage: ${posLev ? "Positive" : "Negative"}</span>`,
-        `<span class="badge blue">4. HBU: ${bestExit}</span>`
+        chip("Legal", legalPass),
+        chip("Physical", physPass),
+        chip(`Feasible (${targetMargin}% + Lev)`, finPass),
+        `<span class="badge ${posLev ? "blue" : "amber"}">${posLev ? "Positive Leverage" : "Negative Leverage"}</span>`,
+        `<span class="badge blue">HBU: ${bestExit}</span>`
       ].join("");
     }
 
@@ -996,17 +1001,49 @@
         }).join("");
         return;
       }
-      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Year</th><th>Acres / Lots</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">All-In</th><th class="num">Stress</th><th>Action</th></tr>`;
+
+      if (activeCase === "all") {
+        thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Plan All-In</th><th class="num">Cost Shock</th><th class="num">Ask Test</th><th>Action</th></tr>`;
+        tbody.innerHTML = currentDeals.map((d) => {
+          const c = calcCases(d);
+          const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+          return `<tr>
+            <td><strong>${d.name}</strong></td>
+            <td>${d.county}</td>
+            <td>${d.acres} ac / ${d.lots} lots</td>
+            <td class="num total-col">${fmt(c.base.allIn)}</td>
+            <td class="num">${fmt(c.downside.allIn)}<span class="sub-num">+${fmt(c.downside.allIn - c.base.allIn)}</span></td>
+            <td class="num">${fmt(c.seller_ask.allIn)}<span class="sub-num">+${fmt(c.seller_ask.allIn - c.base.allIn)}</span></td>
+            <td>${btn}</td>
+          </tr>`;
+        }).join("");
+        return;
+      }
+
+      const caseMeta = {
+        base: { label: "Plan All-In", deltaLabel: "Plan" },
+        downside: { label: "Shock All-In", deltaLabel: "Shock" },
+        seller_ask: { label: "Ask All-In", deltaLabel: "Ask" }
+      }[activeCase];
+
+      thead.innerHTML = `<tr><th>Property</th><th>County</th><th>Yield</th><th class="num">Land</th><th class="num">Hard</th><th class="num">Carry+Soft</th><th class="num">${caseMeta.label}</th><th class="num">Variance</th><th>Action</th></tr>`;
       tbody.innerHTML = currentDeals.map((d) => {
-        const c = calcCases(d), yr = cleanYear(d.record_year);
-        const badge = d.is_locked ? `<span class="badge amber">CY ${yr} Locked</span>` : `<span class="badge blue">CY ${yr}</span>`;
+        const c = calcCases(d), picked = c[activeCase], delta = picked.allIn - c.base.allIn;
         const btn = d.is_locked ? `<button class="small" type="button" disabled>Locked</button>` : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
-        if (activeCase === "all") {
-          return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${badge}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(c.base.land)}</td><td class="num">${fmt(c.base.hard)}</td><td class="num">${fmt(c.base.carrySoft)}</td><td class="num"><strong>${fmt(c.base.allIn)}</strong></td><td class="num case-box"><div>Down: ${fmt(c.downside.allIn)}</div><div>Ask: ${fmt(c.seller_ask.allIn)}</div></td><td>${btn}</td></tr>`;
-        }
-        const picked = c[activeCase], delta = picked.allIn - c.base.allIn;
-        const deltaHtml = delta === 0 ? `<span class="badge green">Base</span>` : `<span class="badge red">+${fmt(delta)}</span>`;
-        return `<tr><td><strong>${d.name}</strong></td><td>${d.county}</td><td>${badge}</td><td>${d.acres} ac / ${d.lots} lots</td><td class="num">${fmt(picked.land)}</td><td class="num">${fmt(picked.hard)}</td><td class="num">${fmt(picked.carrySoft)}</td><td class="num"><strong>${fmt(picked.allIn)}</strong></td><td class="num">${deltaHtml}</td><td>${btn}</td></tr>`;
+        const varianceHtml = activeCase === "base"
+          ? `<span style="color:var(--muted);font-size:12px;">Plan</span>`
+          : (delta <= 0 ? `<span class="badge green">${fmt(delta)}</span>` : `<span class="badge red">+${fmt(delta)}</span>`);
+        return `<tr>
+          <td><strong>${d.name}</strong></td>
+          <td>${d.county}</td>
+          <td>${d.acres} ac / ${d.lots} lots</td>
+          <td class="num">${fmt(picked.land)}</td>
+          <td class="num">${fmt(picked.hard)}</td>
+          <td class="num">${fmt(picked.carrySoft)}</td>
+          <td class="num total-col">${fmt(picked.allIn)}</td>
+          <td class="num">${varianceHtml}</td>
+          <td>${btn}</td>
+        </tr>`;
       }).join("");
     }
 
