@@ -8,6 +8,8 @@ import {
 import { supabase } from "../lib/supabase";
 import { ScenariosPanel } from "./ScenariosPanel";
 import { ScopesDrawsPanel } from "./ScopesDrawsPanel";
+import { MapPanel } from "./MapPanel";
+import { ExportPanel } from "./ExportPanel";
 
 type TabId =
   | "Map"
@@ -583,7 +585,26 @@ export function DealWorkspace() {
 
       {activeTab === "Scopes & Draws" && <ScopesDrawsPanel dealId={activeDealId} orgId={orgId} />}
 
-      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && activeTab !== "Scopes & Draws" && (
+      {activeTab === "Map" && (
+        <MapPanel
+          addressOrLink={addressQuery}
+          onAddressChange={setAddressQuery}
+          onApplyLandOverride={(landCost) => setOverrides((prev) => ({ ...prev, landCost }))}
+        />
+      )}
+
+      {activeTab === "Export" && (
+        <ExportPanel
+          dealTitle={dealTitle}
+          addressOrLink={addressQuery}
+          orgName={orgName}
+          orgDefaults={orgDefaults}
+          overrides={overrides}
+          effectiveInput={effectiveInput}
+        />
+      )}
+
+      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && activeTab !== "Scopes & Draws" && activeTab !== "Map" && activeTab !== "Export" && (
         <section
           style={{
             background: "var(--panel)",
