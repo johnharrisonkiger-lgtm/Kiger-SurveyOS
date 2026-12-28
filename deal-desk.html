@@ -49,7 +49,7 @@
       margin-top: 8px; padding: 8px 12px; border-radius: 6px;
       background: #f8fafc; border: 1px solid var(--border); color: var(--slate); font-size: 12px;
     }
-    .login-box { max-width: 380px; margin: 80px auto; }
+    .login-box { max-width: 390px; margin: 80px auto; }
     label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--slate); gap: 4px; }
     input, select {
       width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
@@ -117,8 +117,8 @@
       <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
         <label>Email <input id="email" type="email" autocomplete="email" value="jhkiger@business.unc.edu" required /></label>
         <label>Password <input id="password" type="password" autocomplete="current-password" placeholder="Your Supabase user password" required /></label>
-        <button type="submit" style="width:100%;">Sign In</button>
-        <div id="auth-error" class="status err"></div>
+        <button id="login-btn" type="submit" style="width:100%;">Sign In</button>
+        <div id="auth-error" class="status err" style="min-height:18px;"></div>
       </form>
     </div>
 
@@ -127,23 +127,22 @@
         Subcontractor View Active: Land bids, financing carry, stress-test margins, GIS intake, and organization defaults are redacted. You see site scope, county, acreage, lot count, hard cost budget, and field notes only.
       </div>
 
-      <!-- Property Search + Embedded NC OneMap GIS (Admin/CM only) -->
       <div id="search-card" class="card">
         <div class="card-header" style="margin-bottom:6px;">
           <div>
-            <h2>Property Search & Live NC OneMap GIS</h2>
-            <p class="sub">Paste a Zillow / Land.com / MLS link or Piedmont Triad address, or zoom in and click any parcel boundary directly on the map below.</p>
+            <h2>Property Search &amp; Live NC OneMap GIS</h2>
+            <p class="sub">Paste a Zillow, Land.com, or MLS link or Piedmont Triad address, or zoom in and click any parcel boundary directly on the map below.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="secondary small" onclick="openExternalMap('gmaps')">Google Maps ↗</button>
-            <button type="button" class="secondary small" onclick="openExternalMap('onemap')">NC OneMap ↗</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('gmaps')">Google Maps</button>
+            <button type="button" class="secondary small" onclick="openExternalMap('onemap')">NC OneMap</button>
           </div>
         </div>
         <div class="search-bar">
           <label>Listing Link or Street Address
             <input id="p-search" placeholder="e.g. 120 Oak Ridge Rd, Kernersville, NC or https://www.zillow.com/..." />
           </label>
-          <button type="button" onclick="parsePropertySearch()">Search & Pre-Fill</button>
+          <button type="button" onclick="parsePropertySearch()">Search &amp; Pre-Fill</button>
         </div>
         <div id="search-status" class="status" style="margin-top:8px;"></div>
         <div id="gis-map"></div>
@@ -152,7 +151,6 @@
         </div>
       </div>
 
-      <!-- Pipeline Table -->
       <div class="card">
         <div class="card-header">
           <div>
@@ -182,12 +180,11 @@
         </div>
       </div>
 
-      <!-- Site Notes & Subcontractor Bids (Visible to ALL roles) -->
       <div id="notes-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <div>
-            <h2>Site Notes & Subcontractor Bids</h2>
-            <p class="sub">Log field walks, perc/soil results, grading bids, or utility feedback directly against a parcel.</p>
+            <h2>Site Notes &amp; Subcontractor Bids</h2>
+            <p class="sub">Log field walks, perc or soil results, grading bids, or utility feedback directly against a parcel.</p>
           </div>
           <button class="secondary small" type="button" onclick="loadNotes()">Refresh Notes</button>
         </div>
@@ -237,11 +234,10 @@
         </div>
       </div>
 
-      <!-- Admin / CM Write Controls -->
       <div id="write-controls" class="grid-2">
         <div class="card">
           <h2 style="margin:0 0 4px;">Add New Deal + Auto Lot Yield</h2>
-          <p class="sub" style="margin-bottom:14px;">Software calculates conceptual lot yield from gross acres, ROW/open-space deduction, and min lot size. Override manually after perc/survey.</p>
+          <p class="sub" style="margin-bottom:14px;">Calculates conceptual lot yield from gross acres, ROW/open-space deduction, and min lot size. Override manually after perc or survey.</p>
           <form id="deal-form">
             <div class="form-grid">
               <label style="grid-column: span 2;">Property Address / Name <input id="d-name" required placeholder="e.g. 120 Oak Ridge Rd, Kernersville" /></label>
@@ -349,7 +345,35 @@
   <script>
     const SUPABASE_URL = "https://sezkwhjcnguyiuerlbwl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable__9vlUl3Wyl1Rq2vGkPm1MQ_qSkF_OVx";
-    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function showAuthError(msg) {
+      const el = document.getElementById("auth-error");
+      if (el) el.textContent = msg || "";
+    }
+
+    window.addEventListener("error", (ev) => {
+      const msg = ev && ev.message ? ev.message : "Unexpected script error";
+      if (msg.includes("message port") || msg.includes("FrameDoesNotExist")) return;
+      showAuthError("Script error: " + msg);
+    });
+
+    window.addEventListener("unhandledrejection", (ev) => {
+      const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Unhandled promise rejection";
+      showAuthError("Auth error: " + reason);
+    });
+
+    let sb = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+        });
+      } else {
+        showAuthError("Supabase SDK failed to load. Check network or ad-blocker.");
+      }
+    } catch (err) {
+      showAuthError("Supabase init failed: " + (err.message || err));
+    }
 
     let currentDeals = [];
     let currentNotes = [];
@@ -401,7 +425,7 @@
 
     async function importSnapshot(event) {
       const file = event.target.files && event.target.files[0];
-      if (!file) return;
+      if (!file || !sb) return;
       const status = document.getElementById("status");
       try {
         const parsed = JSON.parse(await file.text());
@@ -441,58 +465,71 @@
 
     function initGISMap() {
       if (gisMap || typeof L === "undefined") return;
-      gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
+      try {
+        gisMap = L.map("gis-map").setView([36.0726, -80.2442], 12);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "Imagery © Esri | Parcels © NC OneMap"
+        }).addTo(gisMap);
 
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Imagery © Esri | Parcels © NC OneMap"
-      }).addTo(gisMap);
+        if (L.esri && typeof L.esri.dynamicMapLayer === "function") {
+          L.esri.dynamicMapLayer({
+            url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
+            opacity: 0.72,
+            useCors: true
+          }).addTo(gisMap);
+        }
 
-      L.esri.dynamicMapLayer({
-        url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer",
-        opacity: 0.72,
-        useCors: true
-      }).addTo(gisMap);
+        gisMap.on("click", function (e) {
+          const status = document.getElementById("search-status");
+          status.className = "status";
+          status.textContent = "Querying NC OneMap parcel...";
+          if (!L.esri || typeof L.esri.identifyFeatures !== "function") {
+            status.className = "status err";
+            status.textContent = "Parcel identify plugin unavailable; enter address and acres manually.";
+            return;
+          }
+          L.esri.identifyFeatures({
+            url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer"
+          })
+            .on(gisMap)
+            .at(e.latlng)
+            .run(function (error, featureCollection) {
+              if (error || !featureCollection || !featureCollection.features || !featureCollection.features.length) {
+                status.className = "status err";
+                status.textContent = "No parcel returned here. Zoom closer and click inside a parcel boundary.";
+                return;
+              }
+              const p = featureCollection.features[0].properties || {};
+              const addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel";
+              const county = p.cntyname || p.county || "";
+              const acres = Number(p.gisacres || p.calcacres || p.acres || 0);
 
-      gisMap.on("click", function (e) {
+              if (addr) document.getElementById("d-name").value = addr;
+              if (county && countyMap[county.toLowerCase()]) {
+                document.getElementById("d-county").value = countyMap[county.toLowerCase()];
+              }
+              if (acres > 0) {
+                document.getElementById("d-acres").value = acres.toFixed(2);
+                updateAutoYield();
+              }
+              document.getElementById("d-source").value = "gis_parcel";
+
+              if (gisMarker) gisMap.removeLayer(gisMarker);
+              gisMarker = L.marker(e.latlng).addTo(gisMap)
+                .bindPopup(`<strong>${addr}</strong><br/>County: ${county || "N/A"}<br/>Acres: ${acres > 0 ? acres.toFixed(2) : "Check GIS"}`)
+                .openPopup();
+
+              status.className = "status";
+              status.textContent = `Loaded "${addr}" (${county || "NC"}, ${acres > 0 ? acres.toFixed(2) + " ac" : "enter acres"}) into Add New Deal below.`;
+            });
+        });
+      } catch (err) {
         const status = document.getElementById("search-status");
-        status.className = "status";
-        status.textContent = "Querying NC OneMap parcel...";
-
-        L.esri.identifyFeatures({
-          url: "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer"
-        })
-          .on(gisMap)
-          .at(e.latlng)
-          .run(function (error, featureCollection) {
-            if (error || !featureCollection || !featureCollection.features || !featureCollection.features.length) {
-              status.className = "status err";
-              status.textContent = "No parcel returned here. Zoom closer and click inside a parcel boundary.";
-              return;
-            }
-            const p = featureCollection.features[0].properties || {};
-            const addr = p.sadd || p.siteadd || p.mailadd || "Selected NC Parcel";
-            const county = p.cntyname || p.county || "";
-            const acres = Number(p.gisacres || p.calcacres || p.acres || 0);
-
-            if (addr) document.getElementById("d-name").value = addr;
-            if (county && countyMap[county.toLowerCase()]) {
-              document.getElementById("d-county").value = countyMap[county.toLowerCase()];
-            }
-            if (acres > 0) {
-              document.getElementById("d-acres").value = acres.toFixed(2);
-              updateAutoYield();
-            }
-            document.getElementById("d-source").value = "gis_parcel";
-
-            if (gisMarker) gisMap.removeLayer(gisMarker);
-            gisMarker = L.marker(e.latlng).addTo(gisMap)
-              .bindPopup(`<strong>${addr}</strong><br/>County: ${county || "N/A"}<br/>Acres: ${acres > 0 ? acres.toFixed(2) : "Check GIS"}`)
-              .openPopup();
-
-            status.className = "status";
-            status.textContent = `Loaded "${addr}" (${county || "NC"}, ${acres > 0 ? acres.toFixed(2) + " ac" : "enter acres"}) into Add New Deal below.`;
-          });
-      });
+        if (status) {
+          status.className = "status err";
+          status.textContent = "Map init warning: " + (err.message || err);
+        }
+      }
     }
 
     function calcCases(d) {
@@ -597,50 +634,86 @@
       renderTable();
       if (!isSub) {
         initGISMap();
-        setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 150);
+        setTimeout(() => { if (gisMap) gisMap.invalidateSize(); }, 200);
       }
     }
 
     async function checkSession() {
-      const { data: { session } } = await sb.auth.getSession();
-      if (session) {
-        currentUserEmail = session.user.email;
-        currentUserId = session.user.id;
-        document.getElementById("auth-view").classList.add("hidden");
-        document.getElementById("app-view").classList.remove("hidden");
-        document.getElementById("user-bar").classList.remove("hidden");
-        document.getElementById("user-email").textContent = session.user.email;
+      if (!sb) return;
+      try {
+        const { data, error } = await sb.auth.getSession();
+        if (error) {
+          showAuthError("Session check error: " + error.message);
+          return;
+        }
+        const session = data && data.session;
+        if (session) {
+          showAuthError("");
+          currentUserEmail = session.user.email || "";
+          currentUserId = session.user.id || "";
+          document.getElementById("auth-view").classList.add("hidden");
+          document.getElementById("app-view").classList.remove("hidden");
+          document.getElementById("user-bar").classList.remove("hidden");
+          document.getElementById("user-email").textContent = currentUserEmail;
 
-        const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
-        userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
-        applyRoleUI();
-        await loadDeals();
-      } else {
-        document.getElementById("auth-view").classList.remove("hidden");
-        document.getElementById("app-view").classList.add("hidden");
-        document.getElementById("user-bar").classList.add("hidden");
+          const { data: mem } = await sb.from("workspace_members").select("role").eq("user_id", session.user.id).limit(1);
+          userRole = (mem && mem[0] && mem[0].role) ? mem[0].role : "admin";
+          applyRoleUI();
+          await loadDeals();
+        } else {
+          document.getElementById("auth-view").classList.remove("hidden");
+          document.getElementById("app-view").classList.add("hidden");
+          document.getElementById("user-bar").classList.add("hidden");
+        }
+      } catch (err) {
+        showAuthError("Session failed: " + (err.message || err));
       }
     }
 
     async function signIn(e) {
       if (e) e.preventDefault();
-      document.getElementById("auth-error").textContent = "";
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) {
-        document.getElementById("auth-error").textContent = error.message;
+      showAuthError("");
+      if (!sb) {
+        showAuthError("Supabase client is not initialized. Refresh or check network.");
         return;
       }
-      checkSession();
+      const btn = document.getElementById("login-btn");
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      if (!email || !password) {
+        showAuthError("Enter both email and password.");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAuthError(error.message || "Invalid email or password.");
+          return;
+        }
+        if (!data || !data.session) {
+          showAuthError("Sign-in returned no session. Verify email confirmation in Supabase.");
+          return;
+        }
+        await checkSession();
+      } catch (err) {
+        showAuthError("Network or auth error: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
     }
 
     async function signOut() {
-      await sb.auth.signOut();
-      checkSession();
+      if (sb) await sb.auth.signOut();
+      previewRole = "actual";
+      document.getElementById("view-as").value = "actual";
+      await checkSession();
     }
 
     async function loadDeals() {
+      if (!sb) return;
       const status = document.getElementById("status");
       status.textContent = "Loading live deals from Supabase...";
       const { data, error } = await sb
@@ -689,6 +762,7 @@
     }
 
     async function deleteNote(noteId) {
+      if (!sb) return;
       const { error } = await sb.from("project_notes").delete().eq("id", noteId);
       const status = document.getElementById("note-status");
       if (error) {
@@ -703,7 +777,7 @@
 
     async function loadNotes() {
       const tbody = document.getElementById("notes-body");
-      if (!tbody) return;
+      if (!tbody || !sb) return;
       const { data, error } = await sb
         .from("project_notes")
         .select("*")
@@ -711,7 +785,7 @@
         .limit(50);
 
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Run the 15_source_type_default_and_notes SQL snippet in Supabase to enable notes (${error.message}).</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Notes unavailable (${error.message}).</td></tr>`;
         return;
       }
       currentNotes = data || [];
@@ -865,6 +939,7 @@
 
     document.getElementById("deal-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!sb) return;
       updateAutoYield();
       const status = document.getElementById("deal-status");
       status.className = "status";
@@ -874,3 +949,117 @@
         workspace_id: activeWorkspaceId,
         name: document.getElementById("d-name").value.trim(),
         county: document.getElementById("d-county").value,
+        record_year: Number(document.getElementById("d-year").value),
+        is_locked: false,
+        source_type: document.getElementById("d-source").value || "manual",
+        acres: Number(document.getElementById("d-acres").value),
+        lots: rawLots > 0 ? rawLots : 1,
+        desktop_land_bid: Number(document.getElementById("d-land").value),
+        desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
+        ltc_pct: Number(document.getElementById("d-ltc").value),
+        debt_ir_pct: Number(document.getElementById("d-ir").value),
+        hold_months: Number(document.getElementById("d-hold").value),
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Deal added!";
+      e.target.reset();
+      document.getElementById("d-source").value = "manual";
+      updateAutoYield();
+      await loadDeals();
+    });
+
+    document.getElementById("note-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const status = document.getElementById("note-status");
+      status.className = "status";
+      status.textContent = "Posting...";
+      const bidRaw = document.getElementById("n-bid").value.trim();
+      const { error } = await sb.from("project_notes").insert([{
+        workspace_id: activeWorkspaceId,
+        project_id: document.getElementById("n-project").value,
+        author_email: currentUserEmail,
+        note_type: document.getElementById("n-type").value,
+        bid_amount: bidRaw ? Number(bidRaw) : null,
+        note_text: document.getElementById("n-text").value.trim()
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Note posted!";
+      document.getElementById("n-bid").value = "";
+      document.getElementById("n-text").value = "";
+      await loadNotes();
+    });
+
+    document.getElementById("quote-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const status = document.getElementById("quote-status");
+      status.className = "status";
+      status.textContent = "Applying...";
+      const project_id = document.getElementById("q-project").value;
+      const category = document.getElementById("q-category").value;
+      const true_quote_amount = Number(document.getElementById("q-amount").value);
+
+      const targetDeal = currentDeals.find((d) => d.project_id === project_id);
+      if (!targetDeal || targetDeal.is_locked) {
+        status.className = "status err";
+        status.textContent = "Cannot override a locked record.";
+        return;
+      }
+
+      await sb.from("project_quotes")
+        .update({ is_active_override: false })
+        .eq("project_id", project_id)
+        .eq("category", category);
+
+      const { error } = await sb.from("project_quotes").insert([{
+        project_id,
+        category,
+        true_quote_amount,
+        is_active_override: true
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Override applied!";
+      document.getElementById("q-amount").value = "";
+      await loadDeals();
+    });
+
+    document.getElementById("org-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const status = document.getElementById("org-status");
+      status.className = "status";
+      status.textContent = "Updating...";
+      const { error } = await sb.from("org_settings").update({
+        downside_lot_pct: Number(document.getElementById("o-down-lot").value),
+        downside_hard_pct: Number(document.getElementById("o-down-hard").value),
+        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value),
+        target_margin_pct: Number(document.getElementById("o-margin").value),
+        min_dscr: Number(document.getElementById("o-dscr").value),
+      }).eq("workspace_id", activeWorkspaceId);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Defaults saved!";
+      await loadDeals();
+    });
+
+    updateAutoYield();
+    checkSession();
+  </script>
+</body>
+</html>
