@@ -1190,5 +1190,81 @@
   })();
 </script>
 
+
+<script id="kigerScoutSync">
+  (function () {
+    function findInputByLabelText(pattern, scope) {
+      const root = scope || document;
+      const labels = Array.from(root.querySelectorAll("label, div, span"));
+      for (const el of labels) {
+        if (el.children.length > 1) continue;
+        const txt = (el.textContent || "").trim();
+        if (pattern.test(txt)) {
+          const parent = el.parentElement;
+          const inp = el.querySelector("input, select") || (parent && parent.querySelector("input, select"));
+          if (inp) return inp;
+        }
+      }
+      return null;
+    }
+
+    function setInputValue(inp, val) {
+      if (!inp || val === undefined || val === null || val === "") return;
+      inp.value = String(val);
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function syncLocateAddressToDealForm() {
+      const leftAddr = findInputByLabelText(/^Address or Link$/i);
+      const rightAddr = findInputByLabelText(/^Address \/ Name$/i);
+      if (leftAddr && rightAddr && leftAddr.value.trim()) {
+        setInputValue(rightAddr, leftAddr.value.trim());
+      }
+    }
+
+    function parseMetric(labelRegex) {
+      const cards = Array.from(document.querySelectorAll("div, span"));
+      for (const el of cards) {
+        if (el.children.length > 0) continue;
+        if (labelRegex.test((el.textContent || "").trim())) {
+          const next = el.nextElementSibling || (el.parentElement && el.parentElement.querySelector("strong, b, div:last-child"));
+          if (next) {
+            const num = parseFloat((next.textContent || "").replace(/[^0-9.]/g, ""));
+            return Number.isFinite(num) ? num : 0;
+          }
+        }
+      }
+      return 0;
+    }
+
+    function syncMapNumbersToDealForm() {
+      syncLocateAddressToDealForm();
+      const gross = parseMetric(/^Gross Drawn$/i);
+      const lots = parseMetric(/^Clipped Lots$/i);
+      const devCost = parseMetric(/^Est\. Dev Cost$/i);
+
+      if (gross > 0) setInputValue(findInputByLabelText(/^Gross Acres$/i), gross.toFixed(2));
+      if (lots > 0) {
+        setInputValue(findInputByLabelText(/^Lots$/i), Math.round(lots));
+        if (devCost > 0) {
+          setInputValue(findInputByLabelText(/^Hard \/ Lot \(\$\)$/i), Math.round(devCost / lots));
+        }
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const label = (btn.textContent || "").trim();
+      if (/^Locate$/i.test(label)) {
+        setTimeout(syncLocateAddressToDealForm, 100);
+      } else if (/^Apply to Deal$/i.test(label) || /^Auto-Subdivide$/i.test(label)) {
+        setTimeout(syncMapNumbersToDealForm, 150);
+      }
+    });
+  })();
+</script>
+
 </body>
 </html>
