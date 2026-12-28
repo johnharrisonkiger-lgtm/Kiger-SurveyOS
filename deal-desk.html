@@ -77,19 +77,19 @@
     <h1><strong>Kiger Land Studio</strong> | The Kiger Organization</h1>
     <div id="user-bar" class="header-right hidden">
       <span id="user-email"></span>
-      <button class="secondary" onclick="signOut()">Sign out</button>
+      <button class="secondary" type="button" onclick="signOut()">Sign out</button>
     </div>
   </header>
 
   <main>
     <div id="auth-view" class="card login-box">
       <h2 style="margin-top:0;">Sign in to Deal Desk</h2>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <label>Email <input id="email" type="email" value="jhkiger@business.unc.edu" /></label>
-        <label>Password <input id="password" type="password" placeholder="Your Supabase user password" /></label>
-        <button onclick="signIn()" style="width:100%;">Sign In</button>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
+        <label>Email <input id="email" type="email" autocomplete="email" value="jhkiger@business.unc.edu" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" placeholder="Your Supabase user password" required /></label>
+        <button type="submit" style="width:100%;">Sign In</button>
         <div id="auth-error" class="status err"></div>
-      </div>
+      </form>
     </div>
 
     <div id="app-view" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
@@ -99,14 +99,14 @@
             <h2>Active Piedmont Triad Pipeline</h2>
             <p class="sub" id="status">Loading live deals from Supabase...</p>
           </div>
-          <button class="secondary" onclick="loadDeals()">Refresh</button>
+          <button class="secondary" type="button" onclick="loadDeals()">Refresh</button>
         </div>
 
         <div class="tabs">
-          <button class="tab-btn active" data-case="base">Base Case</button>
-          <button class="tab-btn" data-case="downside">Downside Case</button>
-          <button class="tab-btn" data-case="seller_ask">Seller Ask Stress</button>
-          <button class="tab-btn" data-case="all">3-Case Side-by-Side</button>
+          <button class="tab-btn active" type="button" data-case="base">Base Case</button>
+          <button class="tab-btn" type="button" data-case="downside">Downside Case</button>
+          <button class="tab-btn" type="button" data-case="seller_ask">Seller Ask Stress</button>
+          <button class="tab-btn" type="button" data-case="all">3-Case Side-by-Side</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -131,7 +131,6 @@
       </div>
 
       <div class="grid-2">
-        <!-- Add New Deal -->
         <div class="card">
           <h2 style="margin:0 0 4px;">Add New Deal</h2>
           <p class="sub" style="margin-bottom:14px;">Inserts directly into <code>public.projects</code> using org defaults.</p>
@@ -155,7 +154,6 @@
           </form>
         </div>
 
-        <!-- True Quote Override -->
         <div class="card">
           <h2 style="margin:0 0 4px;">True Quote Override</h2>
           <p class="sub" style="margin-bottom:14px;">Overrides the desktop estimate in <code>project_three_case_summary</code>. Locked records are read-only.</p>
@@ -182,7 +180,6 @@
         </div>
       </div>
 
-      <!-- Org Defaults Editor -->
       <div class="card">
         <div class="card-header" style="margin-bottom:10px;">
           <div>
@@ -253,7 +250,8 @@
       }
     }
 
-    async function signIn() {
+    async function signIn(e) {
+      if (e) e.preventDefault();
       document.getElementById("auth-error").textContent = "";
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
@@ -317,3 +315,156 @@
         const yearBadge = d.is_locked
           ? `<span class="badge amber">CY ${d.record_year} Locked</span>`
           : `<span class="badge blue">CY ${d.record_year}</span>`;
+        const actionBtn = d.is_locked
+          ? `<button class="small" type="button" disabled title="Locked record">Locked</button>`
+          : `<button class="small" type="button" onclick="prefillQuote('${d.project_id}')">Override</button>`;
+
+        if (activeCase === "all") {
+          return `
+            <tr>
+              <td><strong>${d.name}</strong></td>
+              <td>${d.county}</td>
+              <td>${yearBadge}</td>
+              <td>${d.acres} ac / ${d.lots} lots</td>
+              <td class="num">${fmt(c.base.land)}</td>
+              <td class="num">${fmt(c.base.hard)}</td>
+              <td class="num">${fmt(c.base.carrySoft)}</td>
+              <td class="num"><strong>${fmt(c.base.allIn)}</strong></td>
+              <td class="num case-box">
+                <div><strong>Downside:</strong> ${fmt(c.downside.allIn)}</div>
+                <div><strong>Ask Stress:</strong> ${fmt(c.seller_ask.allIn)}</div>
+              </td>
+              <td>${actionBtn}</td>
+            </tr>`;
+        }
+
+        const picked = c[activeCase];
+        const delta = picked.allIn - c.base.allIn;
+        const deltaHtml = delta === 0
+          ? `<span class="badge green">Baseline</span>`
+          : `<span class="badge red">+${fmt(delta)} vs Base</span>`;
+
+        return `
+          <tr>
+            <td><strong>${d.name}</strong></td>
+            <td>${d.county}</td>
+            <td>${yearBadge}</td>
+            <td>${d.acres} ac / ${d.lots} lots</td>
+            <td class="num">${fmt(picked.land)}</td>
+            <td class="num">${fmt(picked.hard)}</td>
+            <td class="num">${fmt(picked.carrySoft)}</td>
+            <td class="num"><strong>${fmt(picked.allIn)}</strong></td>
+            <td class="num">${deltaHtml}</td>
+            <td>${actionBtn}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    function prefillQuote(projectId) {
+      document.getElementById("q-project").value = projectId;
+      document.getElementById("q-amount").focus();
+      document.getElementById("quote-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    document.getElementById("login-form").addEventListener("submit", signIn);
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCase = btn.dataset.case;
+        renderTable();
+      });
+    });
+
+    document.getElementById("deal-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("deal-status");
+      status.className = "status";
+      status.textContent = "Saving...";
+      const { error } = await sb.from("projects").insert([{
+        workspace_id: activeWorkspaceId,
+        name: document.getElementById("d-name").value.trim(),
+        county: document.getElementById("d-county").value.trim(),
+        record_year: Number(document.getElementById("d-year").value),
+        is_locked: false,
+        acres: Number(document.getElementById("d-acres").value),
+        lots: Number(document.getElementById("d-lots").value),
+        desktop_land_bid: Number(document.getElementById("d-land").value),
+        desktop_hard_cost_per_lot: Number(document.getElementById("d-hard").value),
+        ltc_pct: Number(document.getElementById("d-ltc").value),
+        debt_ir_pct: Number(document.getElementById("d-ir").value),
+        hold_months: Number(document.getElementById("d-hold").value),
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Deal added!";
+      e.target.reset();
+      await loadDeals();
+    });
+
+    document.getElementById("quote-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("quote-status");
+      status.className = "status";
+      status.textContent = "Applying...";
+      const project_id = document.getElementById("q-project").value;
+      const category = document.getElementById("q-category").value;
+      const true_quote_amount = Number(document.getElementById("q-amount").value);
+
+      const targetDeal = currentDeals.find((d) => d.project_id === project_id);
+      if (!targetDeal || targetDeal.is_locked) {
+        status.className = "status err";
+        status.textContent = "Cannot override a locked record.";
+        return;
+      }
+
+      await sb.from("project_quotes")
+        .update({ is_active_override: false })
+        .eq("project_id", project_id)
+        .eq("category", category);
+
+      const { error } = await sb.from("project_quotes").insert([{
+        project_id,
+        category,
+        true_quote_amount,
+        is_active_override: true
+      }]);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Override applied!";
+      document.getElementById("q-amount").value = "";
+      await loadDeals();
+    });
+
+    document.getElementById("org-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("org-status");
+      status.className = "status";
+      status.textContent = "Updating...";
+      const { error } = await sb.from("org_settings").update({
+        downside_lot_pct: Number(document.getElementById("o-down-lot").value),
+        downside_hard_pct: Number(document.getElementById("o-down-hard").value),
+        seller_ask_land_pct: Number(document.getElementById("o-ask-land").value),
+        target_margin_pct: Number(document.getElementById("o-margin").value),
+        min_dscr: Number(document.getElementById("o-dscr").value),
+      }).eq("workspace_id", activeWorkspaceId);
+      if (error) {
+        status.className = "status err";
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Defaults saved!";
+      await loadDeals();
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
