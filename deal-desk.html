@@ -173,7 +173,6 @@
         </div>
       </div>
 
-      <!-- Residual Land Model, IRR & 4-Test HBU Gate -->
       <div id="uw-card" class="card">
         <div class="card-header" style="margin-bottom:8px;">
           <h2>Residual Land &amp; HBU Gate</h2>
@@ -221,6 +220,54 @@
           <table>
             <thead id="deals-head"></thead>
             <tbody id="deals-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Funding-Stack Draw Buckets & Paid / Owed Tracker -->
+      <div id="stack-card" class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Funding Stack &amp; Draws</h2>
+          <select id="fs-deal" style="width:auto;min-width:260px;" onchange="renderFundingStack()"></select>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Bank / LTC</span><strong id="fs-bank">$0</strong></div>
+          <div class="kpi"><span>LP Equity</span><strong id="fs-lp">$0</strong></div>
+          <div class="kpi"><span>GP Equity</span><strong id="fs-gp">$0</strong></div>
+          <div class="kpi"><span>Seller Carry</span><strong id="fs-carry">$0</strong></div>
+          <div class="kpi"><span>Paid to Date</span><strong id="fs-paid">$0</strong></div>
+          <div class="kpi"><span>Owed / Remaining</span><strong id="fs-owed">$0</strong></div>
+        </div>
+        <form id="draw-form" style="margin-top:12px;">
+          <div class="form-grid">
+            <label>Bucket
+              <select id="fs-bucket">
+                <option value="bank_ltc">Bank / LTC</option>
+                <option value="lp">LP Equity</option>
+                <option value="gp">GP Equity</option>
+                <option value="seller_carry">Seller Carry</option>
+              </select>
+            </label>
+            <label>Status
+              <select id="fs-status">
+                <option value="paid">Paid</option>
+                <option value="owed">Owed</option>
+              </select>
+            </label>
+            <label>Amount ($) <input id="fs-amount" type="number" step="100" required /></label>
+            <label style="grid-column: span 2;">Memo <input id="fs-memo" placeholder="e.g. Initial land deposit or grading draw #1" /></label>
+          </div>
+          <div class="actions">
+            <button type="submit">Log Draw</button>
+            <span id="fs-msg" class="status"></span>
+          </div>
+        </form>
+        <div style="overflow-x:auto;margin-top:12px;">
+          <table>
+            <thead>
+              <tr><th>Bucket</th><th>Status</th><th class="num">Amount</th><th>Memo</th><th>Action</th></tr>
+            </thead>
+            <tbody id="fs-body"></tbody>
           </table>
         </div>
       </div>
@@ -396,14 +443,27 @@
     Object.entries(NC_TERRITORIES).forEach(([terr, list]) => list.forEach((c) => { COUNTY_TO_TERRITORY[c.toLowerCase()] = terr; }));
 
     let favoriteCounties = ["Forsyth", "Guilford", "Davie", "Davidson", "Alamance", "Randolph", "Stokes"];
+    let fundingDrawsByProject = {};
 
     function favStorageKey() { return `kls_fav_counties_${activeWorkspaceId || "default"}`; }
+    function drawsStorageKey() { return `kls_draws_${activeWorkspaceId || "default"}`; }
 
     function loadFavoriteCountiesLocal() {
       try {
         const raw = localStorage.getItem(favStorageKey());
         if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr) && arr.length) favoriteCounties = arr; }
       } catch (_) {}
+    }
+
+    function loadDrawsLocal() {
+      try {
+        const raw = localStorage.getItem(drawsStorageKey());
+        if (raw) { const obj = JSON.parse(raw); if (obj && typeof obj === "object") fundingDrawsByProject = obj; }
+      } catch (_) {}
+    }
+
+    function saveDrawsLocal() {
+      try { localStorage.setItem(drawsStorageKey(), JSON.stringify(fundingDrawsByProject)); } catch (_) {}
     }
 
     function renderFavoriteChips() {
@@ -501,6 +561,60 @@
       };
     }
 
+    function fillFundingSelect() {
+      const sel = document.getElementById("fs-deal");
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = currentDeals.map((d) => `<option value="${d.project_id}">${d.name} (${d.county})</option>`).join("");
+      if (prev && currentDeals.some((d) => d.project_id === prev)) sel.value = prev;
+      renderFundingStack();
+    }
+
+    function renderFundingStack() {
+      const sel = document.getElementById("fs-deal");
+      const tbody = document.getElementById("fs-body");
+      if (!sel || !tbody || !currentDeals.length) return;
+      const d = currentDeals.find((x) => x.project_id === sel.value) || currentDeals[0];
+      const draws = fundingDrawsByProject[d.project_id] || [];
+
+      const sumBy = (bucket) => draws.filter((x) => x.bucket === bucket).reduce((a, b) => a + Number(b.amount || 0), 0);
+      const bank = sumBy("bank_ltc");
+      const lp = sumBy("lp");
+      const gp = sumBy("gp");
+      const carry = sumBy("seller_carry");
+      const paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
+      const owed = draws.filter((x) => x.status === "owed").reduce((a, b) => a + Number(b.amount || 0), 0);
+
+      document.getElementById("fs-bank").textContent = fmt(bank);
+      document.getElementById("fs-lp").textContent = fmt(lp);
+      document.getElementById("fs-gp").textContent = fmt(gp);
+      document.getElementById("fs-carry").textContent = fmt(carry);
+      document.getElementById("fs-paid").textContent = fmt(paid);
+      document.getElementById("fs-owed").textContent = fmt(owed);
+
+      if (!draws.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No draws logged for this deal yet.</td></tr>`;
+        return;
+      }
+      const bucketNames = { bank_ltc: "Bank / LTC", lp: "LP Equity", gp: "GP Equity", seller_carry: "Seller Carry" };
+      tbody.innerHTML = draws.map((row, idx) => `
+        <tr>
+          <td><strong>${bucketNames[row.bucket] || row.bucket}</strong></td>
+          <td><span class="badge ${row.status === "paid" ? "green" : "amber"}">${row.status.toUpperCase()}</span></td>
+          <td class="num">${fmt(row.amount)}</td>
+          <td>${row.memo || "-"}</td>
+          <td><button class="small" type="button" onclick="deleteDraw('${d.project_id}', ${idx})">Delete</button></td>
+        </tr>`).join("");
+    }
+
+    function deleteDraw(projectId, idx) {
+      const list = fundingDrawsByProject[projectId] || [];
+      list.splice(idx, 1);
+      fundingDrawsByProject[projectId] = list;
+      saveDrawsLocal();
+      renderFundingStack();
+    }
+
     function fillUnderwritingSelect() {
       const sel = document.getElementById("uw-deal");
       if (!sel) return;
@@ -563,6 +677,7 @@
         exported_at: new Date().toISOString(),
         workspace_id: activeWorkspaceId,
         favorite_counties: favoriteCounties,
+        funding_draws: fundingDrawsByProject,
         deals: currentDeals,
         notes: currentNotes
       };
@@ -581,6 +696,10 @@
       const status = document.getElementById("status");
       try {
         const parsed = JSON.parse(await file.text());
+        if (parsed.funding_draws && typeof parsed.funding_draws === "object") {
+          fundingDrawsByProject = { ...fundingDrawsByProject, ...parsed.funding_draws };
+          saveDrawsLocal();
+        }
         const deals = Array.isArray(parsed.deals) ? parsed.deals : [];
         if (!deals.length || !activeWorkspaceId) return;
         const rows = deals.map((d) => ({
@@ -736,7 +855,7 @@
     function applyRoleUI() {
       const isSub = effectiveRole() === "subcontractor";
       document.getElementById("role-pill").textContent = effectiveRole().toUpperCase();
-      ["sub-banner", "search-card", "uw-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
+      ["sub-banner", "search-card", "uw-card", "stack-card", "case-tabs", "write-controls", "org-card"].forEach((id, idx) => {
         const el = document.getElementById(id);
         if (!el) return;
         if (idx === 0) el.classList.toggle("hidden", !isSub);
@@ -801,6 +920,7 @@
       if (currentDeals.length > 0) {
         activeWorkspaceId = currentDeals[0].workspace_id;
         loadFavoriteCountiesLocal();
+        loadDrawsLocal();
         if (Array.isArray(currentDeals[0].favorite_counties) && currentDeals[0].favorite_counties.length) {
           favoriteCounties = currentDeals[0].favorite_counties;
         }
@@ -809,11 +929,13 @@
         const { data: ws } = await sb.from("workspaces").select("id").limit(1);
         if (ws && ws[0]) activeWorkspaceId = ws[0].id;
         loadFavoriteCountiesLocal();
+        loadDrawsLocal();
       }
       populateTerritorySelect();
       status.textContent = `${currentDeals.length} deal(s)`;
       renderTable();
       fillUnderwritingSelect();
+      fillFundingSelect();
       fillProjectDropdown();
       fillNoteProjectDropdown();
       await loadNotes();
@@ -906,6 +1028,26 @@
       activeCase = btn.dataset.case;
       renderTable();
     }));
+
+    document.getElementById("draw-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pid = document.getElementById("fs-deal").value;
+      const amt = Number(document.getElementById("fs-amount").value);
+      if (!pid || !amt) return;
+      const list = fundingDrawsByProject[pid] || [];
+      list.unshift({
+        bucket: document.getElementById("fs-bucket").value,
+        status: document.getElementById("fs-status").value,
+        amount: amt,
+        memo: document.getElementById("fs-memo").value.trim()
+      });
+      fundingDrawsByProject[pid] = list;
+      saveDrawsLocal();
+      document.getElementById("fs-amount").value = "";
+      document.getElementById("fs-memo").value = "";
+      document.getElementById("fs-msg").textContent = "Draw logged!";
+      renderFundingStack();
+    });
 
     document.getElementById("deal-form").addEventListener("submit", async (e) => {
       e.preventDefault();
