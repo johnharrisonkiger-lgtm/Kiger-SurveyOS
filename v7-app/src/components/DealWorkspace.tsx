@@ -10,6 +10,7 @@ import { ScenariosPanel } from "./ScenariosPanel";
 import { ScopesDrawsPanel } from "./ScopesDrawsPanel";
 import { MapPanel } from "./MapPanel";
 import { ExportPanel } from "./ExportPanel";
+import { CompsPanel } from "./CompsPanel";
 
 type TabId =
   | "Map"
@@ -593,6 +594,12 @@ export function DealWorkspace() {
         />
       )}
 
+      {activeTab === "Comps" && (
+        <CompsPanel
+          onApplyExitRevenue={(grossExitRevenue) => setOverrides((prev) => ({ ...prev, grossExitRevenue }))}
+        />
+      )}
+
       {activeTab === "Export" && (
         <ExportPanel
           dealTitle={dealTitle}
@@ -604,7 +611,7 @@ export function DealWorkspace() {
         />
       )}
 
-      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && activeTab !== "Scopes & Draws" && activeTab !== "Map" && activeTab !== "Export" && (
+      {activeTab !== "Inputs" && activeTab !== "Underwriting" && activeTab !== "Scenarios" && activeTab !== "Scopes & Draws" && activeTab !== "Map" && activeTab !== "Export" && activeTab !== "Comps" && (
         <section
           style={{
             background: "var(--panel)",
