@@ -22,7 +22,7 @@
     if (sel && !BLOCKLIST.has(sel.toLowerCase())) return sel;
     const inp = (document.getElementById("d-name")?.value || "").trim();
     if (inp.length > 2 && !BLOCKLIST.has(inp.toLowerCase())) return inp;
-    return activeDeal || "BINGHAM & PARKS";
+    return activeDeal || "0 Doral Dr, Tobaccoville (Forsyth, 5 lots)";
   }
 
   function discoverDeals() {
@@ -37,7 +37,7 @@
     const dName = (document.getElementById("d-name")?.value || "").trim();
     if (dName.length > 2 && !BLOCKLIST.has(dName.toLowerCase())) names.add(dName);
     const list = Array.from(names);
-    return list.length ? list : ["BINGHAM & PARKS"];
+    return list.length ? list : ["0 Doral Dr, Tobaccoville (Forsyth, 5 lots)"];
   }
 
   function dealRec(name) {
@@ -45,7 +45,7 @@
     if (!db[name]) {
       db[name] = {
         roadRowFt: 50, roadRate: 115, utilRate: 9200, exitPrice: 520000,
-        scoutBoundary: [], roadCorridors: [], parcels: [], logs: [],
+        scoutBoundary: [], scoutLines: [], roadCorridors: [], parcels: [], logs: [],
         center: [36.0726, -80.2442], zoom: 16
       };
       saveDb(db);
@@ -60,24 +60,54 @@
     return db[name];
   }
 
-  function extractScoutPolygonFromMap() {
-    if (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3) {
-      return drawPoints.map((p) => Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [Number(p.lat), Number(p.lng)]);
-    }
-    if (typeof gisMap === "undefined" || !gisMap) return [];
-    let best = [];
-    gisMap.eachLayer((layer) => {
-      if (layer === scoutSyncLayer) return;
-      if (typeof L !== "undefined" && layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
-        const latlngs = layer.getLatLngs();
-        const ring = Array.isArray(latlngs[0]) ? latlngs[0] : latlngs;
-        if (Array.isArray(ring) && ring.length >= 3) {
-          const pts = ring.map((ll) => [Number(ll.lat), Number(ll.lng)]);
-          if (pts.length > best.length) best = pts;
-        }
+  function normalizeLatLngs(raw) {
+    if (!Array.isArray(raw)) return [];
+    const flat = Array.isArray(raw[0]) && typeof raw[0][0] !== "number" ? raw[0] : raw;
+    return flat
+      .map((p) => Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [Number(p.lat), Number(p.lng)])
+      .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  }
+
+  function extractScoutGeometry() {
+    const polygons = [];
+    const lines = [];
+
+    const globals = ["drawPoints", "boundaryPoints", "parcelPoints", "gisPolygonPts"];
+    globals.forEach((g) => {
+      if (typeof window[g] !== "undefined") {
+        const pts = normalizeLatLngs(window[g]);
+        if (pts.length >= 3) polygons.push(pts);
+        else if (pts.length >= 2) lines.push(pts);
       }
     });
-    return best;
+
+    if (typeof gisMap !== "undefined" && gisMap && typeof L !== "undefined") {
+      gisMap.eachLayer((layer) => {
+        if (layer === scoutSyncLayer) return;
+        if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+          const pts = normalizeLatLngs(layer.getLatLngs());
+          if (pts.length >= 3) polygons.push(pts);
+        } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+          const pts = normalizeLatLngs(layer.getLatLngs());
+          if (pts.length >= 2) lines.push(pts);
+        }
+      });
+    }
+
+    // Also inspect localStorage for any saved Scout geometry arrays
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (!/poly|bound|parcel|scout|gis|draw/i.test(k) || k === DB_KEY) continue;
+        const parsed = JSON.parse(localStorage.getItem(k) || "null");
+        if (Array.isArray(parsed) && parsed.length >= 3) {
+          const pts = normalizeLatLngs(parsed);
+          if (pts.length >= 3) polygons.push(pts);
+        }
+      }
+    } catch (_) {}
+
+    return { polygons, lines };
   }
 
   function toGeoJsonRing(pts) {
@@ -178,13 +208,16 @@
     if (!scoutSyncLayer) scoutSyncLayer = L.featureGroup().addTo(gisMap);
     scoutSyncLayer.clearLayers();
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4" }).addTo(scoutSyncLayer);
+      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(scoutSyncLayer);
     }
+    (rec.scoutLines || []).forEach((ln) => {
+      if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(scoutSyncLayer);
+    });
     (rec.roadCorridors || []).forEach((r) => {
-      if (r.poly && r.poly.length >= 3) L.polygon(r.poly, { color: "#f59e0b", fillOpacity: 0.35, weight: 2 }).addTo(scoutSyncLayer);
+      if (r.poly && r.poly.length >= 3) L.polygon(r.poly, { color: "#f59e0b", fillOpacity: 0.35, weight: 2, interactive: false }).addTo(scoutSyncLayer);
     });
     (rec.parcels || []).forEach((p) => {
-      if (p.pts && p.pts.length >= 3) L.polygon(p.pts, { color: "#16a34a", fillOpacity: 0.16, weight: 2 }).addTo(scoutSyncLayer);
+      if (p.pts && p.pts.length >= 3) L.polygon(p.pts, { color: "#16a34a", fillOpacity: 0.16, weight: 2, interactive: false }).addTo(scoutSyncLayer);
     });
   }
 
@@ -204,54 +237,58 @@
 
     const sec = document.createElement("section");
     sec.id = "kigerV8Sandbox";
-    sec.style.cssText = "display:none;padding:14px;margin:12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;";
+    sec.style.cssText = "display:none;padding:16px;margin:14px auto;max-width:1360px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.12);font-size:12px;color:#0f172a;position:relative;z-index:50;";
     sec.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px;background:#0f172a;color:#fff;border-radius:8px;margin-bottom:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <strong>Saved Deal:</strong>
-          <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:6px;padding:5px 8px;"></select>
-          <button type="button" id="v8ToggleParcels" style="padding:5px 8px;border-radius:6px;border:1px solid #94a3b8;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
-          <button type="button" id="v8PullScout" style="padding:5px 8px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">Sync Scout Map</button>
-          <span id="v8DrawStatus" style="padding:4px 8px;border-radius:6px;background:#1e293b;color:#fde68a;font-weight:700;">Mode: Idle (0 pts)</span>
+          <strong style="letter-spacing:0.02em;">Saved Deal:</strong>
+          <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:7px;padding:6px 10px;font-weight:600;"></select>
+          <button type="button" id="v8ToggleParcels" style="padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.65);color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
+          <button type="button" id="v8PullScout" style="padding:6px 10px;border-radius:7px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;cursor:pointer;">Import Section 1 Lines</button>
+          <span id="v8DrawStatus" style="padding:5px 10px;border-radius:7px;background:#fef08a;color:#0f172a;font-weight:800;">Mode: Idle (0 pts)</span>
         </div>
-        <div id="v8Totals" style="font-weight:700;">Rollup: $0 Dev | $0 Exit</div>
+        <div id="v8Totals" style="font-weight:800;font-size:13px;">Rollup: $0 Dev | $0 Exit</div>
       </div>
-      <div style="position:relative;border:1px solid #94a3b8;border-radius:8px;overflow:hidden;">
-        <div id="v8-map" style="height:480px;width:100%;"></div>
-        <div style="position:absolute;top:10px;right:10px;z-index:800;width:245px;background:rgba(15,23,42,0.95);color:#f8fafc;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;">
-          <strong>Sandbox Tools (Easement-Clipped)</strong>
-          <button type="button" id="v8ToolRoad" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
-          <button type="button" id="v8ToolParcel" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
-          <button type="button" id="v8Commit" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Shape</button>
-          <button type="button" id="v8Undo" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">Undo Last Point</button>
-          <button type="button" id="v8Clear" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">Clear Deal Shapes</button>
-          <label style="font-size:11px;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:74px;color:#0f172a;"></label>
-          <label style="font-size:11px;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:74px;color:#0f172a;"></label>
-          <label style="font-size:11px;">Util $/Lot <input id="v8UtilRate" type="number" step="any" value="9200" style="width:74px;color:#0f172a;"></label>
-          <label style="font-size:11px;">Est. Exit $/Lot <input id="v8ExitPrice" type="number" step="any" value="520000" style="width:88px;color:#0f172a;"></label>
-          <button type="button" id="v8Apply" style="padding:6px 8px;border-radius:6px;border:1px solid #4ade80;background:#16a34a;color:#fff;font-weight:700;cursor:pointer;">Push Rollup to Deal</button>
+      <div style="position:relative;border:1px solid #94a3b8;border-radius:12px;overflow:hidden;background:#0f172a;">
+        <div id="v8-map" style="height:500px;width:100%;"></div>
+        <div style="position:absolute;top:12px;right:12px;z-index:900;width:255px;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+          <div style="font-weight:800;color:#93c5fd;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:5px;">Sandbox Tools (Easement-Clipped)</div>
+          <button type="button" id="v8ToolRoad" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
+          <button type="button" id="v8ToolParcel" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
+          <button type="button" id="v8Commit" style="padding:7px 10px;border-radius:7px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Shape</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="v8Undo" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Undo Pt</button>
+            <button type="button" id="v8Clear" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear</button>
+          </div>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Util $/Lot <input id="v8UtilRate" type="number" step="any" value="9200" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Exit $/Lot <input id="v8ExitPrice" type="number" step="any" value="520000" style="width:96px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <button type="button" id="v8Apply" style="padding:8px 10px;border-radius:7px;border:1px solid #4ade80;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Push Rollup to Deal</button>
         </div>
       </div>
       <div id="v8Cards" style="margin-top:12px;"></div>
-      <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12px;">
-        <thead><tr>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Lot / Parcel</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Acres</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Road Share ($)</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Hard Cost ($)</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Soft Cost ($)</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Total Cost ($)</th>
-          <th style="border:1px solid #cbd5e1;padding:6px 8px;background:#0f172a;color:#fff;">Exit / Net Margin</th>
-        </tr></thead>
-        <tbody id="v8SheetBody"></tbody>
-      </table>
-      <div style="margin-top:12px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+      <div style="overflow-x:auto;margin-top:10px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead><tr>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Lot / Parcel</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Acres</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Road Share ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Hard Cost ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Soft Cost ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Total Cost ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Exit / Net Margin</th>
+          </tr></thead>
+          <tbody id="v8SheetBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
         <strong>Deal Activity &amp; Sign-Off Log</strong>
         <div id="v8LogList" style="max-height:140px;overflow:auto;display:flex;flex-direction:column;gap:5px;margin:8px 0;"></div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input id="v8LogInput" type="text" placeholder="Log survey, perc, road tie-in, GC assignment..." style="flex:1;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;">
-          <label style="font-size:11px;"><input id="v8LogSign" type="checkbox"> Sign Off</label>
-          <button type="button" id="v8LogPost" style="padding:5px 9px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">Post</button>
+          <input id="v8LogInput" type="text" placeholder="Log survey, perc, road tie-in, GC assignment..." style="flex:1;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;">
+          <label style="font-size:11.5px;"><input id="v8LogSign" type="checkbox"> Sign Off</label>
+          <button type="button" id="v8LogPost" style="padding:6px 12px;border:none;border-radius:7px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">Post</button>
         </div>
       </div>
     `;
@@ -279,11 +316,11 @@
     });
     document.getElementById("v8ToolRoad").addEventListener("click", () => setMode("road"));
     document.getElementById("v8ToolParcel").addEventListener("click", () => setMode("parcel"));
-    document.getElementById("v8Undo").addEventListener("click", () => { draftPts.pop(); drawOverlays(); });
-    document.getElementById("v8Clear").addEventListener("click", () => { draftPts = []; mode = null; patchRec(activeDeal, { roadCorridors: [], parcels: [] }); loadDeal(); });
+    document.getElementById("v8Undo").addEventListener("click", () => { draftPts.pop(); updateStatusBadge(); drawOverlays(); });
+    document.getElementById("v8Clear").addEventListener("click", () => { draftPts = []; mode = null; patchRec(activeDeal, { roadCorridors: [], parcels: [], scoutLines: [] }); loadDeal(); });
     document.getElementById("v8Commit").addEventListener("click", commitShape);
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
-    document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(); loadDeal(); });
+    document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(true); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
       const inp = document.getElementById("v8LogInput");
       const text = (inp.value || "").trim();
@@ -298,7 +335,7 @@
     });
   }
 
-  function captureScoutStateIntoActiveDeal() {
+  function captureScoutStateIntoActiveDeal(overwriteParcels) {
     try {
       const name = currentDealName();
       activeDeal = name;
@@ -309,14 +346,20 @@
         patch.center = [c.lat, c.lng];
         patch.zoom = gisMap.getZoom() || 16;
       }
-      const polyPts = extractScoutPolygonFromMap();
-      if (polyPts.length >= 3) {
-        patch.scoutBoundary = polyPts;
-        if (!rec.parcels || !rec.parcels.length) {
-          const acres = polyAcres(polyPts) || Number(document.getElementById("d-acres")?.value) || 0;
-          patch.parcels = [{ name: "Parcel 1 (Scout Boundary)", pts: polyPts, acres, exitPrice: rec.exitPrice || 520000 }];
+      const { polygons, lines } = extractScoutGeometry();
+      if (polygons.length) {
+        const mainPoly = polygons[0];
+        patch.scoutBoundary = mainPoly;
+        if (overwriteParcels || !rec.parcels || !rec.parcels.length) {
+          patch.parcels = polygons.map((pts, i) => ({
+            name: `Parcel ${i + 1} (Scout)`,
+            pts,
+            acres: polyAcres(pts) || Number(document.getElementById("d-acres")?.value) || 0,
+            exitPrice: rec.exitPrice || 520000
+          }));
         }
       }
+      if (lines.length) patch.scoutLines = lines;
       patchRec(name, patch);
     } catch (_) {}
   }
@@ -331,9 +374,18 @@
   function setMode(m) {
     mode = m;
     draftPts = [];
-    document.getElementById("v8ToolRoad")?.classList.toggle("active", m === "road");
-    document.getElementById("v8ToolParcel")?.classList.toggle("active", m === "parcel");
+    const roadBtn = document.getElementById("v8ToolRoad");
+    const parcelBtn = document.getElementById("v8ToolParcel");
+    if (roadBtn) roadBtn.style.background = m === "road" ? "#d97706" : "#1e293b";
+    if (parcelBtn) parcelBtn.style.background = m === "parcel" ? "#16a34a" : "#1e293b";
     if (map && map.getContainer()) map.getContainer().style.cursor = m ? "crosshair" : "";
+    updateStatusBadge();
+    drawOverlays();
+  }
+
+  function addDraftPointAtLatLng(latlng) {
+    if (!mode || !latlng) return;
+    draftPts.push([latlng.lat, latlng.lng]);
     updateStatusBadge();
     drawOverlays();
   }
@@ -350,11 +402,15 @@
       }
       layerGroup = L.featureGroup().addTo(map);
       draftGroup = L.featureGroup().addTo(map);
-      map.on("click", (e) => {
-        if (!mode) return;
-        draftPts.push([e.latlng.lat, e.latlng.lng]);
-        updateStatusBadge();
-        drawOverlays();
+      map.on("click", (e) => addDraftPointAtLatLng(e.latlng));
+      map.getContainer().addEventListener("click", (e) => {
+        if (!mode || e.target.closest(".leaflet-control")) return;
+        const rect = map.getContainer().getBoundingClientRect();
+        const pt = L.point(e.clientX - rect.left, e.clientY - rect.top);
+        const latlng = map.containerPointToLatLng(pt);
+        if (!draftPts.length || map.distance(draftPts[draftPts.length - 1], latlng) > 0.25) {
+          addDraftPointAtLatLng(latlng);
+        }
       });
     }
     setTimeout(() => map.invalidateSize(true), 160);
@@ -371,7 +427,7 @@
       const clipped = clipParcelAgainstEasements(draftPts, rec);
       const idx = rec.parcels.length + 1;
       patchRec(activeDeal, {
-        parcels: rec.parcels.concat([{ name: "Parcel " + idx, pts: clipped, acres: polyAcres(clipped), exitPrice: rec.exitPrice || 520000 }])
+        parcels: rec.parcels.concat([{ name: `Parcel ${idx}`, pts: clipped, acres: polyAcres(clipped), exitPrice: rec.exitPrice || 520000 }])
       });
     }
     draftPts = [];
@@ -387,22 +443,20 @@
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
       L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(layerGroup);
     }
+    (rec.scoutLines || []).forEach((ln) => {
+      if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(layerGroup);
+    });
     (rec.roadCorridors || []).forEach((r) => {
       const poly = r.poly && r.poly.length >= 3 ? r.poly : corridorPoly(r.pts, r.rowFt || 50);
-      if (poly && poly.length >= 3) {
-        L.polygon(poly, { color: "#f59e0b", fillColor: "#fbbf24", fillOpacity: 0.45, weight: 2, interactive: false }).addTo(layerGroup);
-      }
+      if (poly && poly.length >= 3) L.polygon(poly, { color: "#f59e0b", fillColor: "#fbbf24", fillOpacity: 0.45, weight: 2, interactive: false }).addTo(layerGroup);
       L.polyline(r.pts, { color: "#78350f", weight: 2, dashArray: "4,4", interactive: false }).addTo(layerGroup);
     });
     (rec.parcels || []).forEach((p) => {
       L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5, interactive: false }).addTo(layerGroup);
     });
-    if (draftPts.length >= 2) {
-      L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
-    }
+    if (draftPts.length >= 2) L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
     draftPts.forEach((pt, idx) => {
-      L.circleMarker(pt, { radius: 5, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1, interactive: false })
-        .bindTooltip(`Pt ${idx + 1}`).addTo(draftGroup);
+      L.circleMarker(pt, { radius: 6, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1, interactive: false }).bindTooltip(`Pt ${idx + 1}`).addTo(draftGroup);
     });
     mirrorBoundaryToScoutMap(rec);
   }
@@ -411,7 +465,7 @@
     const el = document.getElementById("v8LogList");
     if (!el) return;
     el.innerHTML = logs.length
-      ? logs.map((l) => `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;"><div style="font-size:10.5px;color:#475569;">${l.at}${l.signed ? " · <strong>SIGNED OFF</strong>" : ""}</div><div>${l.text}</div></div>`).join("")
+      ? logs.map((l) => `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;"><div style="font-size:10.5px;color:#475569;">${l.at}${l.signed ? " · <strong>SIGNED OFF</strong>" : ""}</div><div>${l.text}</div></div>`).join("")
       : '<div style="color:#64748b;">No entries logged for this deal yet.</div>';
   }
 
@@ -440,18 +494,18 @@
       sumDev += total;
       sumExit += exitVal;
       return `<tr>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">${p.name}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">${Number(p.acres || 0).toFixed(2)}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${roadShare.toLocaleString()}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${hard.toLocaleString()}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${soft.toLocaleString()}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${total.toLocaleString()}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${exitVal.toLocaleString()} (Net $${net.toLocaleString()})</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;font-weight:600;">${p.name}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">${Number(p.acres || 0).toFixed(2)}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${roadShare.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${hard.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${soft.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${total.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${exitVal.toLocaleString()} (Net $${net.toLocaleString()})</td>
       </tr>`;
-    }).join("") || '<tr><td colspan="7" style="border:1px solid #cbd5e1;padding:6px 8px;">Sync Scout boundary or splice parcels on the map above.</td></tr>';
+    }).join("") || '<tr><td colspan="7" style="padding:10px;color:#64748b;">Click "Import Section 1 Lines" or splice parcels on the map above.</td></tr>';
 
     const clipBadge = typeof turf !== "undefined" && turf.difference ? "Turf Clipping Active" : "Manual Edge Trace";
-    cards.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+    cards.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:9px 12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
       <span>Parcels: <strong>${lotCount}</strong></span>
       <span>Geometry: <strong>${clipBadge}</strong></span>
       <span>Road: <strong>${roadLf.toLocaleString()} LF</strong> ($${totalRoadCost.toLocaleString()})</span>
@@ -500,21 +554,26 @@
     const v8 = document.getElementById("kigerV8Sandbox");
     if (visible) {
       document.querySelectorAll("#kigerSandboxView, #kigerUnifiedSandbox, #kigerJpoSandbox, #kigerVoxelCard, #kigerArchCard, #kigerDueDiligenceCard, #kigerEngineerSandboxCard, #kigerParcelRollupCard").forEach((el) => {
-        el.style.display = "none";
+        el.style.setProperty("display", "none", "important");
       });
-      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = "none"; });
+      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.setProperty("display", "none", "important"); });
       document.body.setAttribute("data-active-view", "sandbox");
       document.body.setAttribute("data-kiger-view", "sandbox");
       ensureShell();
-      captureScoutStateIntoActiveDeal();
-      document.getElementById("kigerV8Sandbox").style.display = "block";
+      captureScoutStateIntoActiveDeal(false);
+      v8 && v8.style.setProperty("display", "block", "important");
       loadDeal();
     } else {
       document.body.removeAttribute("data-kiger-view");
-      if (v8) v8.style.display = "none";
-      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = ""; });
+      if (v8) v8.style.setProperty("display", "none", "important");
+      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.removeProperty("display"); });
     }
   }
+
+  window.kigerSyncScoutGeometry = function () {
+    captureScoutStateIntoActiveDeal(true);
+    if (document.body.getAttribute("data-kiger-view") === "sandbox") loadDeal();
+  };
 
   document.addEventListener("click", (e) => {
     const navBtn = e.target.closest("nav.topnav button[data-tab]");
@@ -523,6 +582,7 @@
     if (tab === "sandbox") {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (location.hash !== "#/sandbox") history.replaceState(null, "", "#/sandbox");
       setSandboxVisible(true);
     } else {
       setSandboxVisible(false);
@@ -536,6 +596,7 @@
 
   window.addEventListener("hashchange", () => {
     if (!location.hash.includes("/sandbox")) setSandboxVisible(false);
+    else setSandboxVisible(true);
   });
 
   window.addEventListener("DOMContentLoaded", () => {
