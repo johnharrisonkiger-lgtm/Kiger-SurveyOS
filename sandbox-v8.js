@@ -327,6 +327,7 @@
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Total Cost ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Charge / Exit ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Est. Profit ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Exit Drivers / Drags</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Remove</th>
           </tr></thead>
           <tbody id="v8SheetBody"></tbody>
@@ -601,6 +602,9 @@
           <button type="button" data-p-lock="${i}" style="padding:3px 6px;border-radius:4px;border:1px solid #94a3b8;background:${p.exitLocked ? "#0f172a" : "#fff"};color:${p.exitLocked ? "#fde68a" : "#334155"};font-size:10px;cursor:pointer;">${p.exitLocked ? "Locked" : "Auto"}</button>
         </td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;color:${profit >= 0 ? "#15803d" : "#b91c1c"};">$${profit.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">
+          <input data-p-note="${i}" type="text" placeholder="Driver (e.g. wetland drag, road front)" value="${String(p.exitNote || "").replace(/"/g, "&quot;")}" style="width:155px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:5px;font-size:10.5px;">
+        </td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><button type="button" data-p-del="${i}" style="padding:4px 8px;border-radius:5px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;cursor:pointer;">X</button></td>
       </tr>`;
     }).join("") || '<tr><td colspan="8" style="padding:10px;color:#64748b;">Type a parcel name in the dock, click <strong>2. Draw Separate Parcel</strong>, click 3+ corners, and hit <strong>3. Commit &amp; Log Shape</strong>.</td></tr>';
@@ -659,6 +663,12 @@
       curr.parcels[i].exitPrice = Number(inp.value) || 0;
       patchRec(activeDeal, { parcels: curr.parcels });
       renderAll(false);
+    }));
+    tbody.querySelectorAll("[data-p-note]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pNote);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].exitNote = inp.value.trim();
+      patchRec(activeDeal, { parcels: curr.parcels });
     }));
     tbody.querySelectorAll("[data-p-del]").forEach((btn) => btn.addEventListener("click", () => {
       const i = Number(btn.dataset.pDel);
