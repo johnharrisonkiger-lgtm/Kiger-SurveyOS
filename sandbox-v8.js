@@ -10,6 +10,8 @@
   let map = null, layerGroup = null, draftLine = null;
   let mode = null, draftPts = [], activeDeal = "";
   let scoutSyncLayer = null;
+  let parcelOverlay = null;
+  let showParcels = true;
 
   function loadDb() {
     try { return JSON.parse(localStorage.getItem(DB_KEY) || "{}"); }
@@ -198,6 +200,7 @@
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <strong>Saved Deal:</strong>
           <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:6px;padding:5px 8px;"></select>
+          <button type="button" id="v8ToggleParcels" style="padding:5px 8px;border-radius:6px;border:1px solid #94a3b8;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
           <button type="button" id="v8PullScout" style="padding:5px 8px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">Sync Scout Map</button>
         </div>
         <div id="v8Totals" style="font-weight:700;">Rollup: $0 Dev | $0 Exit</div>
@@ -261,6 +264,14 @@
     document.getElementById("v8Clear").addEventListener("click", () => { draftPts = []; mode = null; patchRec(activeDeal, { roadCorridors: [], parcels: [] }); loadDeal(); });
     document.getElementById("v8Commit").addEventListener("click", commitShape);
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
+    document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
+      showParcels = !showParcels;
+      e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
+      if (map && parcelOverlay) {
+        if (showParcels) map.addLayer(parcelOverlay);
+        else map.removeLayer(parcelOverlay);
+      }
+    });
     document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
       const inp = document.getElementById("v8LogInput");
@@ -312,6 +323,11 @@
       map = L.map("v8-map").setView([36.0726, -80.2442], 16);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(map);
       layerGroup = L.featureGroup().addTo(map);
+      if (typeof L.esri !== "undefined" && typeof OVERLAY_URLS !== "undefined" && OVERLAY_URLS.parcels) {
+        parcelOverlay = L.esri.featureLayer({ url: OVERLAY_URLS.parcels, maxZoom: 20 }).addTo(map);
+      } else {
+        parcelOverlay = L.tileLayer("https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/tile/{z}/{y}/{x}", { opacity: 0.65, maxZoom: 20 }).addTo(map);
+      }
       map.on("click", (e) => { if (!mode) return; draftPts.push([e.latlng.lat, e.latlng.lng]); drawOverlays(); });
     }
     setTimeout(() => map.invalidateSize(true), 140);
@@ -382,13 +398,7 @@
     const spliced = rec.parcels || [];
     const totalAcres = spliced.reduce((s, p) => s + (Number(p.acres) || 0), 0) || Number(document.getElementById("d-acres")?.value) || 0;
     const minLotAc = Math.max(0.25, Number(document.getElementById("d-min-lot")?.value) || 1.0);
-    const rowsData = spliced.length > 0
-      ? spliced
-      : Array.from({ length: Math.max(1, Math.round(totalAcres / minLotAc) || 1) }, (_, idx) => ({
-          name: "Est. Lot " + (idx + 1),
-          acres: totalAcres ? Number((totalAcres / Math.max(1, Math.round(totalAcres / minLotAc))).toFixed(2)) : 0,
-          exitPrice: defaultExit
-        }));
+    const rowsData = spliced;
 
     const lotCount = rowsData.length;
     const roadShare = lotCount ? Math.round(totalRoadCost / lotCount) : 0;
@@ -479,8 +489,14 @@
       openSandbox();
     } else {
       document.body.removeAttribute("data-kiger-view");
+      document.body.setAttribute("data-active-view", tab || "scout");
       const v8 = document.getElementById("kigerV8Sandbox");
       if (v8) v8.style.display = "none";
+      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = ""; });
+      if (tab === "scout" && typeof initGISMap === "function") {
+        initGISMap();
+        setTimeout(() => { if (typeof gisMap !== "undefined" && gisMap) gisMap.invalidateSize(true); }, 150);
+      }
     }
   }, true);
 
