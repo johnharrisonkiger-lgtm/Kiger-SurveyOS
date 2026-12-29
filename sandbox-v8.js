@@ -7,11 +7,9 @@
     "culverts, storm & utilities", "status", "deals", "vacant $/ac", "amount ($)", "no tasks."
   ]);
 
-  let map = null, layerGroup = null, draftLine = null;
+  let map = null, layerGroup = null, draftGroup = null;
   let mode = null, draftPts = [], activeDeal = "";
-  let scoutSyncLayer = null;
-  let parcelOverlay = null;
-  let showParcels = true;
+  let scoutSyncLayer = null, parcelOverlay = null, showParcels = true;
 
   function loadDb() {
     try { return JSON.parse(localStorage.getItem(DB_KEY) || "{}"); }
@@ -20,9 +18,11 @@
   function saveDb(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 
   function currentDealName() {
+    const sel = (document.getElementById("v8DealSelect")?.value || "").trim();
+    if (sel && !BLOCKLIST.has(sel.toLowerCase())) return sel;
     const inp = (document.getElementById("d-name")?.value || "").trim();
-    if (inp.length > 3 && !BLOCKLIST.has(inp.toLowerCase())) return inp;
-    return activeDeal || "Active Deal";
+    if (inp.length > 2 && !BLOCKLIST.has(inp.toLowerCase())) return inp;
+    return activeDeal || "BINGHAM & PARKS";
   }
 
   function discoverDeals() {
@@ -31,28 +31,22 @@
     Object.keys(db).forEach((k) => { if (k && !BLOCKLIST.has(k.toLowerCase())) names.add(k); });
     document.querySelectorAll("table tbody tr").forEach((tr) => {
       const tds = Array.from(tr.children).map((td) => (td.textContent || "").replace(/ACTIVE/i, "").trim());
-      const pick = tds.find((t) => t.length > 5 && !/Scouting|PASS|GOOD DEAL|OK \/ NEGOTIATE|Select|Lock|Unlock/i.test(t) && !/^\$/.test(t));
+      const pick = tds.find((t) => t.length > 4 && !/Scouting|PASS|GOOD DEAL|OK \/ NEGOTIATE|Select|Lock|Unlock/i.test(t) && !/^\$/.test(t));
       if (pick && !BLOCKLIST.has(pick.toLowerCase())) names.add(pick);
     });
     const dName = (document.getElementById("d-name")?.value || "").trim();
-    if (dName.length > 3 && !BLOCKLIST.has(dName.toLowerCase())) names.add(dName);
+    if (dName.length > 2 && !BLOCKLIST.has(dName.toLowerCase())) names.add(dName);
     const list = Array.from(names);
-    return list.length ? list : ["0 Doral Dr, Tobaccoville (Forsyth, 5 lots)"];
+    return list.length ? list : ["BINGHAM & PARKS"];
   }
 
   function dealRec(name) {
     const db = loadDb();
     if (!db[name]) {
       db[name] = {
-        roadRowFt: 50,
-        roadRate: 115,
-        utilRate: 9200,
-        exitPrice: 520000,
-        roadCorridors: [],
-        parcels: [],
-        logs: [],
-        center: [36.0726, -80.2442],
-        zoom: 16
+        roadRowFt: 50, roadRate: 115, utilRate: 9200, exitPrice: 520000,
+        scoutBoundary: [], roadCorridors: [], parcels: [], logs: [],
+        center: [36.0726, -80.2442], zoom: 16
       };
       saveDb(db);
     }
@@ -64,6 +58,26 @@
     db[name] = Object.assign({}, dealRec(name), patch);
     saveDb(db);
     return db[name];
+  }
+
+  function extractScoutPolygonFromMap() {
+    if (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3) {
+      return drawPoints.map((p) => Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [Number(p.lat), Number(p.lng)]);
+    }
+    if (typeof gisMap === "undefined" || !gisMap) return [];
+    let best = [];
+    gisMap.eachLayer((layer) => {
+      if (layer === scoutSyncLayer) return;
+      if (typeof L !== "undefined" && layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+        const latlngs = layer.getLatLngs();
+        const ring = Array.isArray(latlngs[0]) ? latlngs[0] : latlngs;
+        if (Array.isArray(ring) && ring.length >= 3) {
+          const pts = ring.map((ll) => [Number(ll.lat), Number(ll.lng)]);
+          if (pts.length > best.length) best = pts;
+        }
+      }
+    });
+    return best;
   }
 
   function toGeoJsonRing(pts) {
@@ -85,10 +99,8 @@
   function polyAcres(pts) {
     if (!pts || pts.length < 3) return 0;
     if (typeof turf !== "undefined" && turf.area) {
-      try {
-        const areaM2 = turf.area(turf.polygon(toGeoJsonRing(pts)));
-        return Number((areaM2 / 4046.8564224).toFixed(2));
-      } catch (_) {}
+      try { return Number((turf.area(turf.polygon(toGeoJsonRing(pts))) / 4046.8564224).toFixed(2)); }
+      catch (_) {}
     }
     const R = 6378137, rad = (d) => d * Math.PI / 180;
     const lat0 = rad(pts.reduce((s, p) => s + p[0], 0) / pts.length);
@@ -118,7 +130,7 @@
       const pCurr = map.latLngToLayerPoint(curr);
       const pPrev = map.latLngToLayerPoint(prev);
       const pNext = map.latLngToLayerPoint(next);
-      let dx = pNext.x - pPrev.x, dy = pNext.y - pPrev.y;
+      const dx = pNext.x - pPrev.x, dy = pNext.y - pPrev.y;
       const lenPx = Math.hypot(dx, dy) || 1;
       const distM = (i > 0 ? map.distance(prev, curr) : 0) + (i < pts.length - 1 ? map.distance(curr, next) : 0);
       const metersPerPx = distM > 0 ? distM / lenPx : 0.25;
@@ -132,7 +144,6 @@
     return left.concat(right.reverse());
   }
 
-  // Subtract ROW corridors and existing parcels from a newly spliced parcel when Turf is loaded
   function clipParcelAgainstEasements(pts, rec) {
     if (typeof turf === "undefined" || !turf.difference) return pts;
     try {
@@ -166,9 +177,8 @@
     if (typeof gisMap === "undefined" || !gisMap || typeof L === "undefined") return;
     if (!scoutSyncLayer) scoutSyncLayer = L.featureGroup().addTo(gisMap);
     scoutSyncLayer.clearLayers();
-    if (Array.isArray(rec.center) && rec.center.length === 2) {
-      gisMap.setView(rec.center, rec.zoom || 16);
-      L.marker(rec.center).addTo(scoutSyncLayer);
+    if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
+      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4" }).addTo(scoutSyncLayer);
     }
     (rec.roadCorridors || []).forEach((r) => {
       if (r.poly && r.poly.length >= 3) L.polygon(r.poly, { color: "#f59e0b", fillOpacity: 0.35, weight: 2 }).addTo(scoutSyncLayer);
@@ -202,12 +212,13 @@
           <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:6px;padding:5px 8px;"></select>
           <button type="button" id="v8ToggleParcels" style="padding:5px 8px;border-radius:6px;border:1px solid #94a3b8;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
           <button type="button" id="v8PullScout" style="padding:5px 8px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">Sync Scout Map</button>
+          <span id="v8DrawStatus" style="padding:4px 8px;border-radius:6px;background:#1e293b;color:#fde68a;font-weight:700;">Mode: Idle (0 pts)</span>
         </div>
         <div id="v8Totals" style="font-weight:700;">Rollup: $0 Dev | $0 Exit</div>
       </div>
       <div style="position:relative;border:1px solid #94a3b8;border-radius:8px;overflow:hidden;">
         <div id="v8-map" style="height:480px;width:100%;"></div>
-        <div style="position:absolute;top:10px;right:10px;z-index:600;width:245px;background:rgba(15,23,42,0.95);color:#f8fafc;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;">
+        <div style="position:absolute;top:10px;right:10px;z-index:800;width:245px;background:rgba(15,23,42,0.95);color:#f8fafc;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;">
           <strong>Sandbox Tools (Easement-Clipped)</strong>
           <button type="button" id="v8ToolRoad" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
           <button type="button" id="v8ToolParcel" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
@@ -247,6 +258,14 @@
     document.body.insertBefore(sec, document.querySelector("footer") || null);
 
     document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); });
+    document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
+      showParcels = !showParcels;
+      e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
+      if (map && parcelOverlay) {
+        if (showParcels) map.addLayer(parcelOverlay);
+        else map.removeLayer(parcelOverlay);
+      }
+    });
     ["v8RowFt", "v8RoadRate", "v8UtilRate", "v8ExitPrice"].forEach((id) => {
       document.getElementById(id).addEventListener("input", () => {
         patchRec(activeDeal, {
@@ -264,14 +283,6 @@
     document.getElementById("v8Clear").addEventListener("click", () => { draftPts = []; mode = null; patchRec(activeDeal, { roadCorridors: [], parcels: [] }); loadDeal(); });
     document.getElementById("v8Commit").addEventListener("click", commitShape);
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
-    document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
-      showParcels = !showParcels;
-      e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
-      if (map && parcelOverlay) {
-        if (showParcels) map.addLayer(parcelOverlay);
-        else map.removeLayer(parcelOverlay);
-      }
-    });
     document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
       const inp = document.getElementById("v8LogInput");
@@ -298,8 +309,8 @@
         patch.center = [c.lat, c.lng];
         patch.zoom = gisMap.getZoom() || 16;
       }
-      if (typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3) {
-        const polyPts = drawPoints.map((p) => [p.lat, p.lng]);
+      const polyPts = extractScoutPolygonFromMap();
+      if (polyPts.length >= 3) {
         patch.scoutBoundary = polyPts;
         if (!rec.parcels || !rec.parcels.length) {
           const acres = polyAcres(polyPts) || Number(document.getElementById("d-acres")?.value) || 0;
@@ -310,27 +321,43 @@
     } catch (_) {}
   }
 
+  function updateStatusBadge() {
+    const el = document.getElementById("v8DrawStatus");
+    if (!el) return;
+    const label = mode === "road" ? "Drawing Road" : mode === "parcel" ? "Splicing Parcel" : "Idle";
+    el.textContent = `Mode: ${label} (${draftPts.length} pts)`;
+  }
+
   function setMode(m) {
-    mode = m; draftPts = [];
+    mode = m;
+    draftPts = [];
     document.getElementById("v8ToolRoad")?.classList.toggle("active", m === "road");
     document.getElementById("v8ToolParcel")?.classList.toggle("active", m === "parcel");
+    if (map && map.getContainer()) map.getContainer().style.cursor = m ? "crosshair" : "";
+    updateStatusBadge();
     drawOverlays();
   }
 
   function initMap() {
     if (typeof L === "undefined") return;
     if (!map) {
-      map = L.map("v8-map").setView([36.0726, -80.2442], 16);
+      map = L.map("v8-map", { doubleClickZoom: false }).setView([36.0726, -80.2442], 16);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(map);
-      layerGroup = L.featureGroup().addTo(map);
       if (typeof L.esri !== "undefined" && typeof OVERLAY_URLS !== "undefined" && OVERLAY_URLS.parcels) {
-        parcelOverlay = L.esri.featureLayer({ url: OVERLAY_URLS.parcels, maxZoom: 20 }).addTo(map);
+        parcelOverlay = L.esri.featureLayer({ url: OVERLAY_URLS.parcels, maxZoom: 20, interactive: false }).addTo(map);
       } else {
         parcelOverlay = L.tileLayer("https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/tile/{z}/{y}/{x}", { opacity: 0.65, maxZoom: 20 }).addTo(map);
       }
-      map.on("click", (e) => { if (!mode) return; draftPts.push([e.latlng.lat, e.latlng.lng]); drawOverlays(); });
+      layerGroup = L.featureGroup().addTo(map);
+      draftGroup = L.featureGroup().addTo(map);
+      map.on("click", (e) => {
+        if (!mode) return;
+        draftPts.push([e.latlng.lat, e.latlng.lng]);
+        updateStatusBadge();
+        drawOverlays();
+      });
     }
-    setTimeout(() => map.invalidateSize(true), 140);
+    setTimeout(() => map.invalidateSize(true), 160);
   }
 
   function commitShape() {
@@ -344,38 +371,39 @@
       const clipped = clipParcelAgainstEasements(draftPts, rec);
       const idx = rec.parcels.length + 1;
       patchRec(activeDeal, {
-        parcels: rec.parcels.concat([{
-          name: "Parcel " + idx,
-          pts: clipped,
-          acres: polyAcres(clipped),
-          exitPrice: rec.exitPrice || 520000
-        }])
+        parcels: rec.parcels.concat([{ name: "Parcel " + idx, pts: clipped, acres: polyAcres(clipped), exitPrice: rec.exitPrice || 520000 }])
       });
     }
     draftPts = [];
     setMode(null);
-    renderAll(!document.getElementById("sbNoAutoPush")?.checked);
+    renderAll(false);
   }
 
   function drawOverlays() {
-    if (!map || !layerGroup) return;
+    if (!map || !layerGroup || !draftGroup) return;
     layerGroup.clearLayers();
+    draftGroup.clearLayers();
     const rec = dealRec(activeDeal);
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.06, weight: 2, dashArray: "6,4" }).addTo(layerGroup);
+      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(layerGroup);
     }
     (rec.roadCorridors || []).forEach((r) => {
       const poly = r.poly && r.poly.length >= 3 ? r.poly : corridorPoly(r.pts, r.rowFt || 50);
       if (poly && poly.length >= 3) {
-        L.polygon(poly, { color: "#f59e0b", fillColor: "#fbbf24", fillOpacity: 0.45, weight: 2 }).bindTooltip(`ROW ${r.rowFt || 50}ft · ${r.lf || 0} LF`).addTo(layerGroup);
+        L.polygon(poly, { color: "#f59e0b", fillColor: "#fbbf24", fillOpacity: 0.45, weight: 2, interactive: false }).addTo(layerGroup);
       }
-      L.polyline(r.pts, { color: "#78350f", weight: 2, dashArray: "4,4" }).addTo(layerGroup);
+      L.polyline(r.pts, { color: "#78350f", weight: 2, dashArray: "4,4", interactive: false }).addTo(layerGroup);
     });
     (rec.parcels || []).forEach((p) => {
-      L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5 }).bindTooltip(`${p.name} (${p.acres} ac)`).addTo(layerGroup);
+      L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5, interactive: false }).addTo(layerGroup);
     });
-    if (draftLine) { map.removeLayer(draftLine); draftLine = null; }
-    if (draftPts.length >= 2) draftLine = L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5" }).addTo(layerGroup);
+    if (draftPts.length >= 2) {
+      L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
+    }
+    draftPts.forEach((pt, idx) => {
+      L.circleMarker(pt, { radius: 5, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1, interactive: false })
+        .bindTooltip(`Pt ${idx + 1}`).addTo(draftGroup);
+    });
     mirrorBoundaryToScoutMap(rec);
   }
 
@@ -394,12 +422,7 @@
     const defaultExit = Number(document.getElementById("v8ExitPrice")?.value) || 520000;
     const roadLf = (rec.roadCorridors || []).reduce((s, r) => s + (r.lf || 0), 0);
     const totalRoadCost = roadLf * roadRate;
-
-    const spliced = rec.parcels || [];
-    const totalAcres = spliced.reduce((s, p) => s + (Number(p.acres) || 0), 0) || Number(document.getElementById("d-acres")?.value) || 0;
-    const minLotAc = Math.max(0.25, Number(document.getElementById("d-min-lot")?.value) || 1.0);
-    const rowsData = spliced;
-
+    const rowsData = rec.parcels || [];
     const lotCount = rowsData.length;
     const roadShare = lotCount ? Math.round(totalRoadCost / lotCount) : 0;
     let sumDev = 0, sumExit = 0;
@@ -425,11 +448,11 @@
         <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${total.toLocaleString()}</td>
         <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${exitVal.toLocaleString()} (Net $${net.toLocaleString()})</td>
       </tr>`;
-    }).join("");
+    }).join("") || '<tr><td colspan="7" style="border:1px solid #cbd5e1;padding:6px 8px;">Sync Scout boundary or splice parcels on the map above.</td></tr>';
 
     const clipBadge = typeof turf !== "undefined" && turf.difference ? "Turf Clipping Active" : "Manual Edge Trace";
     cards.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
-      <span>Mode: <strong>${spliced.length ? "Spliced Parcels (" + spliced.length + ")" : "Acreage Yield Fallback (" + lotCount + " lots)"}</strong></span>
+      <span>Parcels: <strong>${lotCount}</strong></span>
       <span>Geometry: <strong>${clipBadge}</strong></span>
       <span>Road: <strong>${roadLf.toLocaleString()} LF</strong> ($${totalRoadCost.toLocaleString()})</span>
       <span>Net Profit Est.: <strong>$${(sumExit - sumDev).toLocaleString()}</strong></span>
@@ -440,6 +463,7 @@
     drawOverlays();
 
     if (push && lotCount > 0) {
+      const totalAcres = rowsData.reduce((s, p) => s + (Number(p.acres) || 0), 0);
       const hardInp = document.getElementById("d-hard");
       const lotsInp = document.getElementById("d-lots");
       const acresInp = document.getElementById("d-acres");
@@ -463,36 +487,46 @@
     document.getElementById("v8UtilRate").value = rec.utilRate || 9200;
     document.getElementById("v8ExitPrice").value = rec.exitPrice || 520000;
     initMap();
-    if (map && Array.isArray(rec.center)) map.setView(rec.center, rec.zoom || 16);
+    if (rec.scoutBoundary && rec.scoutBoundary.length >= 3 && map) {
+      map.fitBounds(rec.scoutBoundary, { padding: [24, 24] });
+    } else if (map && Array.isArray(rec.center)) {
+      map.setView(rec.center, rec.zoom || 16);
+    }
+    updateStatusBadge();
     renderAll(false);
   }
 
-  function openSandbox() {
-    relaxNumericSteps();
-    document.querySelectorAll("#kigerSandboxView, #kigerUnifiedSandbox, #kigerJpoSandbox, #kigerVoxelCard, #kigerArchCard, #kigerDueDiligenceCard, #kigerEngineerSandboxCard, #kigerParcelRollupCard").forEach((el) => {
-      el.style.display = "none";
-    });
-    document.body.setAttribute("data-active-view", "sandbox");
-    document.body.setAttribute("data-kiger-view", "sandbox");
-    ensureShell();
-    captureScoutStateIntoActiveDeal();
-    document.getElementById("kigerV8Sandbox").style.display = "block";
-    loadDeal();
+  function setSandboxVisible(visible) {
+    const v8 = document.getElementById("kigerV8Sandbox");
+    if (visible) {
+      document.querySelectorAll("#kigerSandboxView, #kigerUnifiedSandbox, #kigerJpoSandbox, #kigerVoxelCard, #kigerArchCard, #kigerDueDiligenceCard, #kigerEngineerSandboxCard, #kigerParcelRollupCard").forEach((el) => {
+        el.style.display = "none";
+      });
+      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = "none"; });
+      document.body.setAttribute("data-active-view", "sandbox");
+      document.body.setAttribute("data-kiger-view", "sandbox");
+      ensureShell();
+      captureScoutStateIntoActiveDeal();
+      document.getElementById("kigerV8Sandbox").style.display = "block";
+      loadDeal();
+    } else {
+      document.body.removeAttribute("data-kiger-view");
+      if (v8) v8.style.display = "none";
+      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = ""; });
+    }
   }
 
   document.addEventListener("click", (e) => {
-    const navBtn = e.target.closest('nav.topnav button[data-tab]');
+    const navBtn = e.target.closest("nav.topnav button[data-tab]");
     if (!navBtn) return;
-    if (navBtn.getAttribute("data-tab") === "sandbox") {
+    const tab = navBtn.getAttribute("data-tab");
+    if (tab === "sandbox") {
       e.preventDefault();
       e.stopImmediatePropagation();
-      openSandbox();
+      setSandboxVisible(true);
     } else {
-      document.body.removeAttribute("data-kiger-view");
+      setSandboxVisible(false);
       document.body.setAttribute("data-active-view", tab || "scout");
-      const v8 = document.getElementById("kigerV8Sandbox");
-      if (v8) v8.style.display = "none";
-      document.querySelectorAll("main, .workspace, #app-content").forEach((el) => { el.style.display = ""; });
       if (tab === "scout" && typeof initGISMap === "function") {
         initGISMap();
         setTimeout(() => { if (typeof gisMap !== "undefined" && gisMap) gisMap.invalidateSize(true); }, 150);
@@ -500,9 +534,14 @@
     }
   }, true);
 
+  window.addEventListener("hashchange", () => {
+    if (!location.hash.includes("/sandbox")) setSandboxVisible(false);
+  });
+
   window.addEventListener("DOMContentLoaded", () => {
     relaxNumericSteps();
     ensureShell();
-    if (location.hash.includes("/sandbox")) setTimeout(openSandbox, 200);
+    if (location.hash.includes("/sandbox")) setTimeout(() => setSandboxVisible(true), 200);
+    else setSandboxVisible(false);
   });
 })();
