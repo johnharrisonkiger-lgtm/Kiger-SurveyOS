@@ -1,5 +1,4 @@
 (function () {
-  const BUS_KEY = "kiger_active_deal_bus_v1";
   const V8_DB_KEY = "kiger_v8_deals_db";
 
   function readV8Db() {
@@ -7,27 +6,19 @@
     catch (_) { return {}; }
   }
 
-  function getActiveDealName() {
+  function getSandboxDealName() {
     const v8Sel = document.getElementById("v8DealSelect");
     if (v8Sel && v8Sel.value) return v8Sel.value.trim();
-    const bus = readBus();
-    if (bus && bus.dealName) return bus.dealName;
+    const gSel = document.getElementById("global-deal");
+    if (gSel && gSel.selectedOptions && gSel.selectedOptions[0]) {
+      return gSel.selectedOptions[0].textContent.trim();
+    }
     const db = readV8Db();
-    return Object.keys(db)[0] || "BINGHAM & PARKS";
+    return Object.keys(db)[0] || "";
   }
 
-  function readBus() {
-    try { return JSON.parse(localStorage.getItem(BUS_KEY) || "null"); }
-    catch (_) { return null; }
-  }
-
-  function writeBus(payload) {
-    try { localStorage.setItem(BUS_KEY, JSON.stringify(payload)); } catch (_) {}
-    window.dispatchEvent(new CustomEvent("kiger:deal-bus-updated", { detail: payload }));
-  }
-
-  function buildPayloadFromSandbox() {
-    const dealName = getActiveDealName();
+  function buildSnapshot() {
+    const dealName = getSandboxDealName();
     const db = readV8Db();
     const rec = db[dealName] || Object.values(db)[0] || {};
     const parcels = Array.isArray(rec.parcels) ? rec.parcels : [];
@@ -44,10 +35,8 @@
       rec.acqCost || 0
     ) || 0;
 
-    const roadBase = Math.round(roadLf * roadRate);
+    const roadTotal = Math.round(roadLf * roadRate);
     const utilTotal = Math.round(parcels.length * utilRate);
-    const hardTotal = roadBase + utilTotal;
-    const softTotal = Math.round(hardTotal * 0.16);
     const exitTotal = parcels.reduce((s, p) => {
       const explicit = Number(p.exitPrice);
       if (p.exitLocked && explicit > 0) return s + explicit;
@@ -57,78 +46,56 @@
 
     return {
       dealName,
-      parcelCount: parcels.length,
-      totalAcres: Number(totalAcres.toFixed(2)),
+      lots: parcels.length,
+      acres: Number(totalAcres.toFixed(2)),
       roadLf: Math.round(roadLf),
-      roadRate,
-      utilRate,
-      compPerAc,
-      purchase,
-      roadBase,
+      roadTotal,
       utilTotal,
-      hardTotal,
-      softTotal,
-      allInBasis: purchase + hardTotal + softTotal,
+      purchase,
       exitTotal,
-      netSketch: exitTotal - (purchase + hardTotal + softTotal),
-      updatedAt: new Date().toISOString()
+      netSketch: exitTotal - (purchase + roadTotal + utilTotal)
     };
   }
 
-  function applyBusToTabs(targetTab) {
-    const snap = buildPayloadFromSandbox();
-    writeBus(snap);
+  function syncToRealDealDesk(targetTab) {
+    const snap = buildSnapshot();
 
-    // Sync deal selectors across Stage 2, 3, 4, 5
-    const ids = ["activeDealSelect", "dealSelect", "deskDealSelect", "costsDealSelect", "capitalDealSelect", "reportDealSelect"];
-    ids.forEach((id) => {
-      const sel = document.getElementById(id);
-      if (!sel) return;
-      let opt = Array.from(sel.options).find((o) => (o.textContent || "").trim().toLowerCase() === snap.dealName.toLowerCase());
-      if (!opt && snap.dealName) {
-        opt = document.createElement("option");
-        opt.value = snap.dealName;
-        opt.textContent = snap.dealName;
-        sel.appendChild(opt);
+    // 1. Sync the REAL #global-deal selector by matching deal name
+    const gSel = document.getElementById("global-deal");
+    if (gSel && snap.dealName) {
+      const match = Array.from(gSel.options).find((o) =>
+        (o.textContent || "").trim().toLowerCase().includes(snap.dealName.toLowerCase()) ||
+        snap.dealName.toLowerCase().includes((o.textContent || "").trim().toLowerCase())
+      );
+      if (match && gSel.value !== match.value) {
+        gSel.value = match.value;
+        gSel.dispatchEvent(new Event("change", { bubbles: true }));
       }
-      if (opt) {
-        sel.value = opt.value;
-        sel.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
+    }
 
-    // Hydrate Stage 3 cost fields if present
-    const setField = (selectors, val) => {
-      if (!(val > 0)) return;
-      for (const s of selectors) {
-        const el = document.querySelector(s);
-        if (el) {
-          el.value = val;
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-          el.dispatchEvent(new Event("change", { bubbles: true }));
-          break;
-        }
+    // 2. Write directly into REAL Stage 1 / Stage 3 DOM inputs in deal-desk.html
+    const setId = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val > 0) {
+        el.value = val;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
       }
     };
-    setField(['input[data-cost="land"]', '#costLandBid', '#d-land'], snap.purchase);
-    setField(['input[data-cost="road"]', '#costRoadBase', '#d-hard'], snap.roadBase);
-    setField(['input[data-cost="util"]', '#costUtilities', '#d-util'], snap.utilTotal);
+    setId("d-acres", snap.acres);
+    setId("d-lots", snap.lots);
+    setId("a-land", snap.purchase);
+    setId("a-road", snap.roadTotal);
+    setId("a-util", snap.utilTotal);
 
-    // Update visible zero-state cards if native router left them at $0
-    document.querySelectorAll("section:not([style*='display: none']) .kpi-card, section:not([style*='display: none']) [data-kpi]").forEach((card) => {
-      const txt = (card.textContent || "").toLowerCase();
-      const valEl = card.querySelector("strong, .kpi-val, .value, h3, h4") || card;
-      if (!valEl || !/^\$0(\.00)?$/.test((valEl.textContent || "").trim())) return;
-      if (txt.includes("land")) valEl.textContent = "$" + snap.purchase.toLocaleString();
-      else if (txt.includes("soft")) valEl.textContent = "$" + snap.softTotal.toLocaleString();
-      else if (txt.includes("hard")) valEl.textContent = "$" + snap.hardTotal.toLocaleString();
-      else if (txt.includes("basis") || txt.includes("all-in")) valEl.textContent = "$" + snap.allInBasis.toLocaleString();
-      else if (txt.includes("exit")) valEl.textContent = "$" + snap.exitTotal.toLocaleString();
-      else if (txt.includes("profit") || txt.includes("net")) valEl.textContent = "$" + snap.netSketch.toLocaleString();
-    });
-
-    if (typeof window.renderDeals === "function") window.renderDeals();
-    if (typeof window.updateAutoYield === "function") window.updateAutoYield();
+    // 3. Call the REAL deal-desk.html render & save functions
+    try { if (typeof updateAutoYield === "function") updateAutoYield(); } catch (_) {}
+    try { if (typeof renderCostSheet === "function") renderCostSheet(); } catch (_) {}
+    try { if (typeof saveCostSheet === "function") saveCostSheet(); } catch (_) {}
+    try { if (typeof renderUnderwriting === "function") renderUnderwriting(); } catch (_) {}
+    try { if (typeof renderWaterfall === "function") renderWaterfall(); } catch (_) {}
+    try { if (typeof renderEarnings === "function") renderEarnings(); } catch (_) {}
+    try { if (typeof renderReport === "function") renderReport(); } catch (_) {}
 
     if (targetTab) {
       const btn = document.querySelector(`nav.topnav button[data-tab="${targetTab}"]`);
@@ -146,7 +113,6 @@
         color: #f8fafc !important;
         border: 1px solid #1e3a8a !important;
         border-radius: 10px !important;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
       }
       #kigerLiveDealBar label, #kigerLiveDealBar span { color: #e2e8f0 !important; }
       #kigerLiveDealBar input, #kigerLiveDealBar select {
@@ -170,39 +136,33 @@
     bar.id = "kigerSandboxBottomBar";
     bar.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;margin-top:14px;font-size:12px;";
     bar.innerHTML = `
-      <div id="ksbMetrics" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">Loading deal bus...</div>
+      <div id="ksbMetrics" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="ksbSyncCosts" style="padding:7px 12px;border-radius:7px;font-weight:700;cursor:pointer;">Sync &amp; Open 3. Costs &amp; Bids →</button>
-        <button type="button" id="ksbSyncDesk" style="padding:7px 12px;border-radius:7px;font-weight:700;cursor:pointer;">Sync &amp; Open 2. Underwrite →</button>
+        <button type="button" id="ksbSyncCosts" style="padding:7px 12px;border-radius:7px;font-weight:700;cursor:pointer;">Sync to 3. Costs &amp; Bids →</button>
+        <button type="button" id="ksbSyncDesk" style="padding:7px 12px;border-radius:7px;font-weight:700;cursor:pointer;">Sync to 2. Underwrite →</button>
       </div>
     `;
     sandbox.appendChild(bar);
-    document.getElementById("ksbSyncCosts").addEventListener("click", () => applyBusToTabs("costs"));
-    document.getElementById("ksbSyncDesk").addEventListener("click", () => applyBusToTabs("desk"));
+    document.getElementById("ksbSyncCosts").addEventListener("click", () => syncToRealDealDesk("costs"));
+    document.getElementById("ksbSyncDesk").addEventListener("click", () => syncToRealDealDesk("desk"));
   }
 
   function tick() {
     injectCohesiveStyles();
     ensureBottomBar();
-    const snap = buildPayloadFromSandbox();
-    writeBus(snap);
     const m = document.getElementById("ksbMetrics");
-    if (m) {
-      m.innerHTML = `
-        <span>Deal: <strong>${snap.dealName}</strong></span>
-        <span>Parcels: <strong>${snap.parcelCount}</strong> (${snap.totalAcres} ac)</span>
-        <span>Road: <strong>$${snap.roadBase.toLocaleString()}</strong></span>
-        <span>Sketch Exit: <strong>$${snap.exitTotal.toLocaleString()}</strong></span>
-        <span>Pre-Bid Spread: <strong>$${snap.netSketch.toLocaleString()}</strong></span>
-      `;
-    }
-    if (location.hash && !location.hash.includes("/sandbox")) {
-      applyBusToTabs(null);
-    }
+    if (!m) return;
+    const s = buildSnapshot();
+    m.innerHTML = `
+      <span>Deal: <strong>${s.dealName || "None"}</strong></span>
+      <span>Parcels: <strong>${s.lots}</strong> (${s.acres} ac)</span>
+      <span>Purchase: <strong>$${s.purchase.toLocaleString()}</strong></span>
+      <span>Road: <strong>$${s.roadTotal.toLocaleString()}</strong></span>
+      <span>Utils: <strong>$${s.utilTotal.toLocaleString()}</strong></span>
+      <span>Sketch Exit: <strong>$${s.exitTotal.toLocaleString()}</strong></span>
+    `;
   }
 
-  window.kigerPushSandboxToCostsAndDesk = applyBusToTabs;
-  window.kigerGetDealBus = readBus;
-  window.addEventListener("hashchange", () => setTimeout(() => applyBusToTabs(null), 120));
+  window.kigerPushSandboxToCostsAndDesk = syncToRealDealDesk;
   setInterval(tick, 500);
 })();
