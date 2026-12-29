@@ -64,8 +64,30 @@
     return db[name];
   }
 
+  function toGeoJsonRing(pts) {
+    const ring = pts.map((p) => [Number(p[1]), Number(p[0])]);
+    if (ring.length && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])) {
+      ring.push(ring[0].slice());
+    }
+    return [ring];
+  }
+
+  function fromGeoJsonPoly(feat) {
+    if (!feat || !feat.geometry) return [];
+    const g = feat.geometry;
+    const coords = g.type === "MultiPolygon" ? g.coordinates[0] : g.coordinates;
+    if (!Array.isArray(coords) || !coords.length) return [];
+    return coords[0].slice(0, -1).map((c) => [Number(c[1]), Number(c[0])]);
+  }
+
   function polyAcres(pts) {
     if (!pts || pts.length < 3) return 0;
+    if (typeof turf !== "undefined" && turf.area) {
+      try {
+        const areaM2 = turf.area(turf.polygon(toGeoJsonRing(pts)));
+        return Number((areaM2 / 4046.8564224).toFixed(2));
+      } catch (_) {}
+    }
     const R = 6378137, rad = (d) => d * Math.PI / 180;
     const lat0 = rad(pts.reduce((s, p) => s + p[0], 0) / pts.length);
     let a = 0;
@@ -83,7 +105,6 @@
     return total;
   }
 
-  // Meter-accurate perpendicular offset corridor so curved roads hold true ROW width
   function corridorPoly(pts, widthFt) {
     if (!map || !pts || pts.length < 2) return null;
     const halfM = (widthFt * 0.3048) / 2;
@@ -107,6 +128,29 @@
       right.push([llR.lat, llR.lng]);
     }
     return left.concat(right.reverse());
+  }
+
+  // Subtract ROW corridors and existing parcels from a newly spliced parcel when Turf is loaded
+  function clipParcelAgainstEasements(pts, rec) {
+    if (typeof turf === "undefined" || !turf.difference) return pts;
+    try {
+      let poly = turf.polygon(toGeoJsonRing(pts));
+      const blockers = [];
+      (rec.roadCorridors || []).forEach((r) => {
+        if (r.poly && r.poly.length >= 3) blockers.push(turf.polygon(toGeoJsonRing(r.poly)));
+      });
+      (rec.parcels || []).forEach((p) => {
+        if (p.pts && p.pts.length >= 3) blockers.push(turf.polygon(toGeoJsonRing(p.pts)));
+      });
+      for (const b of blockers) {
+        const diff = turf.difference(turf.featureCollection([poly, b]));
+        if (diff && diff.geometry) poly = diff;
+      }
+      const clipped = fromGeoJsonPoly(poly);
+      return clipped.length >= 3 ? clipped : pts;
+    } catch (_) {
+      return pts;
+    }
   }
 
   function relaxNumericSteps() {
@@ -161,9 +205,9 @@
       <div style="position:relative;border:1px solid #94a3b8;border-radius:8px;overflow:hidden;">
         <div id="v8-map" style="height:480px;width:100%;"></div>
         <div style="position:absolute;top:10px;right:10px;z-index:600;width:245px;background:rgba(15,23,42,0.95);color:#f8fafc;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;">
-          <strong>Sandbox Tools (Shared GIS)</strong>
+          <strong>Sandbox Tools (Easement-Clipped)</strong>
           <button type="button" id="v8ToolRoad" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
-          <button type="button" id="v8ToolParcel" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Excludes Road)</button>
+          <button type="button" id="v8ToolParcel" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
           <button type="button" id="v8Commit" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Shape</button>
           <button type="button" id="v8Undo" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">Undo Last Point</button>
           <button type="button" id="v8Clear" style="padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">Clear Deal Shapes</button>
@@ -281,12 +325,13 @@
       const poly = corridorPoly(draftPts, rowFt);
       patchRec(activeDeal, { roadCorridors: rec.roadCorridors.concat([{ pts: draftPts.slice(), poly, lf, rowFt }]) });
     } else if (mode === "parcel" && draftPts.length >= 3) {
+      const clipped = clipParcelAgainstEasements(draftPts, rec);
       const idx = rec.parcels.length + 1;
       patchRec(activeDeal, {
         parcels: rec.parcels.concat([{
           name: "Parcel " + idx,
-          pts: draftPts.slice(),
-          acres: polyAcres(draftPts),
+          pts: clipped,
+          acres: polyAcres(clipped),
           exitPrice: rec.exitPrice || 520000
         }])
       });
@@ -372,8 +417,10 @@
       </tr>`;
     }).join("");
 
+    const clipBadge = typeof turf !== "undefined" && turf.difference ? "Turf Clipping Active" : "Manual Edge Trace";
     cards.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
       <span>Mode: <strong>${spliced.length ? "Spliced Parcels (" + spliced.length + ")" : "Acreage Yield Fallback (" + lotCount + " lots)"}</strong></span>
+      <span>Geometry: <strong>${clipBadge}</strong></span>
       <span>Road: <strong>${roadLf.toLocaleString()} LF</strong> ($${totalRoadCost.toLocaleString()})</span>
       <span>Net Profit Est.: <strong>$${(sumExit - sumDev).toLocaleString()}</strong></span>
     </div>`;
