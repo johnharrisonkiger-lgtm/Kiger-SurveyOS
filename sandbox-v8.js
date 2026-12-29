@@ -420,6 +420,14 @@
         });
       }
     });
+    const nbhdEl = document.getElementById("v8NbhdPct");
+    if (nbhdEl) {
+      nbhdEl.addEventListener("input", () => {
+        const val = Number(nbhdEl.value) || 0;
+        patchRec(activeDeal, { nbhdAdjPct: val });
+        renderAll(false);
+      });
+    }
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
     document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(true); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
@@ -624,7 +632,9 @@
       const total = preCarry + carryCost;
       const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
       const adjMult = Number(p.adjMult) || 1.0;
-      const impliedExit = Math.round(ac * compPerAc * adjMult);
+      const nbhdPct = Number(document.getElementById("v8NbhdPct")?.value ?? rec.nbhdAdjPct ?? 0) || 0;
+      const nbhdMult = 1 + (nbhdPct / 100);
+      const impliedExit = Math.round(ac * compPerAc * nbhdMult * adjMult);
       const exitVal = p.exitLocked ? (Number(p.exitPrice) || impliedExit) : impliedExit;
       const sellCost = Math.round(exitVal * sellPct);
       const profit = exitVal - sellCost - total;
@@ -741,6 +751,8 @@
       clrRoads.addEventListener("click", () => { patchRec(activeDeal, { roadCorridors: [] }); renderAll(false); });
     }
 
+    const nbhdSync = document.getElementById("v8NbhdPct");
+    if (nbhdSync && document.activeElement !== nbhdSync) nbhdSync.value = rec.nbhdAdjPct ?? 0;
     document.getElementById("v8Totals").textContent = `Total Dev: $${sumDev.toLocaleString()} | Total Exit: $${sumExit.toLocaleString()} | Net: $${(sumExit - sumDev).toLocaleString()}`;
     renderLogs(rec.logs || []);
     drawOverlays();
