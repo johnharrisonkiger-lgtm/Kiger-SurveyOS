@@ -11,7 +11,7 @@
   let map = null, layerGroup = null, draftGroup = null;
   let mode = null, draftPts = [], activeDeal = "";
   let scoutSyncLayer = null, parcelOverlay = null, showParcels = true;
-  let scoutHooked = false;
+  let scoutHooked = false, clipToRoadOnly = true;
 
   function loadDb() {
     try { return JSON.parse(localStorage.getItem(DB_KEY) || "{}"); }
@@ -81,8 +81,7 @@
   function extractScoutGeometry() {
     const polygons = [];
     const lines = [];
-    let center = null;
-    let zoom = null;
+    let center = null, zoom = null;
 
     ["drawPoints", "boundaryPoints", "parcelPoints", "gisPolygonPts"].forEach((g) => {
       if (typeof window[g] !== "undefined") {
@@ -102,8 +101,12 @@
           const pts = normalizeLatLngs(layer.getLatLngs());
           if (pts.length >= 3) polygons.push(pts);
         } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-          const pts = normalizeLatLngs(layer.getLatLngs());
-          if (pts.length >= 2) lines.push(pts);
+          const opts = layer.options || {};
+          const isGrid = Boolean(opts.dashArray) || (opts.weight && opts.weight < 2.2);
+          if (!isGrid) {
+            const pts = normalizeLatLngs(layer.getLatLngs());
+            if (pts.length >= 2) lines.push(pts);
+          }
         }
       });
     }
@@ -143,13 +146,6 @@
     };
     gisMap.on("moveend", persist);
     gisMap.on("mouseup", () => setTimeout(persist, 80));
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      if (/Draw Boundary|Lock Edges|Locate|Apply to Deal|Clear/i.test(btn.textContent || "")) {
-        setTimeout(persist, 150);
-      }
-    });
   }
 
   function toGeoJsonRing(pts) {
@@ -216,19 +212,14 @@
     return left.concat(right.reverse());
   }
 
-  function clipParcelAgainstEasements(pts, rec) {
-    if (typeof turf === "undefined" || !turf.difference) return pts;
+  function clipParcelAgainstRoadOnly(pts, rec) {
+    if (!clipToRoadOnly || typeof turf === "undefined" || !turf.difference) return pts;
+    const roads = (rec.roadCorridors || []).filter((r) => r.poly && r.poly.length >= 3);
+    if (!roads.length) return pts;
     try {
       let poly = turf.polygon(toGeoJsonRing(pts));
-      const blockers = [];
-      (rec.roadCorridors || []).forEach((r) => {
-        if (r.poly && r.poly.length >= 3) blockers.push(turf.polygon(toGeoJsonRing(r.poly)));
-      });
-      (rec.parcels || []).forEach((p) => {
-        if (p.pts && p.pts.length >= 3) blockers.push(turf.polygon(toGeoJsonRing(p.pts)));
-      });
-      for (const b of blockers) {
-        const diff = turf.difference(turf.featureCollection([poly, b]));
+      for (const r of roads) {
+        const diff = turf.difference(turf.featureCollection([poly, turf.polygon(toGeoJsonRing(r.poly))]));
         if (diff && diff.geometry) poly = diff;
       }
       const clipped = fromGeoJsonPoly(poly);
@@ -252,15 +243,19 @@
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
       L.polygon(rec.scoutBoundary, { color: "#22d3ee", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(scoutSyncLayer);
     }
-    (rec.scoutLines || []).forEach((ln) => {
-      if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(scoutSyncLayer);
-    });
     (rec.roadCorridors || []).forEach((r) => {
       if (r.poly && r.poly.length >= 3) L.polygon(r.poly, { color: "#f59e0b", fillOpacity: 0.35, weight: 2, interactive: false }).addTo(scoutSyncLayer);
     });
     (rec.parcels || []).forEach((p) => {
       if (p.pts && p.pts.length >= 3) L.polygon(p.pts, { color: "#16a34a", fillOpacity: 0.16, weight: 2, interactive: false }).addTo(scoutSyncLayer);
     });
+  }
+
+  function appendLog(dealName, text, signed) {
+    const rec = dealRec(dealName);
+    const logs = [{ text, signed: Boolean(signed), at: new Date().toLocaleString() }, ...(rec.logs || [])];
+    patchRec(dealName, { logs });
+    renderLogs(logs);
   }
 
   function ensureShell() {
@@ -286,6 +281,7 @@
           <strong>Deal:</strong>
           <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:7px;padding:6px 10px;font-weight:600;"></select>
           <button type="button" id="v8ToggleParcels" style="padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.65);color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
+          <button type="button" id="v8DropGrid" style="padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.65);color:#fde68a;font-weight:700;cursor:pointer;">Hide Grid Lines</button>
           <button type="button" id="v8PullScout" style="padding:6px 10px;border-radius:7px;border:none;background:#22d3ee;color:#0f172a;font-weight:800;cursor:pointer;">Pull Section 1 Lines</button>
           <span id="v8DrawStatus" style="padding:5px 10px;border-radius:7px;background:#fef08a;color:#0f172a;font-weight:800;">Mode: Idle (0 pts)</span>
         </div>
@@ -293,14 +289,16 @@
       </div>
       <div style="position:relative;border:1px solid #94a3b8;border-radius:12px;overflow:hidden;background:#0f172a;">
         <div id="v8-map" style="height:500px;width:100%;"></div>
-        <div style="position:absolute;top:10px;right:10px;z-index:900;width:236px;max-height:430px;overflow-y:auto;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+        <div style="position:absolute;top:10px;right:10px;z-index:900;width:244px;max-height:445px;overflow-y:auto;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
           <div style="font-weight:800;color:#67e8f9;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:4px;">Subdivide &amp; Road Tools</div>
           <button type="button" id="v8ToolRoad" style="padding:6px 9px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
-          <button type="button" id="v8ToolParcel" style="padding:6px 9px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Subdivide (Clips ROW)</button>
-          <button type="button" id="v8Commit" style="padding:6px 9px;border-radius:7px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Subdivide</button>
+          <input id="v8NewParcelName" type="text" placeholder="Parcel name (e.g., Lot A - Front)" style="padding:5px 7px;border-radius:6px;border:1px solid #64748b;background:#fff;color:#0f172a;font-size:11px;font-weight:600;">
+          <button type="button" id="v8ToolParcel" style="padding:6px 9px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Draw Separate Parcel</button>
+          <label style="display:flex;gap:5px;align-items:center;font-size:10.5px;color:#cbd5e1;cursor:pointer;"><input id="v8ClipRoadToggle" type="checkbox" checked> Clip parcel against road ROW only</label>
+          <button type="button" id="v8Commit" style="padding:6px 9px;border-radius:7px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;text-align:left;">3. Commit &amp; Log Shape</button>
           <div style="display:flex;gap:5px;">
             <button type="button" id="v8Undo" style="flex:1;padding:6px 7px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Undo Pt</button>
-            <button type="button" id="v8Clear" style="flex:1;padding:6px 7px;border-radius:7px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear</button>
+            <button type="button" id="v8Clear" style="flex:1;padding:6px 7px;border-radius:7px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear All</button>
           </div>
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
@@ -313,7 +311,7 @@
       <div style="overflow-x:auto;margin-top:10px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead><tr>
-            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Subdivide Name</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Parcel Name</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Acres</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Road Share ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Extra Work ($)</th>
@@ -327,7 +325,7 @@
       </div>
       <div style="margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
         <strong>Deal Activity &amp; Sign-Off Log</strong>
-        <div id="v8LogList" style="max-height:140px;overflow:auto;display:flex;flex-direction:column;gap:5px;margin:8px 0;"></div>
+        <div id="v8LogList" style="max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:5px;margin:8px 0;"></div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input id="v8LogInput" type="text" placeholder="Log survey, perc, road tie-in, GC assignment..." style="flex:1;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;">
           <label style="font-size:11.5px;"><input id="v8LogSign" type="checkbox"> Sign Off</label>
@@ -338,6 +336,7 @@
     document.body.insertBefore(sec, document.querySelector("footer") || null);
 
     document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); });
+    document.getElementById("v8ClipRoadToggle").addEventListener("change", (e) => { clipToRoadOnly = Boolean(e.target.checked); });
     document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
       showParcels = !showParcels;
       e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
@@ -345,6 +344,12 @@
         if (showParcels) map.addLayer(parcelOverlay);
         else map.removeLayer(parcelOverlay);
       }
+    });
+    document.getElementById("v8DropGrid").addEventListener("click", () => {
+      patchRec(activeDeal, { scoutLines: [] });
+      const sg = loadScoutGeo();
+      if (sg[activeDeal]) { sg[activeDeal].lines = []; saveScoutGeo(sg); }
+      loadDeal();
     });
     ["v8RowFt", "v8RoadRate", "v8UtilRate"].forEach((id) => {
       document.getElementById(id).addEventListener("input", () => {
@@ -367,13 +372,9 @@
       const inp = document.getElementById("v8LogInput");
       const text = (inp.value || "").trim();
       if (!text) return;
-      const signed = Boolean(document.getElementById("v8LogSign").checked);
-      const rec = dealRec(activeDeal);
-      const logs = [{ text, signed, at: new Date().toLocaleString() }, ...(rec.logs || [])];
-      patchRec(activeDeal, { logs });
+      appendLog(activeDeal, text, document.getElementById("v8LogSign").checked);
       inp.value = "";
       document.getElementById("v8LogSign").checked = false;
-      renderLogs(logs);
     });
   }
 
@@ -398,7 +399,7 @@
   function updateStatusBadge() {
     const el = document.getElementById("v8DrawStatus");
     if (!el) return;
-    const label = mode === "road" ? "Drawing Road" : mode === "parcel" ? "Splicing Subdivide" : "Idle";
+    const label = mode === "road" ? "Drawing Road" : mode === "parcel" ? "Drawing Parcel" : "Idle";
     el.textContent = `Mode: ${label} (${draftPts.length} pts)`;
   }
 
@@ -416,6 +417,8 @@
 
   function addDraftPointAtLatLng(latlng) {
     if (!mode || !latlng) return;
+    const last = draftPts[draftPts.length - 1];
+    if (last && Math.abs(last[0] - latlng.lat) < 1e-7 && Math.abs(last[1] - latlng.lng) < 1e-7) return;
     draftPts.push([latlng.lat, latlng.lng]);
     updateStatusBadge();
     drawOverlays();
@@ -434,15 +437,6 @@
       layerGroup = L.featureGroup().addTo(map);
       draftGroup = L.featureGroup().addTo(map);
       map.on("click", (e) => addDraftPointAtLatLng(e.latlng));
-      map.getContainer().addEventListener("click", (e) => {
-        if (!mode || e.target.closest(".leaflet-control")) return;
-        const rect = map.getContainer().getBoundingClientRect();
-        const pt = L.point(e.clientX - rect.left, e.clientY - rect.top);
-        const latlng = map.containerPointToLatLng(pt);
-        if (!draftPts.length || map.distance(draftPts[draftPts.length - 1], latlng) > 0.25) {
-          addDraftPointAtLatLng(latlng);
-        }
-      });
     }
     setTimeout(() => map.invalidateSize(true), 160);
   }
@@ -450,22 +444,34 @@
   function commitShape() {
     const rec = dealRec(activeDeal);
     const rowFt = Number(document.getElementById("v8RowFt")?.value) || 50;
+    const roadRate = Number(document.getElementById("v8RoadRate")?.value) || 115;
+
     if (mode === "road" && draftPts.length >= 2) {
-      const lf = Math.round(polylineMeters(draftPts) * 3.28084);
-      const poly = corridorPoly(draftPts, rowFt);
+      const lf = Math.max(1, Math.round(polylineMeters(draftPts) * 3.28084));
+      let poly = corridorPoly(draftPts, rowFt);
+      if (!poly || poly.length < 3) {
+        const halfDegLat = ((rowFt * 0.3048) / 2) / 111320;
+        poly = draftPts.map((p) => [p[0] + halfDegLat, p[1]]).concat(draftPts.map((p) => [p[0] - halfDegLat, p[1]]).reverse());
+      }
       patchRec(activeDeal, { roadCorridors: rec.roadCorridors.concat([{ pts: draftPts.slice(), poly, lf, rowFt }]) });
+      appendLog(activeDeal, `Road Corridor committed: ${lf.toLocaleString()} LF (${rowFt}ft ROW, est. $${(lf * roadRate).toLocaleString()}).`, false);
     } else if (mode === "parcel" && draftPts.length >= 3) {
-      const clipped = clipParcelAgainstEasements(draftPts, rec);
+      const finalPts = clipParcelAgainstRoadOnly(draftPts, rec);
+      const acres = polyAcres(finalPts);
       const idx = rec.parcels.length + 1;
+      const nameInp = document.getElementById("v8NewParcelName");
+      const customName = (nameInp?.value || "").trim() || `Parcel ${idx}`;
       patchRec(activeDeal, {
         parcels: rec.parcels.concat([{
-          name: `Subdivide ${idx}`,
-          pts: clipped,
-          acres: polyAcres(clipped),
+          name: customName,
+          pts: finalPts,
+          acres,
           extraCost: Number(document.getElementById("v8UtilRate")?.value) || 9200,
           exitPrice: Number(rec.exitPrice) || 520000
         }])
       });
+      if (nameInp) nameInp.value = "";
+      appendLog(activeDeal, `Parcel "${customName}" committed: ${acres.toFixed(2)} ac.`, false);
     }
     draftPts = [];
     setMode(null);
@@ -478,12 +484,8 @@
     draftGroup.clearLayers();
     const rec = dealRec(activeDeal);
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      L.polygon(rec.scoutBoundary, { color: "#22d3ee", fillColor: "#22d3ee", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false })
-        .bindTooltip("Section 1 Boundary", { permanent: false }).addTo(layerGroup);
+      L.polygon(rec.scoutBoundary, { color: "#22d3ee", fillColor: "#22d3ee", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(layerGroup);
     }
-    (rec.scoutLines || []).forEach((ln) => {
-      if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(layerGroup);
-    });
     (rec.roadCorridors || []).forEach((r) => {
       const poly = r.poly && r.poly.length >= 3 ? r.poly : corridorPoly(r.pts, r.rowFt || 50);
       if (poly && poly.length >= 3) L.polygon(poly, { color: "#f59e0b", fillColor: "#fbbf24", fillOpacity: 0.45, weight: 2, interactive: false }).addTo(layerGroup);
@@ -493,7 +495,13 @@
       L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5, interactive: false })
         .bindTooltip(`${p.name} (${p.acres} ac)`).addTo(layerGroup);
     });
-    if (draftPts.length >= 2) L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
+    if (draftPts.length >= 2) {
+      if (mode === "parcel" && draftPts.length >= 3) {
+        L.polygon(draftPts, { color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.15, weight: 2.5, dashArray: "5,5", interactive: false }).addTo(draftGroup);
+      } else {
+        L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
+      }
+    }
     draftPts.forEach((pt, idx) => {
       L.circleMarker(pt, { radius: 6, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1, interactive: false }).bindTooltip(`Pt ${idx + 1}`).addTo(draftGroup);
     });
@@ -535,7 +543,7 @@
       sumDev += total;
       sumExit += exitVal;
       return `<tr>
-        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-name="${i}" type="text" value="${String(p.name || "").replace(/"/g, "&quot;")}" style="width:150px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-name="${i}" type="text" value="${String(p.name || "").replace(/"/g, "&quot;")}" style="width:155px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-acres="${i}" type="number" step="any" value="${ac}" style="width:74px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">$${roadShare.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-extra="${i}" type="number" step="any" value="${extraCost}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
@@ -544,12 +552,12 @@
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;color:${profit >= 0 ? "#15803d" : "#b91c1c"};">$${profit.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><button type="button" data-p-del="${i}" style="padding:4px 8px;border-radius:5px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;cursor:pointer;">X</button></td>
       </tr>`;
-    }).join("") || '<tr><td colspan="8" style="padding:10px;color:#64748b;">Draw a road if needed, then use <strong>2. Splice Subdivide</strong> to name and price each custom parcel.</td></tr>';
+    }).join("") || '<tr><td colspan="8" style="padding:10px;color:#64748b;">Type a parcel name in the dock, click <strong>2. Draw Separate Parcel</strong>, click 3+ corners, and hit <strong>3. Commit &amp; Log Shape</strong>.</td></tr>';
 
     tbody.querySelectorAll("[data-p-name]").forEach((inp) => inp.addEventListener("change", () => {
       const i = Number(inp.dataset.pName);
       const curr = dealRec(activeDeal);
-      curr.parcels[i].name = inp.value.trim() || `Subdivide ${i + 1}`;
+      curr.parcels[i].name = inp.value.trim() || `Parcel ${i + 1}`;
       patchRec(activeDeal, { parcels: curr.parcels });
       drawOverlays();
     }));
@@ -577,18 +585,27 @@
     tbody.querySelectorAll("[data-p-del]").forEach((btn) => btn.addEventListener("click", () => {
       const i = Number(btn.dataset.pDel);
       const curr = dealRec(activeDeal);
+      const removed = curr.parcels[i]?.name || `Parcel ${i + 1}`;
       curr.parcels.splice(i, 1);
       patchRec(activeDeal, { parcels: curr.parcels });
+      appendLog(activeDeal, `Removed parcel "${removed}".`, false);
       renderAll(false);
     }));
 
     const hasBoundary = Boolean(rec.scoutBoundary && rec.scoutBoundary.length >= 3);
     cards.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:9px 12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
       <span>Section 1 Boundary: <strong>${hasBoundary ? rec.scoutBoundary.length + " pts loaded" : "Not captured yet"}</strong></span>
-      <span>Subdivides: <strong>${parcels.length}</strong> (${totalParcelAcres.toFixed(2)} ac)</span>
+      <span>Parcels: <strong>${parcels.length}</strong> (${totalParcelAcres.toFixed(2)} ac)</span>
       <span>Road Cost: <strong>$${totalRoadCost.toLocaleString()}</strong> (${roadLf.toLocaleString()} LF @ $${roadRate}/LF)</span>
       <span>Road Split: <strong>By Acreage</strong></span>
+      <button type="button" id="v8ClearRoads" style="padding:3px 8px;border-radius:6px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:700;cursor:pointer;">Clear Roads</button>
     </div>`;
+
+    const clrRoads = document.getElementById("v8ClearRoads");
+    if (clrRoads && !clrRoads.dataset.wired) {
+      clrRoads.dataset.wired = "1";
+      clrRoads.addEventListener("click", () => { patchRec(activeDeal, { roadCorridors: [] }); renderAll(false); });
+    }
 
     document.getElementById("v8Totals").textContent = `Total Dev: $${sumDev.toLocaleString()} | Total Exit: $${sumExit.toLocaleString()} | Net: $${(sumExit - sumDev).toLocaleString()}`;
     renderLogs(rec.logs || []);
@@ -603,6 +620,7 @@
       if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = Math.round((sumDev / parcels.length) / 100) * 100; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
       if (typeof updateAutoYield === "function") updateAutoYield();
       if (typeof renderDeals === "function") renderDeals();
+      appendLog(activeDeal, `Synced ${parcels.length} parcels (${totalParcelAcres.toFixed(2)} ac, $${sumDev.toLocaleString()} dev) to Deal.`, false);
     }
   }
 
