@@ -302,6 +302,15 @@
           </div>
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Comp $/Ac <input id="v8CompPerAc" type="number" step="any" value="185000" style="width:84px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <select id="v8CompPreset" style="padding:4px 6px;border-radius:5px;background:#1e293b;color:#fde68a;border:1px solid #475569;font-size:10.5px;">
+            <option value="">Comp Preset (NC)</option>
+            <option value="185000">Forsyth / Triad Dev ($185k/ac)</option>
+            <option value="225000">Davie / Bermuda Run ($225k/ac)</option>
+            <option value="310000">Commercial Pad ($310k/ac)</option>
+            <option value="65000">Raw / Buffer Land ($65k/ac)</option>
+          </select>
+          <button type="button" id="v8RepriceComps" style="padding:5px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0369a1;color:#fff;font-weight:700;cursor:pointer;">Reprice Unlocked From $/Ac</button>
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Base Util $/Lot <input id="v8UtilRate" type="number" step="any" value="9200" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
           <button type="button" id="v8Apply" style="padding:7px 9px;border-radius:7px;border:1px solid #4ade80;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Save &amp; Sync to Deal</button>
           <div style="font-size:10px;color:#cbd5e1;line-height:1.3;">Saves lot count &amp; avg cost into the deal record for later tabs.</div>
@@ -366,6 +375,36 @@
     document.getElementById("v8Undo").addEventListener("click", () => { draftPts.pop(); updateStatusBadge(); drawOverlays(); });
     document.getElementById("v8Clear").addEventListener("click", () => { draftPts = []; mode = null; patchRec(activeDeal, { roadCorridors: [], parcels: [], scoutLines: [] }); loadDeal(); });
     document.getElementById("v8Commit").addEventListener("click", commitShape);
+    const presetSel = document.getElementById("v8CompPreset");
+    if (presetSel) {
+      presetSel.addEventListener("change", () => {
+        if (!presetSel.value) return;
+        const inp = document.getElementById("v8CompPerAc");
+        if (inp) { inp.value = presetSel.value; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+      });
+    }
+    const compInp = document.getElementById("v8CompPerAc");
+    if (compInp) {
+      compInp.addEventListener("input", () => {
+        patchRec(activeDeal, { compPerAc: Number(compInp.value) || 185000 });
+        renderAll(false);
+      });
+    }
+    const repriceBtn = document.getElementById("v8RepriceComps");
+    if (repriceBtn) {
+      repriceBtn.addEventListener("click", () => {
+        const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
+        const curr = dealRec(activeDeal);
+        curr.parcels = (curr.parcels || []).map((p) => {
+          if (p.exitLocked) return p;
+          const mult = Number(p.adjMult) || 1.0;
+          return Object.assign({}, p, { exitPrice: Math.round((Number(p.acres) || 0) * compPerAc * mult) });
+        });
+        patchRec(activeDeal, { parcels: curr.parcels, compPerAc });
+        appendLog(activeDeal, "Repriced unlocked parcels at $" + compPerAc.toLocaleString() + "/ac (context-adjusted).", false);
+        renderAll(false);
+      });
+    }
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
     document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(true); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
@@ -467,7 +506,7 @@
           pts: finalPts,
           acres,
           extraCost: Number(document.getElementById("v8UtilRate")?.value) || 9200,
-          exitPrice: Number(rec.exitPrice) || 520000
+          exitPrice: Math.round(acres * (Number(document.getElementById("v8CompPerAc")?.value) || 185000)), exitLocked: false, adjMult: 1.0
         }])
       });
       if (nameInp) nameInp.value = "";
@@ -538,7 +577,10 @@
       const hard = roadShare + extraCost;
       const soft = Math.round(hard * 0.16);
       const total = hard + soft;
-      const exitVal = Number(p.exitPrice) || 0;
+      const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
+      const adjMult = Number(p.adjMult) || 1.0;
+      const impliedExit = Math.round(ac * compPerAc * adjMult);
+      const exitVal = p.exitLocked ? (Number(p.exitPrice) || impliedExit) : (Number(p.exitPrice) || impliedExit);
       const profit = exitVal - total;
       sumDev += total;
       sumExit += exitVal;
@@ -548,7 +590,16 @@
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">$${roadShare.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-extra="${i}" type="number" step="any" value="${extraCost}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;">$${total.toLocaleString()}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-exit="${i}" type="number" step="any" value="${exitVal}" style="width:105px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">
+          <input data-p-exit="${i}" type="number" step="any" value="${exitVal}" style="width:95px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;">
+          <select data-p-adj="${i}" title="Surrounding site factor" style="width:68px;padding:3px;border:1px solid #cbd5e1;border-radius:5px;font-size:10.5px;">
+            <option value="1.0"${adjMult === 1.0 ? " selected" : ""}>1.00x</option>
+            <option value="1.08"${adjMult === 1.08 ? " selected" : ""}>+8% Rd</option>
+            <option value="0.92"${adjMult === 0.92 ? " selected" : ""}>-8% Slp</option>
+            <option value="0.78"${adjMult === 0.78 ? " selected" : ""}>-22% Buf</option>
+          </select>
+          <button type="button" data-p-lock="${i}" style="padding:3px 6px;border-radius:4px;border:1px solid #94a3b8;background:${p.exitLocked ? "#0f172a" : "#fff"};color:${p.exitLocked ? "#fde68a" : "#334155"};font-size:10px;cursor:pointer;">${p.exitLocked ? "Locked" : "Auto"}</button>
+        </td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;color:${profit >= 0 ? "#15803d" : "#b91c1c"};">$${profit.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><button type="button" data-p-del="${i}" style="padding:4px 8px;border-radius:5px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;cursor:pointer;">X</button></td>
       </tr>`;
@@ -575,7 +626,34 @@
       patchRec(activeDeal, { parcels: curr.parcels });
       renderAll(false);
     }));
+    tbody.querySelectorAll("[data-p-adj]").forEach((sel) => sel.addEventListener("change", () => {
+      const i = Number(sel.dataset.pAdj);
+      const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
+      const curr = dealRec(activeDeal);
+      const mult = Number(sel.value) || 1.0;
+      curr.parcels[i].adjMult = mult;
+      if (!curr.parcels[i].exitLocked) {
+        curr.parcels[i].exitPrice = Math.round((Number(curr.parcels[i].acres) || 0) * compPerAc * mult);
+      }
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+    tbody.querySelectorAll("[data-p-lock]").forEach((btn) => btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.pLock);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].exitLocked = !curr.parcels[i].exitLocked;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
     tbody.querySelectorAll("[data-p-exit]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pExit);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].exitLocked = true;
+      curr.parcels[i].exitPrice = Number(inp.value) || 0;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+    if (false) tbody.querySelectorAll("[data-p-exit]").forEach((inp) => inp.addEventListener("change", () => {
       const i = Number(inp.dataset.pExit);
       const curr = dealRec(activeDeal);
       curr.parcels[i].exitPrice = Number(inp.value) || 0;
@@ -640,6 +718,8 @@
     document.getElementById("v8RowFt").value = fresh.roadRowFt || 50;
     document.getElementById("v8RoadRate").value = fresh.roadRate || 115;
     document.getElementById("v8UtilRate").value = fresh.utilRate || 9200;
+    const compEl = document.getElementById("v8CompPerAc");
+    if (compEl) compEl.value = fresh.compPerAc || 185000;
     initMap();
     if (fresh.scoutBoundary && fresh.scoutBoundary.length >= 3 && map) {
       map.fitBounds(fresh.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
