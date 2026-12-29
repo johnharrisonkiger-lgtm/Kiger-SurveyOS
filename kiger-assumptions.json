@@ -1,11 +1,31 @@
 {
-  "version": "2026.12-v1",
-  "inflationIndex": 1.0,
-  "roadRowFt": 50,
-  "roadRatePerLf": 115,
-  "utilPerLot": 9200,
-  "softCostPct": 0.16,
-  "defaultCompPerAc": 185000,
+  "version": "2026.12-v2",
+  "indices": {
+    "civil": 1.0,
+    "utility": 1.0,
+    "soft": 1.0,
+    "comp": 1.0
+  },
+  "site": {
+    "roadRowFt": 50,
+    "roadRatePerLf": 115,
+    "utilPerLot": 9200,
+    "softCostPct": 0.16,
+    "defaultCompPerAc": 185000
+  },
+  "debtAndExit": {
+    "ltcPct": 0.65,
+    "interestRatePct": 6.0,
+    "amortYears": 30,
+    "holdMonths": 18,
+    "exitCapRatePct": 6.75,
+    "sellingCostPct": 2.5
+  },
+  "countyOverrides": {
+    "Forsyth": { "compPerAc": 185000, "utilPerLot": 9200 },
+    "Davie": { "compPerAc": 225000, "utilPerLot": 9800 },
+    "Guilford": { "compPerAc": 190000, "utilPerLot": 9500 }
+  },
   "compPresets": {
     "forsyth_dev": { "label": "Forsyth / Triad Dev", "compPerAc": 185000 },
     "davie_dev": { "label": "Davie / Bermuda Run", "compPerAc": 225000 },
