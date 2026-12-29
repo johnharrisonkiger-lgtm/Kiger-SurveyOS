@@ -10,7 +10,7 @@
     defaultCompPerAc: 185000,
     compPresets: {
       forsyth_dev: { label: "Forsyth / Triad Dev", compPerAc: 185000 },
-      davie_dev: { label": "Davie / Bermuda Run", "compPerAc: 225000 },
+      davie_dev: { label: "Davie / Bermuda Run", compPerAc: 225000 },
       commercial_pad: { "label": "Commercial Pad", "compPerAc": 310000 },
       raw_buffer: { "label": "Raw / Buffer Land", "compPerAc": 65000 }
     }
