@@ -1,5 +1,6 @@
 (function () {
   const DB_KEY = "kiger_v8_deals_db";
+  const SCOUT_GEO_KEY = "kiger_scout_geometry_v1";
   const BLOCKLIST = new Set([
     "title, closing & recording", "boundary & topo survey", "soil scientist / perc",
     "civil engineering / platting", "legal, zoning & permits", "land acquisition bid",
@@ -10,6 +11,7 @@
   let map = null, layerGroup = null, draftGroup = null;
   let mode = null, draftPts = [], activeDeal = "";
   let scoutSyncLayer = null, parcelOverlay = null, showParcels = true;
+  let scoutHooked = false;
 
   function loadDb() {
     try { return JSON.parse(localStorage.getItem(DB_KEY) || "{}"); }
@@ -17,18 +19,26 @@
   }
   function saveDb(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 
+  function loadScoutGeo() {
+    try { return JSON.parse(localStorage.getItem(SCOUT_GEO_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function saveScoutGeo(g) { localStorage.setItem(SCOUT_GEO_KEY, JSON.stringify(g)); }
+
   function currentDealName() {
     const sel = (document.getElementById("v8DealSelect")?.value || "").trim();
     if (sel && !BLOCKLIST.has(sel.toLowerCase())) return sel;
     const inp = (document.getElementById("d-name")?.value || "").trim();
     if (inp.length > 2 && !BLOCKLIST.has(inp.toLowerCase())) return inp;
-    return activeDeal || "0 Doral Dr, Tobaccoville (Forsyth, 5 lots)";
+    return activeDeal || "BINGHAM & PARKS";
   }
 
   function discoverDeals() {
     const names = new Set();
     const db = loadDb();
+    const sg = loadScoutGeo();
     Object.keys(db).forEach((k) => { if (k && !BLOCKLIST.has(k.toLowerCase())) names.add(k); });
+    Object.keys(sg).forEach((k) => { if (k && !BLOCKLIST.has(k.toLowerCase())) names.add(k); });
     document.querySelectorAll("table tbody tr").forEach((tr) => {
       const tds = Array.from(tr.children).map((td) => (td.textContent || "").replace(/ACTIVE/i, "").trim());
       const pick = tds.find((t) => t.length > 4 && !/Scouting|PASS|GOOD DEAL|OK \/ NEGOTIATE|Select|Lock|Unlock/i.test(t) && !/^\$/.test(t));
@@ -37,7 +47,7 @@
     const dName = (document.getElementById("d-name")?.value || "").trim();
     if (dName.length > 2 && !BLOCKLIST.has(dName.toLowerCase())) names.add(dName);
     const list = Array.from(names);
-    return list.length ? list : ["0 Doral Dr, Tobaccoville (Forsyth, 5 lots)"];
+    return list.length ? list : ["BINGHAM & PARKS"];
   }
 
   function dealRec(name) {
@@ -46,7 +56,7 @@
       db[name] = {
         roadRowFt: 50, roadRate: 115, utilRate: 9200, exitPrice: 520000,
         scoutBoundary: [], scoutLines: [], roadCorridors: [], parcels: [], logs: [],
-        center: [36.0726, -80.2442], zoom: 16
+        center: [36.0726, -80.2442], zoom: 17
       };
       saveDb(db);
     }
@@ -71,9 +81,10 @@
   function extractScoutGeometry() {
     const polygons = [];
     const lines = [];
+    let center = null;
+    let zoom = null;
 
-    const globals = ["drawPoints", "boundaryPoints", "parcelPoints", "gisPolygonPts"];
-    globals.forEach((g) => {
+    ["drawPoints", "boundaryPoints", "parcelPoints", "gisPolygonPts"].forEach((g) => {
       if (typeof window[g] !== "undefined") {
         const pts = normalizeLatLngs(window[g]);
         if (pts.length >= 3) polygons.push(pts);
@@ -82,6 +93,9 @@
     });
 
     if (typeof gisMap !== "undefined" && gisMap && typeof L !== "undefined") {
+      const c = gisMap.getCenter();
+      center = [c.lat, c.lng];
+      zoom = gisMap.getZoom() || 17;
       gisMap.eachLayer((layer) => {
         if (layer === scoutSyncLayer) return;
         if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
@@ -94,20 +108,48 @@
       });
     }
 
-    // Also inspect localStorage for any saved Scout geometry arrays
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || "";
-        if (!/poly|bound|parcel|scout|gis|draw/i.test(k) || k === DB_KEY) continue;
-        const parsed = JSON.parse(localStorage.getItem(k) || "null");
-        if (Array.isArray(parsed) && parsed.length >= 3) {
-          const pts = normalizeLatLngs(parsed);
-          if (pts.length >= 3) polygons.push(pts);
-        }
-      }
-    } catch (_) {}
+    const sg = loadScoutGeo();
+    const dealName = currentDealName();
+    const saved = sg[dealName] || sg[activeDeal] || null;
+    if (saved) {
+      if (Array.isArray(saved.polygons)) saved.polygons.forEach((p) => { const cPts = normalizeLatLngs(p); if (cPts.length >= 3) polygons.push(cPts); });
+      if (Array.isArray(saved.lines)) saved.lines.forEach((l) => { const cPts = normalizeLatLngs(l); if (cPts.length >= 2) lines.push(cPts); });
+      if (!center && Array.isArray(saved.center)) center = saved.center;
+      if (!zoom && saved.zoom) zoom = saved.zoom;
+    }
 
-    return { polygons, lines };
+    return { polygons, lines, center, zoom };
+  }
+
+  function hookScoutMapPersistence() {
+    if (scoutHooked || typeof gisMap === "undefined" || !gisMap) return;
+    scoutHooked = true;
+    const persist = () => {
+      const name = currentDealName();
+      const { polygons, lines } = extractScoutGeometry();
+      const c = gisMap.getCenter();
+      const sg = loadScoutGeo();
+      sg[name] = {
+        polygons: polygons.length ? polygons : (sg[name]?.polygons || []),
+        lines: lines.length ? lines : (sg[name]?.lines || []),
+        center: [c.lat, c.lng],
+        zoom: gisMap.getZoom() || 17,
+        updatedAt: Date.now()
+      };
+      saveScoutGeo(sg);
+      if (polygons.length) {
+        patchRec(name, { scoutBoundary: polygons[0], scoutLines: lines, center: [c.lat, c.lng], zoom: gisMap.getZoom() || 17 });
+      }
+    };
+    gisMap.on("moveend", persist);
+    gisMap.on("mouseup", () => setTimeout(persist, 80));
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (/Draw Boundary|Lock Edges|Locate|Apply to Deal|Clear/i.test(btn.textContent || "")) {
+        setTimeout(persist, 150);
+      }
+    });
   }
 
   function toGeoJsonRing(pts) {
@@ -208,7 +250,7 @@
     if (!scoutSyncLayer) scoutSyncLayer = L.featureGroup().addTo(gisMap);
     scoutSyncLayer.clearLayers();
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(scoutSyncLayer);
+      L.polygon(rec.scoutBoundary, { color: "#22d3ee", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(scoutSyncLayer);
     }
     (rec.scoutLines || []).forEach((ln) => {
       if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(scoutSyncLayer);
@@ -237,47 +279,48 @@
 
     const sec = document.createElement("section");
     sec.id = "kigerV8Sandbox";
-    sec.style.cssText = "display:none;padding:16px;margin:14px auto;max-width:1360px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.12);font-size:12px;color:#0f172a;position:relative;z-index:50;";
+    sec.style.cssText = "display:none;padding:16px;margin:14px auto;max-width:1380px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.12);font-size:12px;color:#0f172a;position:relative;z-index:50;";
     sec.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <strong style="letter-spacing:0.02em;">Saved Deal:</strong>
+          <strong>Deal:</strong>
           <select id="v8DealSelect" style="color:#0f172a;background:#fff;border-radius:7px;padding:6px 10px;font-weight:600;"></select>
           <button type="button" id="v8ToggleParcels" style="padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.65);color:#fff;font-weight:700;cursor:pointer;">Parcels: ON</button>
-          <button type="button" id="v8PullScout" style="padding:6px 10px;border-radius:7px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;cursor:pointer;">Import Section 1 Lines</button>
+          <button type="button" id="v8PullScout" style="padding:6px 10px;border-radius:7px;border:none;background:#22d3ee;color:#0f172a;font-weight:800;cursor:pointer;">Pull Section 1 Lines</button>
           <span id="v8DrawStatus" style="padding:5px 10px;border-radius:7px;background:#fef08a;color:#0f172a;font-weight:800;">Mode: Idle (0 pts)</span>
         </div>
-        <div id="v8Totals" style="font-weight:800;font-size:13px;">Rollup: $0 Dev | $0 Exit</div>
+        <div id="v8Totals" style="font-weight:800;font-size:13px;">Total Dev: $0 | Total Exit: $0 | Net: $0</div>
       </div>
       <div style="position:relative;border:1px solid #94a3b8;border-radius:12px;overflow:hidden;background:#0f172a;">
         <div id="v8-map" style="height:500px;width:100%;"></div>
-        <div style="position:absolute;top:10px;right:10px;z-index:900;width:228px;max-height:430px;overflow-y:auto;padding:9px;gap:5px;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
-          <div style="font-weight:800;color:#93c5fd;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:5px;">Sandbox Tools (Easement-Clipped)</div>
-          <button type="button" id="v8ToolRoad" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
-          <button type="button" id="v8ToolParcel" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
-          <button type="button" id="v8Commit" style="padding:7px 10px;border-radius:7px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Shape</button>
-          <div style="display:flex;gap:6px;">
-            <button type="button" id="v8Undo" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Undo Pt</button>
-            <button type="button" id="v8Clear" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear</button>
+        <div style="position:absolute;top:10px;right:10px;z-index:900;width:236px;max-height:430px;overflow-y:auto;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+          <div style="font-weight:800;color:#67e8f9;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:4px;">Subdivide &amp; Road Tools</div>
+          <button type="button" id="v8ToolRoad" style="padding:6px 9px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
+          <button type="button" id="v8ToolParcel" style="padding:6px 9px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Subdivide (Clips ROW)</button>
+          <button type="button" id="v8Commit" style="padding:6px 9px;border-radius:7px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;text-align:left;">3. Commit Subdivide</button>
+          <div style="display:flex;gap:5px;">
+            <button type="button" id="v8Undo" style="flex:1;padding:6px 7px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;">Undo Pt</button>
+            <button type="button" id="v8Clear" style="flex:1;padding:6px 7px;border-radius:7px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear</button>
           </div>
-          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
-          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
-          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Util $/Lot <input id="v8UtilRate" type="number" step="any" value="9200" style="width:82px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
-          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#e2e8f0;">Exit $/Lot <input id="v8ExitPrice" type="number" step="any" value="520000" style="width:96px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
-          <button type="button" id="v8Apply" style="padding:8px 10px;border-radius:7px;border:1px solid #4ade80;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Push Rollup to Deal</button>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road ROW (ft) <input id="v8RowFt" type="number" step="any" value="50" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Road $/LF <input id="v8RoadRate" type="number" step="any" value="115" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">Base Util $/Lot <input id="v8UtilRate" type="number" step="any" value="9200" style="width:76px;color:#0f172a;background:#fff;border-radius:5px;padding:3px 6px;"></label>
+          <button type="button" id="v8Apply" style="padding:7px 9px;border-radius:7px;border:1px solid #4ade80;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;">Save &amp; Sync to Deal</button>
+          <div style="font-size:10px;color:#cbd5e1;line-height:1.3;">Saves lot count &amp; avg cost into the deal record for later tabs.</div>
         </div>
       </div>
       <div id="v8Cards" style="margin-top:12px;"></div>
       <div style="overflow-x:auto;margin-top:10px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead><tr>
-            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Lot / Parcel</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Subdivide Name</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Acres</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Road Share ($)</th>
-            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Hard Cost ($)</th>
-            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Soft Cost ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Extra Work ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Total Cost ($)</th>
-            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Exit / Net Margin</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Charge / Exit ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Est. Profit ($)</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Remove</th>
           </tr></thead>
           <tbody id="v8SheetBody"></tbody>
         </table>
@@ -294,7 +337,7 @@
     `;
     document.body.insertBefore(sec, document.querySelector("footer") || null);
 
-    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); flyToDealLocation(activeDeal); });
+    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); });
     document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
       showParcels = !showParcels;
       e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
@@ -303,13 +346,12 @@
         else map.removeLayer(parcelOverlay);
       }
     });
-    ["v8RowFt", "v8RoadRate", "v8UtilRate", "v8ExitPrice"].forEach((id) => {
+    ["v8RowFt", "v8RoadRate", "v8UtilRate"].forEach((id) => {
       document.getElementById(id).addEventListener("input", () => {
         patchRec(activeDeal, {
           roadRowFt: Number(document.getElementById("v8RowFt")?.value) || 50,
           roadRate: Number(document.getElementById("v8RoadRate")?.value) || 115,
-          utilRate: Number(document.getElementById("v8UtilRate")?.value) || 9200,
-          exitPrice: Number(document.getElementById("v8ExitPrice")?.value) || 520000
+          utilRate: Number(document.getElementById("v8UtilRate")?.value) || 9200
         });
         renderAll(false);
       });
@@ -335,29 +377,18 @@
     });
   }
 
-  function captureScoutStateIntoActiveDeal(overwriteParcels) {
+  function captureScoutStateIntoActiveDeal(overwriteBoundary) {
+    hookScoutMapPersistence();
     try {
       const name = currentDealName();
       activeDeal = name;
       const rec = dealRec(name);
+      const { polygons, lines, center, zoom } = extractScoutGeometry();
       const patch = {};
-      if (typeof gisMap !== "undefined" && gisMap) {
-        const c = gisMap.getCenter();
-        patch.center = [c.lat, c.lng];
-        patch.zoom = gisMap.getZoom() || 16;
-      }
-      const { polygons, lines } = extractScoutGeometry();
-      if (polygons.length) {
-        const mainPoly = polygons[0];
-        patch.scoutBoundary = mainPoly;
-        if (overwriteParcels || !rec.parcels || !rec.parcels.length) {
-          patch.parcels = polygons.map((pts, i) => ({
-            name: `Parcel ${i + 1} (Scout)`,
-            pts,
-            acres: polyAcres(pts) || Number(document.getElementById("d-acres")?.value) || 0,
-            exitPrice: rec.exitPrice || 520000
-          }));
-        }
+      if (center) patch.center = center;
+      if (zoom) patch.zoom = zoom;
+      if (polygons.length && (overwriteBoundary || !rec.scoutBoundary || !rec.scoutBoundary.length)) {
+        patch.scoutBoundary = polygons[0];
       }
       if (lines.length) patch.scoutLines = lines;
       patchRec(name, patch);
@@ -367,7 +398,7 @@
   function updateStatusBadge() {
     const el = document.getElementById("v8DrawStatus");
     if (!el) return;
-    const label = mode === "road" ? "Drawing Road" : mode === "parcel" ? "Splicing Parcel" : "Idle";
+    const label = mode === "road" ? "Drawing Road" : mode === "parcel" ? "Splicing Subdivide" : "Idle";
     el.textContent = `Mode: ${label} (${draftPts.length} pts)`;
   }
 
@@ -393,7 +424,7 @@
   function initMap() {
     if (typeof L === "undefined") return;
     if (!map) {
-      map = L.map("v8-map", { doubleClickZoom: false }).setView([36.0726, -80.2442], 16);
+      map = L.map("v8-map", { doubleClickZoom: false }).setView([36.0726, -80.2442], 17);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri | NC OneMap" }).addTo(map);
       if (typeof L.esri !== "undefined" && typeof OVERLAY_URLS !== "undefined" && OVERLAY_URLS.parcels) {
         parcelOverlay = L.esri.featureLayer({ url: OVERLAY_URLS.parcels, maxZoom: 20, interactive: false }).addTo(map);
@@ -427,7 +458,13 @@
       const clipped = clipParcelAgainstEasements(draftPts, rec);
       const idx = rec.parcels.length + 1;
       patchRec(activeDeal, {
-        parcels: rec.parcels.concat([{ name: `Parcel ${idx}`, pts: clipped, acres: polyAcres(clipped), exitPrice: rec.exitPrice || 520000 }])
+        parcels: rec.parcels.concat([{
+          name: `Subdivide ${idx}`,
+          pts: clipped,
+          acres: polyAcres(clipped),
+          extraCost: Number(document.getElementById("v8UtilRate")?.value) || 9200,
+          exitPrice: Number(rec.exitPrice) || 520000
+        }])
       });
     }
     draftPts = [];
@@ -441,7 +478,8 @@
     draftGroup.clearLayers();
     const rec = dealRec(activeDeal);
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      L.polygon(rec.scoutBoundary, { color: "#38bdf8", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false }).addTo(layerGroup);
+      L.polygon(rec.scoutBoundary, { color: "#22d3ee", fillColor: "#22d3ee", fillOpacity: 0.08, weight: 3, dashArray: "6,4", interactive: false })
+        .bindTooltip("Section 1 Boundary", { permanent: false }).addTo(layerGroup);
     }
     (rec.scoutLines || []).forEach((ln) => {
       if (ln.length >= 2) L.polyline(ln, { color: "#60a5fa", weight: 3, interactive: false }).addTo(layerGroup);
@@ -452,7 +490,8 @@
       L.polyline(r.pts, { color: "#78350f", weight: 2, dashArray: "4,4", interactive: false }).addTo(layerGroup);
     });
     (rec.parcels || []).forEach((p) => {
-      L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5, interactive: false }).addTo(layerGroup);
+      L.polygon(p.pts, { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.18, weight: 2.5, interactive: false })
+        .bindTooltip(`${p.name} (${p.acres} ac)`).addTo(layerGroup);
     });
     if (draftPts.length >= 2) L.polyline(draftPts, { color: "#ef4444", weight: 3, dashArray: "5,5", interactive: false }).addTo(draftGroup);
     draftPts.forEach((pt, idx) => {
@@ -472,108 +511,125 @@
   function renderAll(push) {
     const rec = dealRec(activeDeal);
     const roadRate = Number(document.getElementById("v8RoadRate")?.value) || 115;
-    const utilRate = Number(document.getElementById("v8UtilRate")?.value) || 9200;
-    const defaultExit = Number(document.getElementById("v8ExitPrice")?.value) || 520000;
+    const defaultUtil = Number(document.getElementById("v8UtilRate")?.value) || 9200;
     const roadLf = (rec.roadCorridors || []).reduce((s, r) => s + (r.lf || 0), 0);
     const totalRoadCost = roadLf * roadRate;
-    const rowsData = rec.parcels || [];
-    const lotCount = rowsData.length;
-    const roadShare = lotCount ? Math.round(totalRoadCost / lotCount) : 0;
-    let sumDev = 0, sumExit = 0;
+    const parcels = rec.parcels || [];
+    const totalParcelAcres = parcels.reduce((s, p) => s + (Number(p.acres) || 0), 0);
 
+    let sumDev = 0, sumExit = 0;
     const tbody = document.getElementById("v8SheetBody");
     const cards = document.getElementById("v8Cards");
     if (!tbody || !cards) return;
 
-    tbody.innerHTML = rowsData.map((p) => {
-      const hard = roadShare + utilRate;
+    tbody.innerHTML = parcels.map((p, i) => {
+      const ac = Number(p.acres) || 0;
+      const sharePct = totalParcelAcres > 0 ? ac / totalParcelAcres : (parcels.length ? 1 / parcels.length : 0);
+      const roadShare = Math.round(totalRoadCost * sharePct);
+      const extraCost = Number(p.extraCost ?? defaultUtil) || 0;
+      const hard = roadShare + extraCost;
       const soft = Math.round(hard * 0.16);
       const total = hard + soft;
-      const exitVal = Number(p.exitPrice) || defaultExit;
-      const net = exitVal - total;
+      const exitVal = Number(p.exitPrice) || 0;
+      const profit = exitVal - total;
       sumDev += total;
       sumExit += exitVal;
       return `<tr>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;font-weight:600;">${p.name}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">${Number(p.acres || 0).toFixed(2)}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${roadShare.toLocaleString()}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${hard.toLocaleString()}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${soft.toLocaleString()}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${total.toLocaleString()}</td>
-        <td style="border-top:1px solid #e2e8f0;padding:7px 10px;">$${exitVal.toLocaleString()} (Net $${net.toLocaleString()})</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-name="${i}" type="text" value="${String(p.name || "").replace(/"/g, "&quot;")}" style="width:150px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-acres="${i}" type="number" step="any" value="${ac}" style="width:74px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">$${roadShare.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-extra="${i}" type="number" step="any" value="${extraCost}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;">$${total.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-exit="${i}" type="number" step="any" value="${exitVal}" style="width:105px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;color:${profit >= 0 ? "#15803d" : "#b91c1c"};">$${profit.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><button type="button" data-p-del="${i}" style="padding:4px 8px;border-radius:5px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;cursor:pointer;">X</button></td>
       </tr>`;
-    }).join("") || '<tr><td colspan="7" style="padding:10px;color:#64748b;">Click "Import Section 1 Lines" or splice parcels on the map above.</td></tr>';
+    }).join("") || '<tr><td colspan="8" style="padding:10px;color:#64748b;">Draw a road if needed, then use <strong>2. Splice Subdivide</strong> to name and price each custom parcel.</td></tr>';
 
-    const clipBadge = typeof turf !== "undefined" && turf.difference ? "Turf Clipping Active" : "Manual Edge Trace";
+    tbody.querySelectorAll("[data-p-name]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pName);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].name = inp.value.trim() || `Subdivide ${i + 1}`;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      drawOverlays();
+    }));
+    tbody.querySelectorAll("[data-p-acres]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pAcres);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].acres = Number(inp.value) || 0;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+    tbody.querySelectorAll("[data-p-extra]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pExtra);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].extraCost = Number(inp.value) || 0;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+    tbody.querySelectorAll("[data-p-exit]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = Number(inp.dataset.pExit);
+      const curr = dealRec(activeDeal);
+      curr.parcels[i].exitPrice = Number(inp.value) || 0;
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+    tbody.querySelectorAll("[data-p-del]").forEach((btn) => btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.pDel);
+      const curr = dealRec(activeDeal);
+      curr.parcels.splice(i, 1);
+      patchRec(activeDeal, { parcels: curr.parcels });
+      renderAll(false);
+    }));
+
+    const hasBoundary = Boolean(rec.scoutBoundary && rec.scoutBoundary.length >= 3);
     cards.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:9px 12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
-      <span>Parcels: <strong>${lotCount}</strong></span>
-      <span>Geometry: <strong>${clipBadge}</strong></span>
-      <span>Road: <strong>${roadLf.toLocaleString()} LF</strong> ($${totalRoadCost.toLocaleString()})</span>
-      <span>Net Profit Est.: <strong>$${(sumExit - sumDev).toLocaleString()}</strong></span>
+      <span>Section 1 Boundary: <strong>${hasBoundary ? rec.scoutBoundary.length + " pts loaded" : "Not captured yet"}</strong></span>
+      <span>Subdivides: <strong>${parcels.length}</strong> (${totalParcelAcres.toFixed(2)} ac)</span>
+      <span>Road Cost: <strong>$${totalRoadCost.toLocaleString()}</strong> (${roadLf.toLocaleString()} LF @ $${roadRate}/LF)</span>
+      <span>Road Split: <strong>By Acreage</strong></span>
     </div>`;
 
-    document.getElementById("v8Totals").textContent = `Rollup: $${sumDev.toLocaleString()} Dev | $${sumExit.toLocaleString()} Exit`;
+    document.getElementById("v8Totals").textContent = `Total Dev: $${sumDev.toLocaleString()} | Total Exit: $${sumExit.toLocaleString()} | Net: $${(sumExit - sumDev).toLocaleString()}`;
     renderLogs(rec.logs || []);
     drawOverlays();
 
-    if (push && lotCount > 0) {
-      const totalAcres = rowsData.reduce((s, p) => s + (Number(p.acres) || 0), 0);
+    if (push && parcels.length > 0) {
       const hardInp = document.getElementById("d-hard");
       const lotsInp = document.getElementById("d-lots");
       const acresInp = document.getElementById("d-acres");
-      if (acresInp && totalAcres > 0) { acresInp.value = totalAcres.toFixed(2); acresInp.dispatchEvent(new Event("change", { bubbles: true })); }
-      if (lotsInp) { lotsInp.value = lotCount; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
-      if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = Math.round((sumDev / lotCount) / 100) * 100; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (acresInp && totalParcelAcres > 0) { acresInp.value = totalParcelAcres.toFixed(2); acresInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (lotsInp) { lotsInp.value = parcels.length; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = Math.round((sumDev / parcels.length) / 100) * 100; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
       if (typeof updateAutoYield === "function") updateAutoYield();
       if (typeof renderDeals === "function") renderDeals();
     }
   }
 
-  
-  async function flyToDealLocation(name) {
-    if (!map || !name) return;
-    const rec = dealRec(name);
-    if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
-      map.fitBounds(rec.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
-      return;
-    }
-    if (Array.isArray(rec.center) && rec.center.length === 2 && !rec._geocoded) {
-      map.setView(rec.center, rec.zoom || 17);
-    }
-    const cleanQ = name.replace(/\([^)]*\)/g, "").trim();
-    if (!cleanQ || cleanQ.length < 4) return;
-    try {
-      const q = encodeURIComponent(cleanQ.includes("NC") ? cleanQ : cleanQ + ", North Carolina");
-      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + q);
-      const rows = await res.json();
-      if (Array.isArray(rows) && rows.length) {
-        const lat = parseFloat(rows[0].lat), lon = parseFloat(rows[0].lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) {
-          patchRec(name, { center: [lat, lon], zoom: 17, _geocoded: true });
-          map.setView([lat, lon], 17);
-        }
-      }
-    } catch (_) {}
-  }
-
   function loadDeal() {
     relaxNumericSteps();
+    hookScoutMapPersistence();
     const sel = document.getElementById("v8DealSelect");
     const deals = discoverDeals();
     if (!activeDeal || !deals.includes(activeDeal)) activeDeal = deals[0];
     sel.innerHTML = deals.map((d) => `<option value="${d.replace(/"/g, "&quot;")}"${d === activeDeal ? " selected" : ""}>${d}</option>`).join("");
     const rec = dealRec(activeDeal);
-    document.getElementById("v8RowFt").value = rec.roadRowFt || 50;
-    document.getElementById("v8RoadRate").value = rec.roadRate || 115;
-    document.getElementById("v8UtilRate").value = rec.utilRate || 9200;
-    document.getElementById("v8ExitPrice").value = rec.exitPrice || 520000;
-    initMap();
-    if (rec.scoutBoundary && rec.scoutBoundary.length >= 3 && map) {
-      map.fitBounds(rec.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
-    } else if (map && Array.isArray(rec.center)) {
-      map.setView(rec.center, rec.zoom || 17);
+    const sg = loadScoutGeo()[activeDeal];
+    if (sg && Array.isArray(sg.polygons) && sg.polygons.length && (!rec.scoutBoundary || !rec.scoutBoundary.length)) {
+      patchRec(activeDeal, { scoutBoundary: sg.polygons[0], scoutLines: sg.lines || [], center: sg.center || rec.center, zoom: sg.zoom || 17 });
     }
-    if (!rec.scoutBoundary || !rec.scoutBoundary.length) flyToDealLocation(activeDeal);
+    const fresh = dealRec(activeDeal);
+    document.getElementById("v8RowFt").value = fresh.roadRowFt || 50;
+    document.getElementById("v8RoadRate").value = fresh.roadRate || 115;
+    document.getElementById("v8UtilRate").value = fresh.utilRate || 9200;
+    initMap();
+    if (fresh.scoutBoundary && fresh.scoutBoundary.length >= 3 && map) {
+      map.fitBounds(fresh.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
+    } else if (sg && Array.isArray(sg.center) && map) {
+      map.setView(sg.center, sg.zoom || 17);
+    } else if (map && Array.isArray(fresh.center)) {
+      map.setView(fresh.center, fresh.zoom || 17);
+    }
     updateStatusBadge();
     renderAll(false);
   }
@@ -589,7 +645,7 @@
       document.body.setAttribute("data-kiger-view", "sandbox");
       ensureShell();
       captureScoutStateIntoActiveDeal(false);
-      v8 && v8.style.setProperty("display", "block", "important");
+      if (v8) v8.style.setProperty("display", "block", "important");
       loadDeal();
     } else {
       document.body.removeAttribute("data-kiger-view");
@@ -599,14 +655,20 @@
   }
 
   window.kigerPushSection1Geometry = function (pts, dealName) {
-    const target = (dealName || currentDealName() || "Active Deal").trim();
+    const target = (dealName || currentDealName() || "BINGHAM & PARKS").trim();
     const clean = normalizeLatLngs(pts);
     if (clean.length < 2) return;
-    const patch = clean.length >= 3 ? { scoutBoundary: clean } : { scoutLines: [clean] };
-    patchRec(target, patch);
+    const sg = loadScoutGeo();
+    sg[target] = Object.assign({}, sg[target], {
+      polygons: clean.length >= 3 ? [clean] : (sg[target]?.polygons || []),
+      lines: clean.length < 3 ? [clean] : (sg[target]?.lines || [])
+    });
+    saveScoutGeo(sg);
+    patchRec(target, clean.length >= 3 ? { scoutBoundary: clean } : { scoutLines: [clean] });
     activeDeal = target;
     if (document.body.getAttribute("data-kiger-view") === "sandbox") loadDeal();
   };
+
   window.kigerSyncScoutGeometry = function () {
     captureScoutStateIntoActiveDeal(true);
     if (document.body.getAttribute("data-kiger-view") === "sandbox") loadDeal();
@@ -626,6 +688,7 @@
       document.body.setAttribute("data-active-view", tab || "scout");
       if (tab === "scout" && typeof initGISMap === "function") {
         initGISMap();
+        hookScoutMapPersistence();
         setTimeout(() => { if (typeof gisMap !== "undefined" && gisMap) gisMap.invalidateSize(true); }, 150);
       }
     }
@@ -639,6 +702,7 @@
   window.addEventListener("DOMContentLoaded", () => {
     relaxNumericSteps();
     ensureShell();
+    setTimeout(hookScoutMapPersistence, 500);
     if (location.hash.includes("/sandbox")) setTimeout(() => setSandboxVisible(true), 200);
     else setSandboxVisible(false);
   });
