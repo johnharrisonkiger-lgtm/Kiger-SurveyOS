@@ -611,7 +611,12 @@
       const sharePct = totalParcelAcres > 0 ? ac / totalParcelAcres : (parcels.length ? 1 / parcels.length : 0);
       const roadShare = Math.round(totalRoadCost * sharePct);
       const extraCost = Number(p.extraCost ?? defaultUtil) || 0;
-      const landShare = Math.round(acqCostInput * (1 + acqClosingPct) * sharePct);
+      const activeCountyName = (book.activeCounty || "");
+      const countyEntry = (book.counties && book.counties[activeCountyName]) || {};
+      const countyPreDevPerAc = Number(countyEntry.preDevPerAc) || 0;
+      const landShare = acqCostInput > 0
+        ? Math.round(acqCostInput * (1 + acqClosingPct) * sharePct)
+        : Math.round(ac * countyPreDevPerAc * (1 + acqClosingPct));
       const hard = roadShare + extraCost;
       const soft = Math.round(hard * softPct);
       const preCarry = landShare + hard + soft;
