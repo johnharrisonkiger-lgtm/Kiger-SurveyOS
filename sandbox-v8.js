@@ -251,7 +251,7 @@
       </div>
       <div style="position:relative;border:1px solid #94a3b8;border-radius:12px;overflow:hidden;background:#0f172a;">
         <div id="v8-map" style="height:500px;width:100%;"></div>
-        <div style="position:absolute;top:12px;right:12px;z-index:900;width:255px;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+        <div style="position:absolute;top:10px;right:10px;z-index:900;width:228px;max-height:430px;overflow-y:auto;padding:9px;gap:5px;background:rgba(15,23,42,0.96);color:#f8fafc;border:1px solid rgba(148,163,184,0.4);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
           <div style="font-weight:800;color:#93c5fd;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:5px;">Sandbox Tools (Easement-Clipped)</div>
           <button type="button" id="v8ToolRoad" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">1. Draw Road Corridor</button>
           <button type="button" id="v8ToolParcel" style="padding:7px 10px;border-radius:7px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;text-align:left;">2. Splice Parcel (Clips ROW)</button>
@@ -294,7 +294,7 @@
     `;
     document.body.insertBefore(sec, document.querySelector("footer") || null);
 
-    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); });
+    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); flyToDealLocation(activeDeal); });
     document.getElementById("v8ToggleParcels").addEventListener("click", (e) => {
       showParcels = !showParcels;
       e.target.textContent = showParcels ? "Parcels: ON" : "Parcels: OFF";
@@ -529,6 +529,33 @@
     }
   }
 
+  
+  async function flyToDealLocation(name) {
+    if (!map || !name) return;
+    const rec = dealRec(name);
+    if (rec.scoutBoundary && rec.scoutBoundary.length >= 3) {
+      map.fitBounds(rec.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
+      return;
+    }
+    if (Array.isArray(rec.center) && rec.center.length === 2 && !rec._geocoded) {
+      map.setView(rec.center, rec.zoom || 17);
+    }
+    const cleanQ = name.replace(/\([^)]*\)/g, "").trim();
+    if (!cleanQ || cleanQ.length < 4) return;
+    try {
+      const q = encodeURIComponent(cleanQ.includes("NC") ? cleanQ : cleanQ + ", North Carolina");
+      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + q);
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length) {
+        const lat = parseFloat(rows[0].lat), lon = parseFloat(rows[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          patchRec(name, { center: [lat, lon], zoom: 17, _geocoded: true });
+          map.setView([lat, lon], 17);
+        }
+      }
+    } catch (_) {}
+  }
+
   function loadDeal() {
     relaxNumericSteps();
     const sel = document.getElementById("v8DealSelect");
@@ -542,10 +569,11 @@
     document.getElementById("v8ExitPrice").value = rec.exitPrice || 520000;
     initMap();
     if (rec.scoutBoundary && rec.scoutBoundary.length >= 3 && map) {
-      map.fitBounds(rec.scoutBoundary, { padding: [24, 24] });
+      map.fitBounds(rec.scoutBoundary, { padding: [24, 24], maxZoom: 18 });
     } else if (map && Array.isArray(rec.center)) {
-      map.setView(rec.center, rec.zoom || 16);
+      map.setView(rec.center, rec.zoom || 17);
     }
+    if (!rec.scoutBoundary || !rec.scoutBoundary.length) flyToDealLocation(activeDeal);
     updateStatusBadge();
     renderAll(false);
   }
@@ -570,6 +598,15 @@
     }
   }
 
+  window.kigerPushSection1Geometry = function (pts, dealName) {
+    const target = (dealName || currentDealName() || "Active Deal").trim();
+    const clean = normalizeLatLngs(pts);
+    if (clean.length < 2) return;
+    const patch = clean.length >= 3 ? { scoutBoundary: clean } : { scoutLines: [clean] };
+    patchRec(target, patch);
+    activeDeal = target;
+    if (document.body.getAttribute("data-kiger-view") === "sandbox") loadDeal();
+  };
   window.kigerSyncScoutGeometry = function () {
     captureScoutStateIntoActiveDeal(true);
     if (document.body.getAttribute("data-kiger-view") === "sandbox") loadDeal();
