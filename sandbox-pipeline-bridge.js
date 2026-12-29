@@ -206,3 +206,171 @@
     syncActiveNavTab();
   }, 500);
 })();
+
+// VIDEO_BUGFIXES_V2: Bugs #2, #4, #5, #6
+(function () {
+  const V8_DB_KEY = "kiger_v8_deals_db";
+
+  function slugify(s) {
+    return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  }
+
+  function readV8Db() {
+    try { return JSON.parse(localStorage.getItem(V8_DB_KEY) || "{}"); }
+    catch (_) { return {}; }
+  }
+
+  // BUG #2: Ensure local sandbox deals exist inside window.currentDeals & #global-deal
+  function ensureLocalDealsHydrated() {
+    const db = readV8Db();
+    const names = Object.keys(db).filter((n) => n && n.trim().length > 0);
+    if (!names.length) return;
+
+    if (!Array.isArray(window.currentDeals)) window.currentDeals = [];
+    const gSel = document.getElementById("global-deal");
+
+    names.forEach((name) => {
+      const rec = db[name] || {};
+      const parcels = Array.isArray(rec.parcels) ? rec.parcels : [];
+      const roads = Array.isArray(rec.roadCorridors) ? rec.roadCorridors : [];
+      const totalAcres = parcels.reduce((s, p) => s + (Number(p.acres) || 0), 0);
+      const roadLf = roads.reduce((s, r) => s + (Number(r.lf) || 0), 0);
+      const roadRate = Number(rec.roadRate) || 115;
+      const utilRate = Number(rec.utilRate) || 4500;
+      const lots = Math.max(1, parcels.length);
+      const localId = "local_" + slugify(name);
+
+      let dealObj = window.currentDeals.find((d) =>
+        (d.name || "").trim().toLowerCase() === name.trim().toLowerCase() ||
+        d.project_id === localId
+      );
+
+      const hardPerLot = Math.round((roadLf * roadRate + lots * utilRate) / lots);
+      const landBid = Number(rec.acqCost || document.getElementById("klbPurchase")?.value || 0) || 0;
+
+      if (!dealObj) {
+        dealObj = {
+          project_id: localId,
+          id: localId,
+          name: name,
+          county: rec.county || (window.KigerAssumptions?.get().activeCounty) || "Forsyth",
+          acres: Number(totalAcres.toFixed(2)) || 1,
+          lots: lots,
+          desktop_land_bid: landBid,
+          desktop_hard_cost_per_lot: hardPerLot,
+          ltc_pct: 65,
+          debt_ir_pct: 6.5,
+          hold_months: 18,
+          is_locked: false,
+          source_type: "sandbox_local"
+        };
+        window.currentDeals.push(dealObj);
+      } else if (dealObj.source_type === "sandbox_local") {
+        dealObj.acres = Number(totalAcres.toFixed(2)) || dealObj.acres;
+        dealObj.lots = lots;
+        if (landBid > 0) dealObj.desktop_land_bid = landBid;
+        if (hardPerLot > 0) dealObj.desktop_hard_cost_per_lot = hardPerLot;
+      }
+
+      if (gSel && !Array.from(gSel.options).some((o) => o.value === dealObj.project_id)) {
+        const opt = document.createElement("option");
+        opt.value = dealObj.project_id;
+        opt.textContent = dealObj.name;
+        gSel.appendChild(opt);
+      }
+    });
+
+    // If #global-deal is blank, select the active sandbox deal automatically
+    if (gSel && !gSel.value) {
+      const v8Sel = document.getElementById("v8DealSelect");
+      const targetName = (v8Sel && v8Sel.value) || names[0];
+      const match = Array.from(gSel.options).find((o) =>
+        (o.textContent || "").trim().toLowerCase() === targetName.trim().toLowerCase()
+      );
+      if (match) {
+        gSel.value = match.value;
+        gSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  }
+
+  // BUG #4: Collapse legacy duplicate 7-county table in Settings
+  function dedupeSettingsCountyTable() {
+    document.querySelectorAll("section, div").forEach((el) => {
+      if (el.id === "kigerAssumptionsSection" || el.dataset.kigerDeduped) return;
+      const h = el.querySelector("h2, h3, h4, strong");
+      if (!h) return;
+      const title = (h.textContent || "").trim().toLowerCase();
+      if (title.includes("org county baseline")) {
+        el.dataset.kigerDeduped = "1";
+        const tbl = el.querySelector("table");
+        if (tbl) tbl.style.display = "none";
+        const note = document.createElement("div");
+        note.style.cssText = "padding:10px 12px;margin-top:8px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;";
+        note.innerHTML = '<span>County baselines are managed exclusively in <strong>6. Assumptions</strong> (all 100 NC counties).</span><button type="button" style="padding:5px 10px;border-radius:6px;border:1px solid #1e3a8a;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Open 6. Assumptions</button>';
+        note.querySelector("button").addEventListener("click", () => {
+          const btn = document.querySelector('nav.topnav button[data-tab="assumptions"]');
+          if (btn) btn.click();
+        });
+        h.parentElement.appendChild(note);
+      }
+    });
+  }
+
+  // BUG #5: Guard #d-acres against oversized parent-polygon map clicks (> 250 ac)
+  function installAcresGuard() {
+    const acresEl = document.getElementById("d-acres");
+    if (!acresEl || acresEl.dataset.kigerGuard) return;
+    acresEl.dataset.kigerGuard = "1";
+    let lastValid = Number(acresEl.value) || 0;
+    acresEl.addEventListener("focus", () => { acresEl.dataset.userTyping = "1"; });
+    acresEl.addEventListener("blur", () => { delete acresEl.dataset.userTyping; lastValid = Number(acresEl.value) || lastValid; });
+    acresEl.addEventListener("change", () => {
+      const val = Number(acresEl.value) || 0;
+      if (!acresEl.dataset.userTyping && val > 250 && lastValid > 0 && lastValid < 250) {
+        console.warn("Ignored outlier parent-polygon acreage jump:", val, "keeping:", lastValid);
+        acresEl.value = lastValid;
+      } else if (val > 0 && val <= 250) {
+        lastValid = val;
+      }
+    });
+  }
+
+  // BUG #6: Keep floating dark control dock clear of RE Agent button & prevent clipping
+  function injectDockClearanceStyles() {
+    if (document.getElementById("kigerDockClearance")) return;
+    const style = document.createElement("style");
+    style.id = "kigerDockClearance";
+    style.textContent = `
+      #v8Dock, .v8-dock, [id*="v8"][style*="position: absolute"][style*="right:"] {
+        bottom: 76px !important;
+        max-height: calc(100% - 92px) !important;
+        overflow-y: auto !important;
+        z-index: 900 !important;
+      }
+      #kigerV8Sandbox .leaflet-container {
+        min-height: 460px !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // Wrap existing push function so local hydration always runs first
+  const origPush = window.kigerPushSandboxToCostsAndDesk;
+  window.kigerPushSandboxToCostsAndDesk = function (targetTab) {
+    ensureLocalDealsHydrated();
+    if (typeof origPush === "function") origPush(targetTab);
+    try { if (typeof renderCostSheet === "function") renderCostSheet(); } catch (_) {}
+    try { if (typeof renderUnderwriting === "function") renderUnderwriting(); } catch (_) {}
+    try { if (typeof renderWaterfall === "function") renderWaterfall(); } catch (_) {}
+    try { if (typeof renderEarnings === "function") renderEarnings(); } catch (_) {}
+    try { if (typeof renderReport === "function") renderReport(); } catch (_) {}
+  };
+
+  setInterval(() => {
+    injectDockClearanceStyles();
+    installAcresGuard();
+    dedupeSettingsCountyTable();
+    ensureLocalDealsHydrated();
+  }, 600);
+})();
