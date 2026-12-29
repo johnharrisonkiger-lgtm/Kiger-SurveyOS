@@ -374,3 +374,171 @@
     ensureLocalDealsHydrated();
   }, 600);
 })();
+
+// SECTION 1: Load & Adjust Already-Drawn Property Lines
+(function () {
+  const V8_DB_KEY = "kiger_v8_deals_db";
+  const S1_STORE_KEY = "kiger_site_sandbox_v2";
+
+  function readJson(k) {
+    try { return JSON.parse(localStorage.getItem(k) || "{}"); }
+    catch (_) { return {}; }
+  }
+
+  function collectSavedBoundaries() {
+    const out = {};
+    const v8 = readJson(V8_DB_KEY);
+    Object.keys(v8).forEach((name) => {
+      const rec = v8[name] || {};
+      const pts = rec.boundaryPts || rec.boundary || rec.section1Pts || (rec.parcels && rec.parcels[0] && rec.parcels[0].pts);
+      if (Array.isArray(pts) && pts.length >= 3) out[name] = pts;
+    });
+    const s1 = readJson(S1_STORE_KEY);
+    Object.keys(s1).forEach((name) => {
+      if (out[name]) return;
+      const rec = s1[name] || {};
+      const pts = rec.boundaryPts || rec.boundary || rec.drawPoints || rec.pts;
+      if (Array.isArray(pts) && pts.length >= 3) out[name] = pts;
+    });
+    return out;
+  }
+
+  function toLatLngs(pts) {
+    return pts.map((p) => {
+      if (Array.isArray(p) && p.length >= 2) return [Number(p[0]), Number(p[1])];
+      if (p && typeof p === "object") return [Number(p.lat), Number(p.lng)];
+      return null;
+    }).filter((p) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  }
+
+  function loadBoundaryIntoSection1(dealName) {
+    const map = window.gisMap;
+    if (!map || typeof L === "undefined") {
+      alert("Section 1 map is not ready yet. Open 1. Scout & Map first.");
+      return;
+    }
+    const all = collectSavedBoundaries();
+    const rawPts = all[dealName];
+    if (!rawPts) {
+      alert(`No saved boundary points found for "${dealName}".`);
+      return;
+    }
+    const latlngs = toLatLngs(rawPts);
+    if (latlngs.length < 3) {
+      alert(`Saved boundary for "${dealName}" has fewer than 3 valid points.`);
+      return;
+    }
+
+    // Unlock and hydrate Section 1 globals if present
+    try { window.boundaryLocked = false; } catch (_) {}
+    try { window.drawingMode = true; } catch (_) {}
+    if (Array.isArray(window.drawPoints)) {
+      window.drawPoints.length = 0;
+      latlngs.forEach((ll) => window.drawPoints.push(L.latLng(ll[0], ll[1])));
+    }
+    if (typeof window.redrawParcelPolygon === "function") {
+      window.redrawParcelPolygon();
+    }
+
+    // Render draggable corner vertex handles for manual adjustment
+    if (window._kigerS1EditLayer) {
+      map.removeLayer(window._kigerS1EditLayer);
+    }
+    const group = L.featureGroup().addTo(map);
+    const poly = L.polygon(latlngs, { color: "#1d4ed8", weight: 2.5, fillOpacity: 0.14 }).addTo(group);
+    const markers = [];
+
+    latlngs.forEach((ll, idx) => {
+      const m = L.marker(ll, { draggable: true, title: `Corner ${idx + 1}` }).addTo(group);
+      m.on("drag", () => {
+        const next = markers.map((mk) => {
+          const pos = mk.getLatLng();
+          return [pos.lat, pos.lng];
+        });
+        poly.setLatLngs(next);
+        if (Array.isArray(window.drawPoints)) {
+          window.drawPoints.length = 0;
+          next.forEach((n) => window.drawPoints.push(L.latLng(n[0], n[1])));
+        }
+        if (typeof window.redrawParcelPolygon === "function") window.redrawParcelPolygon();
+      });
+      markers.push(m);
+    });
+
+    window._kigerS1EditLayer = group;
+    window._kigerS1ActiveEditDeal = dealName;
+    window._kigerS1EditMarkers = markers;
+    map.fitBounds(poly.getBounds().pad(0.25));
+
+    const nameEl = document.getElementById("d-name");
+    if (nameEl) nameEl.value = dealName;
+  }
+
+  function saveEditedBoundary() {
+    const dealName = window._kigerS1ActiveEditDeal;
+    const markers = window._kigerS1EditMarkers;
+    if (!dealName || !Array.isArray(markers) || markers.length < 3) {
+      alert("Load a drawn deal first before saving adjusted corners.");
+      return;
+    }
+    const updatedPts = markers.map((mk) => {
+      const pos = mk.getLatLng();
+      return [Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6))];
+    });
+
+    // Save back to kiger_v8_deals_db
+    const v8 = readJson(V8_DB_KEY);
+    if (v8[dealName]) {
+      v8[dealName].boundaryPts = updatedPts;
+      localStorage.setItem(V8_DB_KEY, JSON.stringify(v8));
+    }
+
+    // Save back to kiger_site_sandbox_v2
+    const s1 = readJson(S1_STORE_KEY);
+    if (s1[dealName]) {
+      s1[dealName].boundaryPts = updatedPts;
+      localStorage.setItem(S1_STORE_KEY, JSON.stringify(s1));
+    }
+
+    alert(`Saved updated boundary (${updatedPts.length} corners) for "${dealName}".`);
+  }
+
+  function injectSection1BoundaryLoader() {
+    const mapEl = document.getElementById("gis-map");
+    if (!mapEl || document.getElementById("kigerS1BoundaryBar")) return;
+
+    const bar = document.createElement("div");
+    bar.id = "kigerS1BoundaryBar";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin-bottom:8px;background:#0f2342;color:#f8fafc;border:1px solid #1e3a8a;border-radius:8px;font-size:12px;";
+    bar.innerHTML = `
+      <strong style="color:#93c5fd;">Edit Drawn Deal:</strong>
+      <select id="kigerS1DealPick" style="padding:4px 8px;border-radius:6px;background:#fff;color:#0f172a;font-weight:600;min-width:180px;"></select>
+      <button type="button" id="kigerS1LoadBtn" style="padding:5px 10px;border-radius:6px;border:1px solid #60a5fa;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Load Corners</button>
+      <button type="button" id="kigerS1SaveBtn" style="padding:5px 10px;border-radius:6px;border:1px solid #4ade80;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">Save Adjusted Lines</button>
+    `;
+    mapEl.parentNode.insertBefore(bar, mapEl);
+
+    document.getElementById("kigerS1LoadBtn").addEventListener("click", () => {
+      const sel = document.getElementById("kigerS1DealPick");
+      if (sel && sel.value) loadBoundaryIntoSection1(sel.value);
+    });
+    document.getElementById("kigerS1SaveBtn").addEventListener("click", saveEditedBoundary);
+  }
+
+  function refreshSection1Options() {
+    injectSection1BoundaryLoader();
+    const sel = document.getElementById("kigerS1DealPick");
+    if (!sel) return;
+    const names = Object.keys(collectSavedBoundaries()).sort();
+    const current = sel.value;
+    const signature = names.join("|");
+    if (sel.dataset.sig === signature) return;
+    sel.dataset.sig = signature;
+    sel.innerHTML = names.length
+      ? names.map((n) => `<option value="${n}">${n}</option>`).join("")
+      : `<option value="">No saved boundaries yet</option>`;
+    if (current && names.includes(current)) sel.value = current;
+  }
+
+  setInterval(refreshSection1Options, 700);
+})();
