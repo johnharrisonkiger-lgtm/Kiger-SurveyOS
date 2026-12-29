@@ -1,30 +1,34 @@
 {
-  "version": "2026.12-v2",
+  "version": "2026.12-v3",
   "indices": {
     "civil": 1.0,
+    "fuel": 1.0,
     "utility": 1.0,
     "soft": 1.0,
     "comp": 1.0
   },
+  "road": {
+    "rowFt": 50,
+    "baseRatePerLf": 115,
+    "turnCost": 4500,
+    "tieInCutCost": 18500,
+    "culDeSacCost": 28000,
+    "fuelMobPct": 0.06
+  },
   "site": {
-    "roadRowFt": 50,
-    "roadRatePerLf": 115,
     "utilPerLot": 9200,
     "softCostPct": 0.16,
+    "acqClosingPct": 0.02,
+    "contingencyPct": 0.08,
     "defaultCompPerAc": 185000
   },
-  "debtAndExit": {
+  "capitalAndExit": {
     "ltcPct": 0.65,
-    "interestRatePct": 6.0,
-    "amortYears": 30,
+    "interestRatePct": 6.5,
+    "originationPct": 1.0,
     "holdMonths": 18,
     "exitCapRatePct": 6.75,
-    "sellingCostPct": 2.5
-  },
-  "countyOverrides": {
-    "Forsyth": { "compPerAc": 185000, "utilPerLot": 9200 },
-    "Davie": { "compPerAc": 225000, "utilPerLot": 9800 },
-    "Guilford": { "compPerAc": 190000, "utilPerLot": 9500 }
+    "sellingCostPct": 3.0
   },
   "compPresets": {
     "forsyth_dev": { "label": "Forsyth / Triad Dev", "compPerAc": 185000 },

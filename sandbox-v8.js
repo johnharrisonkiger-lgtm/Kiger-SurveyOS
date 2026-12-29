@@ -322,6 +322,7 @@
           <thead><tr>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Parcel Name</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Acres</th>
+            <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Land Share ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Road Share ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Extra Work ($)</th>
             <th style="padding:8px 10px;background:#0f172a;color:#fff;text-align:left;">Total Cost ($)</th>
@@ -406,6 +407,19 @@
         renderAll(false);
       });
     }
+    ["v8AcqCost", "v8RoadTurns", "v8RoadCuts"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", () => {
+          patchRec(activeDeal, {
+            acqCost: Number(document.getElementById("v8AcqCost")?.value) || 0,
+            roadTurns: Number(document.getElementById("v8RoadTurns")?.value) || 0,
+            roadCuts: Number(document.getElementById("v8RoadCuts")?.value) || 0
+          });
+          renderAll(false);
+        });
+      }
+    });
     document.getElementById("v8Apply").addEventListener("click", () => renderAll(true));
     document.getElementById("v8PullScout").addEventListener("click", () => { captureScoutStateIntoActiveDeal(true); loadDeal(); });
     document.getElementById("v8LogPost").addEventListener("click", () => {
@@ -561,7 +575,29 @@
     const roadRate = Number(document.getElementById("v8RoadRate")?.value) || 115;
     const defaultUtil = Number(document.getElementById("v8UtilRate")?.value) || 9200;
     const roadLf = (rec.roadCorridors || []).reduce((s, r) => s + (r.lf || 0), 0);
-    const totalRoadCost = roadLf * roadRate;
+    const book = window.KigerAssumptions ? window.KigerAssumptions.get() : {};
+    const idx = book.indices || {};
+    const rBook = book.road || {};
+    const sBook = book.site || {};
+    const cBook = book.capitalAndExit || {};
+    const civilIdx = Number(idx.civil) || 1.0;
+    const fuelIdx = Number(idx.fuel) || 1.0;
+    const softPct = Number(sBook.softCostPct ?? 0.16);
+    const acqClosingPct = Number(sBook.acqClosingPct ?? 0.02);
+    const sellPct = Number(cBook.sellingCostPct ?? 3.0) / 100;
+    const ltcPct = Number(cBook.ltcPct ?? 0.65);
+    const ratePct = Number(cBook.interestRatePct ?? 6.5) / 100;
+    const holdYrs = (Number(cBook.holdMonths ?? 18)) / 12;
+
+    const acqCostInput = Number(document.getElementById("v8AcqCost")?.value ?? rec.acqCost ?? 0) || 0;
+    const turnsInput = Number(document.getElementById("v8RoadTurns")?.value ?? rec.roadTurns ?? 0) || 0;
+    const cutsInput = Number(document.getElementById("v8RoadCuts")?.value ?? rec.roadCuts ?? 1) || 0;
+
+    const baseRoadCost = Math.round(roadLf * roadRate * civilIdx);
+    const turnsCost = Math.round(turnsInput * (Number(rBook.turnCost) || 4500) * civilIdx);
+    const cutsCost = Math.round(cutsInput * (Number(rBook.tieInCutCost) || 18500) * civilIdx);
+    const fuelMobCost = Math.round((baseRoadCost + turnsCost + cutsCost) * (Number(rBook.fuelMobPct) || 0.06) * fuelIdx);
+    const totalRoadCost = baseRoadCost + turnsCost + cutsCost + fuelMobCost;
     const parcels = rec.parcels || [];
     const totalParcelAcres = parcels.reduce((s, p) => s + (Number(p.acres) || 0), 0);
 
@@ -575,20 +611,25 @@
       const sharePct = totalParcelAcres > 0 ? ac / totalParcelAcres : (parcels.length ? 1 / parcels.length : 0);
       const roadShare = Math.round(totalRoadCost * sharePct);
       const extraCost = Number(p.extraCost ?? defaultUtil) || 0;
+      const landShare = Math.round(acqCostInput * (1 + acqClosingPct) * sharePct);
       const hard = roadShare + extraCost;
-      const soft = Math.round(hard * 0.16);
-      const total = hard + soft;
+      const soft = Math.round(hard * softPct);
+      const preCarry = landShare + hard + soft;
+      const carryCost = Math.round(preCarry * ltcPct * ratePct * holdYrs * 0.5);
+      const total = preCarry + carryCost;
       const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
       const adjMult = Number(p.adjMult) || 1.0;
       const impliedExit = Math.round(ac * compPerAc * adjMult);
       const exitVal = p.exitLocked ? (Number(p.exitPrice) || impliedExit) : impliedExit;
-      const profit = exitVal - total;
+      const sellCost = Math.round(exitVal * sellPct);
+      const profit = exitVal - sellCost - total;
       sumDev += total;
       sumExit += exitVal;
       return `<tr>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-name="${i}" type="text" value="${String(p.name || "").replace(/"/g, "&quot;")}" style="width:155px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-acres="${i}" type="number" step="any" value="${ac}" style="width:74px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
-        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">$${roadShare.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:600;color:#854d0e;">${landShare.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">${roadShare.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-extra="${i}" type="number" step="any" value="${extraCost}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;">$${total.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">
@@ -684,7 +725,7 @@
     cards.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:9px 12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
       <span>Section 1 Boundary: <strong>${hasBoundary ? rec.scoutBoundary.length + " pts loaded" : "Not captured yet"}</strong></span>
       <span>Parcels: <strong>${parcels.length}</strong> (${totalParcelAcres.toFixed(2)} ac)</span>
-      <span>Road Cost: <strong>$${totalRoadCost.toLocaleString()}</strong> (${roadLf.toLocaleString()} LF @ $${roadRate}/LF)</span>
+      <span>Road Total: <strong>${totalRoadCost.toLocaleString()}</strong> <span style="font-size:10.5px;color:#475569;">(Base ${baseRoadCost.toLocaleString()} + Turns ${turnsCost.toLocaleString()} + Cuts ${cutsCost.toLocaleString()} + Fuel/Mob ${fuelMobCost.toLocaleString()})</span></span>
       <span>Road Split: <strong>By Acreage</strong></span>
       <button type="button" id="v8ClearRoads" style="padding:3px 8px;border-radius:6px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:700;cursor:pointer;">Clear Roads</button>
     </div>`;
@@ -728,6 +769,12 @@
     document.getElementById("v8RowFt").value = fresh.roadRowFt || 50;
     document.getElementById("v8RoadRate").value = fresh.roadRate || 115;
     document.getElementById("v8UtilRate").value = fresh.utilRate || 9200;
+    const acqEl = document.getElementById("v8AcqCost");
+    const turnsEl = document.getElementById("v8RoadTurns");
+    const cutsEl = document.getElementById("v8RoadCuts");
+    if (acqEl) acqEl.value = fresh.acqCost || 0;
+    if (turnsEl) turnsEl.value = fresh.roadTurns ?? 0;
+    if (cutsEl) cutsEl.value = fresh.roadCuts ?? 1;
     const compEl = document.getElementById("v8CompPerAc");
     if (compEl) compEl.value = fresh.compPerAc || 185000;
     initMap();
