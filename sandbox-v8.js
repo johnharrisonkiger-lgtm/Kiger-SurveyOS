@@ -148,7 +148,26 @@
     `;
     document.body.insertBefore(sec, document.querySelector("footer") || null);
 
-    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; loadDeal(); });
+    document.getElementById("v8DealSelect").addEventListener("change", (e) => { activeDeal = e.target.value; try {
+    if (typeof gisMap !== "undefined" && gisMap && typeof drawPoints !== "undefined" && Array.isArray(drawPoints) && drawPoints.length >= 3) {
+      const c = gisMap.getCenter();
+      const selName = (document.getElementById("d-name")?.value || "").trim() || activeDeal;
+      if (selName) activeDeal = selName;
+      const rec = dealRec(activeDeal);
+      const polyPts = drawPoints.map((p) => [p.lat, p.lng]);
+      const acres = polyAcres(polyPts);
+      if (!rec.parcels || !rec.parcels.length) {
+        patchRec(activeDeal, {
+          center: [c.lat, c.lng],
+          scoutBoundary: polyPts,
+          parcels: [{ name: "Parcel 1 (From Scout)", pts: polyPts, acres: acres || Number(document.getElementById("d-acres")?.value) || 0, buildings: [], exitPrice: 0 }]
+        });
+      } else {
+        patchRec(activeDeal, { center: [c.lat, c.lng], scoutBoundary: polyPts });
+      }
+    }
+  } catch (_) {}
+  loadDeal(); });
     ["v8RowFt", "v8RoadRate"].forEach((id) => document.getElementById(id).addEventListener("input", () => renderAll(false)));
     document.getElementById("v8ToolRoad").addEventListener("click", () => setMode("road"));
     document.getElementById("v8ToolParcel").addEventListener("click", () => setMode("parcel"));
@@ -176,6 +195,9 @@
       renderLogs(logs);
     });
     document.querySelectorAll(".v8-chip").forEach((chip) => {
+    if (chip.parentElement) chip.parentElement.style.display = "none";
+  });
+  if (false) document.querySelectorAll(".v8-chip").forEach((chip) => {
       chip.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", chip.dataset.type));
     });
   }
@@ -247,45 +269,45 @@
     const cards = document.getElementById("v8Cards");
     if (!tbody || !cards) return;
 
-    tbody.innerHTML = (rec.parcels || []).map((p) => {
-      const bHard = (p.buildings || []).reduce((s, b) => s + b.hard, 0);
-      const bSoft = (p.buildings || []).reduce((s, b) => s + b.soft, 0);
-      const bExit = (p.buildings || []).reduce((s, b) => s + b.exit, 0);
-      const hard = roadShare + bHard;
-      const soft = Math.round(hard * 0.16) + bSoft;
-      const total = hard + soft;
-      sumDev += total; sumExit += bExit;
-      return `<tr><td style="border:1px solid #cbd5e1;padding:6px 8px;">${p.name}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">${p.acres}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">$${roadShare.toLocaleString()}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">$${hard.toLocaleString()}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">$${soft.toLocaleString()}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">$${total.toLocaleString()}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;">$${bExit.toLocaleString()}</td></tr>`;
-    }).join("") || '<tr><td colspan="7" style="border:1px solid #cbd5e1;padding:6px 8px;">Draw a road corridor and splice parcels on the map above.</td></tr>';
+    const lotCount = Math.max(1, (rec.parcels || []).length);
+    const totalRoadCost = roadLf * roadRate;
+    const lotSizeAc = Number(document.getElementById("d-min-lot")?.value) || 1.0;
+    const estLots = Math.max(lotCount, Math.round(totalAcres / Math.max(0.25, lotSizeAc)) || lotCount);
+    const utilPerLot = Number(document.getElementById("d-util")?.value) || 9200;
+    const defaultExit = Number(document.getElementById("v8ExitPrice")?.value) || 520000;
 
-    cards.innerHTML = (rec.parcels || []).map((p, i) => {
-      const placed = (p.buildings || []).map((b, bi) => `<div style="margin-top:6px;padding:5px 8px;border-radius:6px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;font-size:11px;"><span>${b.label}</span><button type="button" data-rm="${i}:${bi}">x</button></div>`).join("");
-      return `<div class="v8-card" data-drop="${i}" style="border:2px dashed #94a3b8;border-radius:8px;padding:10px;background:#f8fafc;min-height:140px;"><strong>${p.name}</strong> · ${p.acres} ac${placed}</div>`;
+    tbody.innerHTML = Array.from({ length: estLots }, (_, idx) => {
+      const p = (rec.parcels || [])[idx] || { name: "Lot " + (idx + 1), acres: Number((totalAcres / estLots).toFixed(2)) || 0, exitPrice: defaultExit };
+      const rShare = Math.round(totalRoadCost / estLots);
+      const hard = rShare + utilPerLot;
+      const soft = Math.round(hard * 0.16);
+      const total = hard + soft;
+      const exitVal = Number(p.exitPrice) || defaultExit;
+      const profit = exitVal - total;
+      sumDev += total;
+      sumExit += exitVal;
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">${p.name || "Lot " + (idx + 1)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">${Number(p.acres || 0).toFixed(2)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${rShare.toLocaleString()}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${hard.toLocaleString()}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${soft.toLocaleString()}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${total.toLocaleString()}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;">$${exitVal.toLocaleString()} (Net $${profit.toLocaleString()})</td>
+      </tr>`;
     }).join("");
 
-    cards.querySelectorAll(".v8-card").forEach((card) => {
-      card.addEventListener("dragover", (e) => { e.preventDefault(); card.style.borderColor = "#2563eb"; });
-      card.addEventListener("dragleave", () => { card.style.borderColor = "#94a3b8"; });
-      card.addEventListener("drop", (e) => {
-        e.preventDefault(); card.style.borderColor = "#94a3b8";
-        const spec = CATALOG.find((c) => c.type === e.dataTransfer.getData("text/plain"));
-        if (!spec) return;
-        const pi = Number(card.dataset.drop);
-        const curr = dealRec(activeDeal);
-        curr.parcels[pi].buildings = curr.parcels[pi].buildings.concat([spec]);
-        patchRec(activeDeal, { parcels: curr.parcels });
-        renderAll(false);
-      });
-    });
-
-    cards.querySelectorAll("[data-rm]").forEach((btn) => btn.addEventListener("click", () => {
-      const [pi, bi] = btn.dataset.rm.split(":").map(Number);
-      const curr = dealRec(activeDeal);
-      curr.parcels[pi].buildings.splice(bi, 1);
-      patchRec(activeDeal, { parcels: curr.parcels });
-      renderAll(false);
-    }));
-
+    cards.innerHTML = `<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+      <strong>GC Handoff Specs:</strong>
+      <label>Est. Sale / Exit per Lot ($) <input id="v8ExitPrice" type="number" step="any" value="${defaultExit}" style="width:120px;"></label>
+      <span>Road Cost: <strong>$${totalRoadCost.toLocaleString()}</strong> (${roadLf.toLocaleString()} LF @ $${roadRate}/LF)</span>
+      <span>Yield: <strong>${estLots} lots</strong></span>
+    </div>`;
+    const exitInp = document.getElementById("v8ExitPrice");
+    if (exitInp && !exitInp.dataset.wired) {
+      exitInp.dataset.wired = "1";
+      exitInp.addEventListener("change", () => renderAll(false));
+    }
     document.getElementById("v8Totals").textContent = `Rollup: $${sumDev.toLocaleString()} Dev | $${sumExit.toLocaleString()} Exit`;
     renderLogs(rec.logs || []);
     drawOverlays();
@@ -311,6 +333,9 @@
     renderAll(false);
   }
 
+  document.querySelectorAll('input[type="number"]').forEach((inp) => {
+    if (!/lot/i.test(inp.id || "")) inp.setAttribute("step", "any");
+  });
   function openSandbox() {
     document.querySelectorAll("#kigerSandboxView, #kigerUnifiedSandbox, #kigerJpoSandbox, #kigerVoxelCard, #kigerArchCard, #kigerDueDiligenceCard, #kigerEngineerSandboxCard, #kigerParcelRollupCard").forEach((el) => {
       el.style.display = "none";

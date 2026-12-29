@@ -331,10 +331,10 @@
                   <option value="east">East Entry (E-W)</option>
                 </select>
               </label>
-              <label>Road ROW (ft) <input id="sb-road-w" type="number" value="50" oninput="autoEngineerSubdivision()" /></label>
-              <label>Min Lot Width (ft) <input id="sb-lot-w" type="number" value="120" oninput="autoEngineerSubdivision()" /></label>
-              <label>Road $/LF <input id="sb-road-rate" type="number" value="115" oninput="autoEngineerSubdivision()" /></label>
-              <label>Utility $/Lot <input id="sb-util-lot" type="number" value="9200" oninput="autoEngineerSubdivision()" /></label>
+              <label>Road ROW (ft) <input id="sb-road-w" type="number" value="50" oninput="autoEngineerSubdivision()" / step="any"></label>
+              <label>Min Lot Width (ft) <input id="sb-lot-w" type="number" value="120" oninput="autoEngineerSubdivision()" / step="any"></label>
+              <label>Road $/LF <input id="sb-road-rate" type="number" value="115" oninput="autoEngineerSubdivision()" / step="any"></label>
+              <label>Utility $/Lot <input id="sb-util-lot" type="number" value="9200" oninput="autoEngineerSubdivision()" / step="any"></label>
             </div>
             <div id="draw-status" class="status" style="margin-top:6px;">Draw 3+ corners on the map, pick Road Entry, then run Auto-Subdivide.</div>
             <div id="gis-map"></div>
@@ -353,17 +353,17 @@
                 <label style="grid-column: span 2;">Address / Name <input id="d-name" required placeholder="Click map or enter address" /></label>
                 <label>Territory <select id="d-territory" onchange="populateCountySelect()"></select></label>
                 <label>County <select id="d-county" required></select></label>
-                <label>Year <input id="d-year" type="number" value="2026" required /></label>
+                <label>Year <input id="d-year" type="number" value="2026" required / step="any"></label>
                 <label>Est. Close (Optional) <input id="d-close-date" type="date" /></label>
-                <label>Gross Acres <input id="d-acres" type="number" step="0.01" value="" required /></label>
-                <label>ROW / Open % <input id="d-row-pct" type="number" step="1" value="20" required /></label>
-                <label>Min Lot (ac) <input id="d-min-lot" type="number" step="0.05" value="1.0" required /></label>
+                <label>Gross Acres <input id="d-acres" step="any" type="number" step="0.01" value="" required /></label>
+                <label>ROW / Open % <input id="d-row-pct" type="number" step="any" value="20" required /></label>
+                <label>Min Lot (ac) <input id="d-min-lot" type="number" step="any" value="1.0" required /></label>
                 <label>Lots <input id="d-lots" type="number" min="1" value="" required /></label>
-                <label>Land Bid ($) <input id="d-land" type="number" step="100" value="" required /></label>
-                <label>Hard / Lot ($) <input id="d-hard" type="number" value="" required /></label>
-                <label>LTC % <input id="d-ltc" type="number" step="0.1" value="" required /></label>
-                <label>Debt IR % <input id="d-ir" type="number" step="0.01" value="" required /></label>
-                <label>Hold Months <input id="d-hold" type="number" value="" required /></label>
+                <label>Land Bid ($) <input id="d-land" type="number" step="any" value="" required /></label>
+                <label>Hard / Lot ($) <input id="d-hard" type="number" value="" required / step="any"></label>
+                <label>LTC % <input id="d-ltc" type="number" step="any" value="" required /></label>
+                <label>Debt IR % <input id="d-ir" type="number" step="any" value="" required /></label>
+                <label>Hold Months <input id="d-hold" type="number" value="" required / step="any"></label>
               </div>
               <div class="yield-box">
                 <div>Net: <strong id="calc-net-acres">5.12 ac</strong></div>
@@ -410,12 +410,12 @@
             <span id="comp-source-badge" class="badge amber">Baseline Comp</span>
           </div>
           <div class="form-grid">
-            <label>Vacant Land Comp ($/ac) <input id="uw-vacant-ac" type="number" step="500" placeholder="County default" oninput="saveAndRenderComps()" /></label>
-            <label>Base Lot Exit ($/lot) <input id="uw-lot-comp" type="number" step="1000" placeholder="County default" oninput="saveAndRenderComps()" /></label>
-            <label>Selling Friction (%) <input id="uw-friction" type="number" step="0.5" value="7" oninput="saveAndRenderComps()" /></label>
-            <label>Debt IR (%) — Live! <input id="uw-debt-ir" type="number" step="0.1" value="7.5" oninput="saveLiveFinance()" /></label>
-            <label>LTC (%) — Live! <input id="uw-ltc" type="number" step="1" value="65" oninput="saveLiveFinance()" /></label>
-            <label>Hold Months — Live! <input id="uw-hold" type="number" min="1" value="12" oninput="saveLiveFinance()" /></label>
+            <label>Vacant Land Comp ($/ac) <input id="uw-vacant-ac" type="number" step="any" placeholder="County default" oninput="saveAndRenderComps()" /></label>
+            <label>Base Lot Exit ($/lot) <input id="uw-lot-comp" type="number" step="any" placeholder="County default" oninput="saveAndRenderComps()" /></label>
+            <label>Selling Friction (%) <input id="uw-friction" type="number" step="any" value="7" oninput="saveAndRenderComps()" /></label>
+            <label>Debt IR (%) — Live! <input id="uw-debt-ir" type="number" step="any" value="7.5" oninput="saveLiveFinance()" /></label>
+            <label>LTC (%) — Live! <input id="uw-ltc" type="number" step="any" value="65" oninput="saveLiveFinance()" /></label>
+            <label>Hold Months — Live! <input id="uw-hold" type="number" min="1" value="12" oninput="saveLiveFinance()" / step="any"></label>
             <label>Est. Close Date <input id="uw-close-date" type="date" onchange="saveCloseDate()" /></label>
           </div>
 
@@ -425,10 +425,10 @@
               <span id="tier-lot-summary" style="font-size:11.5px;color:var(--muted);"></span>
             </div>
             <div class="form-grid">
-              <label>Premium Lots (#) <input id="tier-prem-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" /></label>
-              <label>Premium Price (%) <input id="tier-prem-pct" type="number" value="115" oninput="saveAndRenderComps()" /></label>
-              <label>Constrained Lots (#) <input id="tier-cons-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" /></label>
-              <label>Constrained Price (%) <input id="tier-cons-pct" type="number" value="85" oninput="saveAndRenderComps()" /></label>
+              <label>Premium Lots (#) <input id="tier-prem-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" / step="any"></label>
+              <label>Premium Price (%) <input id="tier-prem-pct" type="number" value="115" oninput="saveAndRenderComps()" / step="any"></label>
+              <label>Constrained Lots (#) <input id="tier-cons-n" type="number" min="0" value="1" oninput="saveAndRenderComps()" / step="any"></label>
+              <label>Constrained Price (%) <input id="tier-cons-pct" type="number" value="85" oninput="saveAndRenderComps()" / step="any"></label>
             </div>
           </div>
 
@@ -497,27 +497,27 @@
             <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Soft &amp; Pre-Development</h3>
               <table><thead><tr><th>Line Item</th><th class="num">Amount ($)</th></tr></thead><tbody>
-                <tr><td>Title, Closing &amp; Recording</td><td class="num"><input id="a-closing" type="number" step="250" value="6500" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Boundary &amp; Topo Survey</td><td class="num"><input id="a-survey" type="number" step="250" value="8500" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Soil Scientist / Perc</td><td class="num"><input id="a-soil" type="number" step="250" value="4500" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Civil Engineering / Platting</td><td class="num"><input id="a-eng" type="number" step="250" value="12000" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Legal, Zoning &amp; Permits</td><td class="num"><input id="a-permit" type="number" step="250" value="4000" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Title, Closing &amp; Recording</td><td class="num"><input id="a-closing" type="number" step="any" value="6500" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Boundary &amp; Topo Survey</td><td class="num"><input id="a-survey" type="number" step="any" value="8500" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Soil Scientist / Perc</td><td class="num"><input id="a-soil" type="number" step="any" value="4500" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Civil Engineering / Platting</td><td class="num"><input id="a-eng" type="number" step="any" value="12000" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Legal, Zoning &amp; Permits</td><td class="num"><input id="a-permit" type="number" step="any" value="4000" oninput="renderCostSheet()" /></td></tr>
               </tbody></table>
             </div>
             <div class="card-soft">
               <h3 style="margin:0 0 8px;font-size:14px;color:var(--navy);">Hard Costs (Site &amp; Utilities)</h3>
               <table><thead><tr><th>Line Item</th><th class="num">Amount ($)</th></tr></thead><tbody>
-                <tr><td>Land Acquisition Bid</td><td class="num"><input id="a-land" type="number" step="1000" value="140000" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Clearing &amp; Grubbing</td><td class="num"><input id="a-clear" type="number" step="500" value="28800" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Grading &amp; Erosion</td><td class="num"><input id="a-grade" type="number" step="500" value="34000" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Road Base &amp; Paving</td><td class="num"><input id="a-road" type="number" step="500" value="48300" oninput="renderCostSheet()" /></td></tr>
-                <tr><td>Culverts, Storm &amp; Utilities</td><td class="num"><input id="a-util" type="number" step="500" value="46000" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Land Acquisition Bid</td><td class="num"><input id="a-land" type="number" step="any" value="140000" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Clearing &amp; Grubbing</td><td class="num"><input id="a-clear" type="number" step="any" value="28800" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Grading &amp; Erosion</td><td class="num"><input id="a-grade" type="number" step="any" value="34000" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Road Base &amp; Paving</td><td class="num"><input id="a-road" type="number" step="any" value="48300" oninput="renderCostSheet()" /></td></tr>
+                <tr><td>Culverts, Storm &amp; Utilities</td><td class="num"><input id="a-util" type="number" step="any" value="46000" oninput="renderCostSheet()" /></td></tr>
               </tbody></table>
             </div>
           </div>
           <div class="form-grid" style="margin-top:12px;">
-            <label>Hard Contingency (%) <input id="a-cont-pct" type="number" step="1" value="15" oninput="renderCostSheet()" /></label>
-            <label>Property Tax / Yr ($) <input id="a-tax" type="number" step="250" value="3200" oninput="renderCostSheet()" /></label>
+            <label>Hard Contingency (%) <input id="a-cont-pct" type="number" step="any" value="15" oninput="renderCostSheet()" /></label>
+            <label>Property Tax / Yr ($) <input id="a-tax" type="number" step="any" value="3200" oninput="renderCostSheet()" /></label>
           </div>
           <div class="actions"><button type="button" onclick="saveCostSheet()">Save Cost Sheet</button><span id="a-status" class="status"></span></div>
         </div>
@@ -529,7 +529,7 @@
               <div class="form-grid">
                 <label>Vendor <input id="est-vendor" required placeholder="Triad Grading LLC" /></label>
                 <label>Category <select id="est-cat"><option value="hard_cost">Hard Cost</option><option value="closing_soft">Soft Cost</option><option value="land">Land</option><option value="debt_carry">Carry</option></select></label>
-                <label>Quote ($) <input id="est-amount" type="number" step="100" required /></label>
+                <label>Quote ($) <input id="est-amount" type="number" step="any" required /></label>
                 <label>File <input id="est-file" type="file" accept=".pdf,.csv,.xlsx,.png,.jpg,.jpeg" /></label>
               </div>
               <div class="actions"><button type="submit" class="small">Attach Estimate</button><span id="est-status" class="status"></span></div>
@@ -541,7 +541,7 @@
             <form id="note-form" style="margin-bottom:10px;">
               <div class="form-grid">
                 <label>Type <select id="n-type"><option value="site_note">Site Note</option><option value="sub_bid">Sub Bid ($)</option><option value="perc_soil">Perc / Soil</option><option value="issue">Flag</option></select></label>
-                <label>Bid ($) <input id="n-bid" type="number" step="1" /></label>
+                <label>Bid ($) <input id="n-bid" type="number" step="any" /></label>
                 <label style="grid-column: span 2;">Note <input id="n-text" required placeholder="Field bid, soil note, or gate override..." /></label>
               </div>
               <div class="actions"><button type="submit" class="small">Post Note</button><span id="note-status" class="status"></span></div>
@@ -559,10 +559,10 @@
             <button type="button" class="small" onclick="saveWaterfall()">Lock Split</button>
           </div>
           <div class="form-grid">
-            <label>LP Equity Share (%) <input id="wf-lp-eq" type="number" min="0" max="100" value="80" oninput="renderWaterfall()" /></label>
-            <label>GP Equity Share (%) <input id="wf-gp-eq" type="number" min="0" max="100" value="20" oninput="renderWaterfall()" /></label>
-            <label>LP Pref Return (%) <input id="wf-pref" type="number" step="0.5" value="8" oninput="renderWaterfall()" /></label>
-            <label>GP Promote Above Pref (%) <input id="wf-promote" type="number" min="0" max="100" value="30" oninput="renderWaterfall()" /></label>
+            <label>LP Equity Share (%) <input id="wf-lp-eq" type="number" min="0" max="100" value="80" oninput="renderWaterfall()" / step="any"></label>
+            <label>GP Equity Share (%) <input id="wf-gp-eq" type="number" min="0" max="100" value="20" oninput="renderWaterfall()" / step="any"></label>
+            <label>LP Pref Return (%) <input id="wf-pref" type="number" step="any" value="8" oninput="renderWaterfall()" /></label>
+            <label>GP Promote Above Pref (%) <input id="wf-promote" type="number" min="0" max="100" value="30" oninput="renderWaterfall()" / step="any"></label>
           </div>
           <div class="kpi-grid">
             <div class="kpi"><span>Total Equity Required</span><strong id="wf-tot-eq">$0</strong></div>
@@ -587,7 +587,7 @@
             <div class="form-grid">
               <label>Bucket <select id="fs-bucket"><option value="bank_ltc">Bank / LTC</option><option value="lp">LP Equity</option><option value="gp">GP Equity</option><option value="seller_carry">Seller Carry</option></select></label>
               <label>Status <select id="fs-status"><option value="owed" selected>Owed</option><option value="paid">Paid</option></select></label>
-              <label>Amount ($) <input id="fs-amount" type="number" step="100" required /></label>
+              <label>Amount ($) <input id="fs-amount" type="number" step="any" required /></label>
               <label>Memo <input id="fs-memo" placeholder="Deposit or draw #1" /></label>
             </div>
             <div class="actions"><button type="submit" class="small">Log Draw</button><span id="fs-msg" class="status"></span></div>
@@ -635,10 +635,10 @@
                 <label style="grid-column: span 2;">Company Name <input id="cp-name" value="The Kiger Organization" /></label>
                 <label>License # <input id="cp-license" value="NC #355236" /></label>
                 <label>Region <input id="cp-region" value="Piedmont Triad, NC" /></label>
-                <label>Min Acres <input id="cp-min-ac" type="number" step="0.5" value="2" /></label>
-                <label>Max Acres <input id="cp-max-ac" type="number" step="0.5" value="35" /></label>
-                <label>Target Margin (%) <input id="cp-margin" type="number" step="0.5" value="18" /></label>
-                <label>Min DSCR <input id="cp-dscr" type="number" step="0.05" value="1.25" /></label>
+                <label>Min Acres <input id="cp-min-ac" type="number" step="any" value="2" /></label>
+                <label>Max Acres <input id="cp-max-ac" type="number" step="any" value="35" /></label>
+                <label>Target Margin (%) <input id="cp-margin" type="number" step="any" value="18" /></label>
+                <label>Min DSCR <input id="cp-dscr" type="number" step="any" value="1.25" /></label>
               </div>
               <div class="actions"><button type="submit">Save Company Profile</button><span id="cp-status" class="status"></span></div>
             </form>
@@ -1068,7 +1068,7 @@
     function deleteDraw(pid, i) { fundingDrawsByProject[pid].splice(i, 1); saveObj("draws", fundingDrawsByProject); renderFundingStack(); renderEarnings(); }
     function renderEarnings() { let projRev = 0, projProf = 0, actPaid = 0, unsched = 0; const qMap = {}, yMap = {}; currentDeals.forEach((d) => { if (!isIncludedInRollup(d)) return; const u = computeUw(d), draws = fundingDrawsByProject[d.project_id] || [], paid = draws.filter((x) => x.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0); projRev += u.netRev; projProf += u.profit; actPaid += paid; const dt = closeDatesByProject[d.project_id], qKey = dt ? `${dt.slice(0, 4)} Q${Math.ceil((Number(dt.slice(5, 7)) || 1) / 3)}` : "In Progress", yKey = dt ? dt.slice(0, 4) : "In Progress"; if (!dt) unsched++; if (!qMap[qKey]) qMap[qKey] = { deals: 0, prof: 0, paid: 0 }; qMap[qKey].deals++; qMap[qKey].prof += u.profit; qMap[qKey].paid += paid; if (!yMap[yKey]) yMap[yKey] = { deals: 0, prof: 0, paid: 0 }; yMap[yKey].deals++; yMap[yKey].prof += u.profit; yMap[yKey].paid += paid; }); document.getElementById("e-proj-rev").textContent = fmt(projRev); document.getElementById("e-proj-prof").textContent = fmt(projProf); document.getElementById("e-act-paid").textContent = fmt(actPaid); document.getElementById("e-unsched").textContent = `${unsched} deal${unsched === 1 ? "" : "s"}`; document.getElementById("earn-q-body").innerHTML = Object.entries(qMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join(""); document.getElementById("earn-y-body").innerHTML = Object.entries(yMap).sort().map(([k, v]) => `<tr><td><strong>${k}</strong></td><td class="num">${v.deals}</td><td class="num">${fmt(v.prof)}</td><td class="num">${fmt(v.paid)}</td></tr>`).join(""); }
 
-    function renderCountyBaselines() { document.getElementById("county-comp-body").innerHTML = Object.entries(countyBaselines).map(([c, v]) => `<tr><td><strong>${c}</strong></td><td class="num"><input data-cb-ac="${c}" type="number" step="500" value="${v.vacantAc}" /></td><td class="num"><input data-cb-lot="${c}" type="number" step="1000" value="${v.lotComp}" /></td></tr>`).join(""); }
+    function renderCountyBaselines() { document.getElementById("county-comp-body").innerHTML = Object.entries(countyBaselines).map(([c, v]) => `<tr><td><strong>${c}</strong></td><td class="num"><input data-cb-ac="${c}" type="number" step="any" value="${v.vacantAc}" /></td><td class="num"><input data-cb-lot="${c}" type="number" step="any" value="${v.lotComp}" /></td></tr>`).join(""); }
     function saveCountyBaselines() { document.querySelectorAll("[data-cb-ac]").forEach((el) => { const c = el.dataset.cbAc; countyBaselines[c] = { ...(countyBaselines[c] || {}), vacantAc: Number(el.value) || 0 }; }); document.querySelectorAll("[data-cb-lot]").forEach((el) => { const c = el.dataset.cbLot; countyBaselines[c] = { ...(countyBaselines[c] || {}), lotComp: Number(el.value) || 0 }; }); saveObj("county_baselines", countyBaselines); renderUnderwriting(); renderEarnings(); document.getElementById("cb-status").textContent = "Saved!"; }
     function toggleRollup(pid, checked) { rollupIncludeByProject[pid] = checked; saveObj("rollup_inc", rollupIncludeByProject); renderEarnings(); }
     function applyCompanyBranding() { document.getElementById("brand-company").textContent = companyProfile.name || "The Kiger Organization"; document.getElementById("cp-name").value = companyProfile.name || ""; document.getElementById("cp-license").value = companyProfile.license || ""; document.getElementById("cp-region").value = companyProfile.region || ""; document.getElementById("cp-min-ac").value = companyProfile.minAc ?? 2; document.getElementById("cp-max-ac").value = companyProfile.maxAc ?? 35; document.getElementById("cp-margin").value = companyProfile.targetMargin ?? 18; document.getElementById("cp-dscr").value = companyProfile.minDscr ?? 1.25; }
