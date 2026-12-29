@@ -274,7 +274,7 @@
 
     const sec = document.createElement("section");
     sec.id = "kigerV8Sandbox";
-    sec.style.cssText = "display:none;padding:16px;margin:14px auto;max-width:1380px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.12);font-size:12px;color:#0f172a;position:relative;z-index:50;";
+    sec.style.cssText = "display:none;padding:16px;margin:14px auto 84px auto;max-width:1380px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.12);font-size:12px;color:#0f172a;position:relative;z-index:50;";
     sec.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -580,7 +580,7 @@
       const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000;
       const adjMult = Number(p.adjMult) || 1.0;
       const impliedExit = Math.round(ac * compPerAc * adjMult);
-      const exitVal = p.exitLocked ? (Number(p.exitPrice) || impliedExit) : (Number(p.exitPrice) || impliedExit);
+      const exitVal = p.exitLocked ? (Number(p.exitPrice) || impliedExit) : impliedExit;
       const profit = exitVal - total;
       sumDev += total;
       sumExit += exitVal;
@@ -797,6 +797,19 @@
     else setSandboxVisible(true);
   });
 
+  window.addEventListener("kiger:assumptions-updated", () => {
+    if (!window.KigerAssumptions) return;
+    const eff = window.KigerAssumptions.effective();
+    const rowEl = document.getElementById("v8RowFt");
+    const rateEl = document.getElementById("v8RoadRate");
+    const utilEl = document.getElementById("v8UtilRate");
+    const compEl = document.getElementById("v8CompPerAc");
+    if (rowEl) rowEl.value = eff.roadRowFt;
+    if (rateEl) rateEl.value = eff.roadRatePerLf;
+    if (utilEl) utilEl.value = eff.utilPerLot;
+    if (compEl) compEl.value = eff.compPerAc;
+    if (document.getElementById("kigerV8Sandbox")) renderAll(false);
+  });
   window.addEventListener("DOMContentLoaded", () => {
     relaxNumericSteps();
     ensureShell();
