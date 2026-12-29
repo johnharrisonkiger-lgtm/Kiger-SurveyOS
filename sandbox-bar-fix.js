@@ -18,25 +18,25 @@
 
     const bar = document.createElement("div");
     bar.id = "kigerLiveDealBar";
-    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;margin-top:12px;background:#0f172a;color:#f8fafc;border-radius:10px;border:1px solid #334155;font-size:11.5px;";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;margin-top:10px;background:#f8fafc;color:#0f172a;border-radius:10px;border:1px solid #cbd5e1;font-size:11.5px;";
     bar.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-        <strong style="color:#67e8f9;">Site Controls:</strong>
-        <label style="display:flex;align-items:center;gap:4px;">County
-          <select id="klbCounty" style="color:#0f172a;background:#fff;border-radius:6px;padding:4px 6px;font-weight:700;"></select>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <span style="font-weight:700;color:#0f172a;letter-spacing:0.02em;">UNDERWRITING BASIS</span>
+        <label style="display:flex;align-items:center;gap:5px;color:#334155;font-weight:600;">County
+          <select id="klbCounty" style="color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-weight:600;"></select>
         </label>
-        <label style="display:flex;align-items:center;gap:4px;color:#fde68a;">Purchase Price ($)
-          <input id="klbPurchase" type="number" step="any" placeholder="0" style="width:105px;color:#0f172a;background:#fff;border-radius:6px;padding:4px 6px;font-weight:700;">
+        <label style="display:flex;align-items:center;gap:5px;color:#334155;font-weight:600;">Purchase ($)
+          <input id="klbPurchase" type="number" step="any" placeholder="0" style="width:110px;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-weight:600;">
         </label>
-        <label style="display:flex;align-items:center;gap:4px;">Comp $/Ac
-          <input id="klbCompAc" type="number" step="any" placeholder="0" style="width:95px;color:#0f172a;background:#fff;border-radius:6px;padding:4px 6px;font-weight:700;">
+        <label style="display:flex;align-items:center;gap:5px;color:#334155;font-weight:600;">Exit $/Ac
+          <input id="klbCompAc" type="number" step="any" placeholder="0" style="width:98px;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-weight:600;">
         </label>
-        <label style="display:flex;align-items:center;gap:4px;color:#86efac;">Neighborhood %
-          <input id="klbNbhdPct" type="number" step="1" value="0" style="width:62px;color:#0f172a;background:#fff;border-radius:6px;padding:4px 6px;font-weight:700;"> %
+        <label style="display:flex;align-items:center;gap:5px;color:#334155;font-weight:600;">Neighborhood Exit %
+          <input id="klbNbhdPct" type="number" step="1" value="0" style="width:64px;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 7px;font-weight:600;">
         </label>
-        <button type="button" id="klbApply" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;cursor:pointer;">Apply to All Lots</button>
+        <button type="button" id="klbApply" style="padding:5px 12px;border-radius:6px;border:1px solid #1e3a8a;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Apply Exit Rate</button>
       </div>
-      <div id="klbReadout" style="font-size:11px;color:#cbd5e1;">Exit = Acres × Comp $/Ac × (1 + Nbhd%) × Row Adjustor</div>
+      <div id="klbReadout" style="font-size:11px;color:#475569;font-weight:500;">Exit applies to sale price only (not purchase)</div>
     `;
     cards.parentNode.insertBefore(bar, cards);
 
@@ -71,18 +71,18 @@
       const dockComp = document.getElementById("v8CompPerAc");
       if (dockComp) dockComp.value = exitAc;
       document.getElementById("klbReadout").textContent =
-        `${sel.value}: Pre-Dev $${preDev.toLocaleString()}/ac · Exit $${exitAc.toLocaleString()}/ac`;
+        sel.value + ": Pre-Dev $" + preDev.toLocaleString() + "/ac · Base Exit $" + exitAc.toLocaleString() + "/ac";
     });
 
     document.getElementById("klbApply").addEventListener("click", () => {
       const compAc = Number(document.getElementById("klbCompAc").value) || 0;
       const nbhdPct = Number(document.getElementById("klbNbhdPct").value) || 0;
       const purchase = Number(document.getElementById("klbPurchase").value) || 0;
-      const effComp = Math.round(compAc * (1 + nbhdPct / 100));
+      const effExitRate = Math.round(compAc * (1 + nbhdPct / 100));
 
       const dockComp = document.getElementById("v8CompPerAc");
       if (dockComp) {
-        dockComp.value = effComp;
+        dockComp.value = effExitRate;
         dockComp.dispatchEvent(new Event("input", { bubbles: true }));
       }
       const dockAcq = document.getElementById("v8AcqCost");
@@ -95,11 +95,16 @@
         pSync.value = purchase;
         pSync.dispatchEvent(new Event("input", { bubbles: true }));
       }
+      const nbSync = document.getElementById("v8NbhdPct");
+      if (nbSync) {
+        nbSync.value = nbhdPct;
+        nbSync.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       if (typeof window.kigerRepriceUnlocked === "function") {
-        window.kigerRepriceUnlocked(effComp);
+        window.kigerRepriceUnlocked(effExitRate);
       }
       document.getElementById("klbReadout").textContent =
-        `Applied ${sel.value}: Purchase $${purchase.toLocaleString()} · Eff Exit $${effComp.toLocaleString()}/ac (${nbhdPct >= 0 ? "+" : ""}${nbhdPct}% Nbhd)`;
+        sel.value + ": Purchase $" + purchase.toLocaleString() + " · Effective Exit Rate $" + effExitRate.toLocaleString() + "/ac (" + (nbhdPct >= 0 ? "+" : "") + nbhdPct + "% exit)";
     });
 
     hydrateFromBook();

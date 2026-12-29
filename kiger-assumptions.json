@@ -1,19 +1,22 @@
 {
   "version": "2026.12-v3",
   "indices": {
-    "civil": 1.0,
-    "fuel": 1.0,
-    "utility": 1.0,
-    "soft": 1.0,
-    "comp": 1.0
+    "civil": 1,
+    "fuel": 1,
+    "utility": 1,
+    "soft": 1,
+    "comp": 1
   },
   "road": {
     "rowFt": 50,
     "baseRatePerLf": 115,
-    "turnCost": 4500,
+    "sweepingTurnCost": 2200,
+    "sharpTurnCost": 5500,
+    "hairpinTurnCost": 11000,
     "tieInCutCost": 18500,
-    "culDeSacCost": 28000,
-    "fuelMobPct": 0.06
+    "fuelMobPct": 0.06,
+    "turnCost": 4500,
+    "culDeSacCost": 28000
   },
   "site": {
     "utilPerLot": 9200,
@@ -25,15 +28,27 @@
   "capitalAndExit": {
     "ltcPct": 0.65,
     "interestRatePct": 6.5,
-    "originationPct": 1.0,
+    "originationPct": 1,
     "holdMonths": 18,
     "exitCapRatePct": 6.75,
-    "sellingCostPct": 3.0
+    "sellingCostPct": 3
   },
   "compPresets": {
-    "forsyth_dev": { "label": "Forsyth / Triad Dev", "compPerAc": 185000 },
-    "davie_dev": { "label": "Davie / Bermuda Run", "compPerAc": 225000 },
-    "commercial_pad": { "label": "Commercial Pad", "compPerAc": 310000 },
-    "raw_buffer": { "label": "Raw / Buffer Land", "compPerAc": 65000 }
+    "forsyth_dev": {
+      "label": "Forsyth / Triad Dev",
+      "compPerAc": 185000
+    },
+    "davie_dev": {
+      "label": "Davie / Bermuda Run",
+      "compPerAc": 225000
+    },
+    "commercial_pad": {
+      "label": "Commercial Pad",
+      "compPerAc": 310000
+    },
+    "raw_buffer": {
+      "label": "Raw / Buffer Land",
+      "compPerAc": 65000
+    }
   }
 }

@@ -503,6 +503,27 @@
     setTimeout(() => map.invalidateSize(true), 160);
   }
 
+  
+  function computeTurnAngles(pts) {
+    if (!Array.isArray(pts) || pts.length < 3) return { sweeping: 0, sharp: 0, hairpin: 0, totalTurns: 0, maxDeg: 0 };
+    let sweeping = 0, sharp = 0, hairpin = 0, maxDeg = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+      const v1x = a[1] - b[1], v1y = a[0] - b[0];
+      const v2x = c[1] - b[1], v2y = c[0] - b[0];
+      const m1 = Math.hypot(v1x, v1y), m2 = Math.hypot(v2x, v2y);
+      if (!m1 || !m2) continue;
+      const cosT = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)));
+      const interiorDeg = (Math.acos(cosT) * 180) / Math.PI;
+      const deflectionDeg = Math.abs(180 - interiorDeg);
+      if (deflectionDeg > maxDeg) maxDeg = deflectionDeg;
+      if (deflectionDeg >= 110) hairpin++;
+      else if (deflectionDeg >= 65) sharp++;
+      else if (deflectionDeg >= 25) sweeping++;
+    }
+    return { sweeping, sharp, hairpin, totalTurns: sweeping + sharp + hairpin, maxDeg: Math.round(maxDeg) };
+  }
+
   function commitShape() {
     const rec = dealRec(activeDeal);
     const rowFt = Number(document.getElementById("v8RowFt")?.value) || 50;
@@ -515,7 +536,8 @@
         const halfDegLat = ((rowFt * 0.3048) / 2) / 111320;
         poly = draftPts.map((p) => [p[0] + halfDegLat, p[1]]).concat(draftPts.map((p) => [p[0] - halfDegLat, p[1]]).reverse());
       }
-      patchRec(activeDeal, { roadCorridors: rec.roadCorridors.concat([{ pts: draftPts.slice(), poly, lf, rowFt }]) });
+      const angles = computeTurnAngles(draftPts);
+      patchRec(activeDeal, { roadCorridors: rec.roadCorridors.concat([{ pts: draftPts.slice(), poly, lf, rowFt, angles }]) });
       appendLog(activeDeal, `Road Corridor committed: ${lf.toLocaleString()} LF (${rowFt}ft ROW, est. $${(lf * roadRate).toLocaleString()}).`, false);
     } else if (mode === "parcel" && draftPts.length >= 3) {
       const finalPts = clipParcelAgainstRoadOnly(draftPts, rec);
@@ -602,7 +624,19 @@
     const cutsInput = Number(document.getElementById("v8RoadCuts")?.value ?? rec.roadCuts ?? 1) || 0;
 
     const baseRoadCost = Math.round(roadLf * roadRate * civilIdx);
-    const turnsCost = Math.round(turnsInput * (Number(rBook.turnCost) || 4500) * civilIdx);
+    const angleTotals = (rec.roadCorridors || []).reduce((acc, r) => {
+      const a = r.angles || computeTurnAngles(r.pts || []);
+      acc.sweeping += a.sweeping || 0;
+      acc.sharp += a.sharp || 0;
+      acc.hairpin += a.hairpin || 0;
+      return acc;
+    }, { sweeping: 0, sharp: 0, hairpin: 0 });
+    const angleTurnCost = Math.round((
+      angleTotals.sweeping * (Number(rBook.sweepingTurnCost) || 2200) +
+      angleTotals.sharp * (Number(rBook.sharpTurnCost) || 5500) +
+      angleTotals.hairpin * (Number(rBook.hairpinTurnCost) || 11000)
+    ) * civilIdx);
+    const turnsCost = angleTurnCost > 0 ? angleTurnCost : Math.round(turnsInput * (Number(rBook.turnCost) || 4500) * civilIdx);
     const cutsCost = Math.round(cutsInput * (Number(rBook.tieInCutCost) || 18500) * civilIdx);
     const fuelMobCost = Math.round((baseRoadCost + turnsCost + cutsCost) * (Number(rBook.fuelMobPct) || 0.06) * fuelIdx);
     const totalRoadCost = baseRoadCost + turnsCost + cutsCost + fuelMobCost;
