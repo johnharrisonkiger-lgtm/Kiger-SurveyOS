@@ -166,3 +166,43 @@
   window.kigerPushSandboxToCostsAndDesk = syncToRealDealDesk;
   setInterval(tick, 500);
 })();
+
+// VIDEO_BUGFIXES_V1
+(function () {
+  const BAD_OPTION_RE = /^(no estimates.|no draws.|in progress|needs audit|all|none|loading...|d[d,]*(.d+)?)$/i;
+  const NC_COUNTIES = new Set(["alamance","alexander","alleghany","anson","ashe","avery","beaufort","bertie","bladen","brunswick","buncombe","burke","cabarrus","caldwell","camden","carteret","caswell","catawba","chatham","cherokee","chowan","clay","cleveland","columbus","craven","cumberland","currituck","dare","davidson","davie","duplin","durham","edgecombe","forsyth","franklin","gaston","gates","graham","granville","greene","guilford","halifax","harnett","haywood","henderson","hertford","hoke","hyde","iredell","jackson","johnston","jones","lee","lenoir","lincoln","macon","madison","martin","mcdowell","mecklenburg","mitchell","montgomery","moore","nash","new hanover","northampton","onslow","orange","pamlico","pasquotank","pender","perquimans","person","pitt","polk","randolph","richmond","robeson","rockingham","rowan","rutherford","sampson","scotland","stanly","stokes","surry","swain","transylvania","tyrrell","union","vance","wake","warren","washington","watauga","wayne","wilkes","wilson","yadkin","yancey"]);
+
+  function cleanDealSelect() {
+    const sel = document.getElementById("v8DealSelect");
+    if (!sel) return;
+    Array.from(sel.options).forEach((opt) => {
+      const t = (opt.textContent || "").trim();
+      if (!t) return;
+      if (BAD_OPTION_RE.test(t) || NC_COUNTIES.has(t.toLowerCase())) {
+        opt.remove();
+      }
+    });
+  }
+
+  function syncActiveNavTab() {
+    const h = (location.hash || "").toLowerCase();
+    let target = "scout";
+    if (h.includes("/sandbox")) target = "sandbox";
+    else if (h.includes("/desk")) target = "desk";
+    else if (h.includes("/costs")) target = "costs";
+    else if (h.includes("/capital")) target = "capital";
+    else if (h.includes("/report")) target = "report";
+    else if (h.includes("/assumptions")) target = "assumptions";
+    else if (h.includes("/settings")) target = "settings";
+
+    document.querySelectorAll("nav.topnav button[data-tab]").forEach((b) => {
+      const isMatch = b.getAttribute("data-tab") === target;
+      b.classList.toggle("active", isMatch);
+    });
+  }
+
+  setInterval(() => {
+    cleanDealSelect();
+    syncActiveNavTab();
+  }, 500);
+})();

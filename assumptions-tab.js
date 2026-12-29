@@ -251,3 +251,17 @@
     if (location.hash.includes("/assumptions")) setTimeout(showAssumptionsTab, 150);
   });
 })();
+
+// SETTINGS_HIDE_FIX
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("nav.topnav button, header button");
+  if (!btn) return;
+  const label = (btn.textContent || "").trim().toLowerCase();
+  const sec = document.getElementById("kigerAssumptionsSection");
+  if (!sec) return;
+  if (btn.getAttribute("data-tab") === "assumptions" || label.includes("6. assumptions")) {
+    sec.style.setProperty("display", "block", "important");
+  } else {
+    sec.style.setProperty("display", "none", "important");
+  }
+}, false);
