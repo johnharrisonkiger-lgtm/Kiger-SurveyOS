@@ -355,15 +355,15 @@
                 <label>County <select id="d-county" required></select></label>
                 <label>Year <input id="d-year" type="number" value="2026" required /></label>
                 <label>Est. Close (Optional) <input id="d-close-date" type="date" /></label>
-                <label>Gross Acres <input id="d-acres" type="number" step="0.01" value="6.4" required /></label>
+                <label>Gross Acres <input id="d-acres" type="number" step="0.01" value="" required /></label>
                 <label>ROW / Open % <input id="d-row-pct" type="number" step="1" value="20" required /></label>
                 <label>Min Lot (ac) <input id="d-min-lot" type="number" step="0.05" value="1.0" required /></label>
-                <label>Lots <input id="d-lots" type="number" min="1" value="5" required /></label>
-                <label>Land Bid ($) <input id="d-land" type="number" step="100" value="125000" required /></label>
-                <label>Hard / Lot ($) <input id="d-hard" type="number" value="24000" required /></label>
-                <label>LTC % <input id="d-ltc" type="number" step="0.1" value="65" required /></label>
-                <label>Debt IR % <input id="d-ir" type="number" step="0.01" value="7.5" required /></label>
-                <label>Hold Months <input id="d-hold" type="number" value="12" required /></label>
+                <label>Lots <input id="d-lots" type="number" min="1" value="" required /></label>
+                <label>Land Bid ($) <input id="d-land" type="number" step="100" value="" required /></label>
+                <label>Hard / Lot ($) <input id="d-hard" type="number" value="" required /></label>
+                <label>LTC % <input id="d-ltc" type="number" step="0.1" value="" required /></label>
+                <label>Debt IR % <input id="d-ir" type="number" step="0.01" value="" required /></label>
+                <label>Hold Months <input id="d-hold" type="number" value="" required /></label>
               </div>
               <div class="yield-box">
                 <div>Net: <strong id="calc-net-acres">5.12 ac</strong></div>
@@ -2383,5 +2383,7 @@
   });
 })();
 </script>
+<script src="sandbox-v8.js"></script>
+<script src="intake-and-gate-fix.js"></script>
 </body>
 </html>
