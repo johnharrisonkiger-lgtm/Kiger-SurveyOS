@@ -1459,3 +1459,129 @@
   window.addEventListener("kiger:deal-deleted", () => setTimeout(syncSiteBuilderRoster, 120));
   setInterval(syncSiteBuilderRoster, 1200);
 })();
+
+(function () {
+  if (window.__KIGER_VIDEO_FIX_V17__) return;
+  window.__KIGER_VIDEO_FIX_V17__ = true;
+
+  const COUNTY_NAMES = new Set([
+    "alamance","alexander","alleghany","anson","ashe","avery","beaufort","bertie","bladen","brunswick",
+    "buncombe","burke","cabarrus","caldwell","camden","carteret","caswell","catawba","chatham","cherokee",
+    "chowan","clay","cleveland","columbus","craven","cumberland","currituck","dare","davidson","davie",
+    "duplin","durham","edgecombe","forsyth","franklin","gaston","gates","graham","granville","greene",
+    "guilford","halifax","harnett","haywood","henderson","hertford","hoke","hyde","iredell","jackson",
+    "johnston","jones","lee","lenoir","lincoln","macon","madison","martin","mcdowell","mecklenburg",
+    "mitchell","montgomery","moore","nash","new hanover","northampton","onslow","orange","pamlico",
+    "pasquotank","pender","perquimans","person","pitt","polk","randolph","richmond","robeson","rockingham",
+    "rowan","rutherford","sampson","scotland","stanly","stokes","surry","swain","transylvania","tyrrell",
+    "union","vance","wake","warren","washington","watauga","wayne","wilkes","wilson","yadkin","yancey",
+    "alex","dennis"
+  ]);
+
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function getTombs() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]").map(norm).filter(Boolean));
+    } catch (_) { return new Set(); }
+  }
+
+  function injectStyles() {
+    if (document.getElementById("k17VideoFixCss")) return;
+    const style = document.createElement("style");
+    style.id = "k17VideoFixCss";
+    style.textContent = `
+      [data-k17-hide="1"] { display: none !important; }
+      #k17AskCutBox { transition: none !important; animation: none !important; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function scrubScoutAndSandbox() {
+    // 1. Hide Auto Yield 1/lot (min) bar and starred county chips
+    document.querySelectorAll("button, div, span, label").forEach((el) => {
+      if (el.closest("#topnav, nav.topnav, table, #v8DealSelect")) return;
+      const txt = (el.textContent || "").trim();
+      if (/auto\s*yield:\s*1\/lot\s*\(min\)/i.test(txt) && txt.length < 90) {
+        (el.closest(".row, .bar, .flex, div") || el).setAttribute("data-k17-hide", "1");
+      }
+      const chipKey = txt.replace(/^[★☆\s]+/, "").replace(/\s+county$/i, "").trim().toLowerCase();
+      if (COUNTY_NAMES.has(chipKey) && el.children.length === 0 && txt.length < 24) {
+        el.setAttribute("data-k17-hide", "1");
+      }
+    });
+
+    // 2. Strip county names and tombstones from #v8DealSelect without fighting user focus
+    const sel = document.getElementById("v8DealSelect");
+    if (sel && document.activeElement !== sel) {
+      const tombs = getTombs();
+      const seen = new Set();
+      Array.from(sel.options).forEach((opt) => {
+        const label = (opt.textContent || opt.value || "").trim();
+        const k = norm(label);
+        if (!k || COUNTY_NAMES.has(k) || tombs.has(k) || seen.has(k)) {
+          opt.remove();
+        } else {
+          seen.add(k);
+        }
+      });
+    }
+  }
+
+  function scrubUnderwritePipeline() {
+    const tombs = getTombs();
+
+    // Remove Tiered Lot Exit Pricing (Unequal Topography / Frontage)
+    document.querySelectorAll("section, .card, .panel, div").forEach((el) => {
+      if (el.id === "uw-card" || el.querySelector("#uw-card")) return;
+      const head = (el.textContent || "").slice(0, 140);
+      if (/tiered\s*lot\s*exit\s*pricing/i.test(head) && /topography/i.test(head)) {
+        el.setAttribute("data-k17-hide", "1");
+      }
+    });
+
+    // Remove tombstoned rows from Pipeline tables
+    if (tombs.size) {
+      document.querySelectorAll("table tr").forEach((tr) => {
+        if (tr.closest("thead")) return;
+        const firstCell = norm(tr.cells?.[0]?.textContent || tr.textContent || "");
+        if (firstCell && Array.from(tombs).some((t) => t.length > 3 && firstCell.includes(t))) {
+          tr.setAttribute("data-k17-hide", "1");
+        }
+      });
+    }
+  }
+
+  function syncCapitalVisibility() {
+    const mode = localStorage.getItem("kiger_capital_mode_v15") || "all_equity";
+    const showLpGp = mode === "lp_gp" || mode === "lp_gp_loan";
+    const showDebt = mode !== "all_equity";
+
+    document.querySelectorAll("section, .card, .panel, div").forEach((el) => {
+      if (el.id === "k17CapBox" || el.closest("#k17CapBox")) return;
+      const txt = (el.textContent || "").slice(0, 120);
+      if (/lp\s*\/\s*gp\s*equity\s*split|promote\s*waterfall/i.test(txt) && el.querySelector("input, select, table, .kpi")) {
+        el.style.display = showLpGp ? "" : "none";
+      }
+      if (/funding\s*stock\s*&\s*draws|debt\s*carry|bank\s*loan/i.test(txt) && el.querySelector("input, select, table, .kpi")) {
+        el.style.display = showDebt ? "" : "none";
+      }
+    });
+  }
+
+  function runOnce() {
+    injectStyles();
+    scrubScoutAndSandbox();
+    scrubUnderwritePipeline();
+    syncCapitalVisibility();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(runOnce, 200));
+  window.addEventListener("hashchange", () => setTimeout(runOnce, 120));
+  document.addEventListener("change", (e) => {
+    if (e.target && (e.target.id === "v8DealSelect" || e.target.name === "k17Cap")) {
+      setTimeout(runOnce, 80);
+    }
+  });
+  setTimeout(runOnce, 600);
+})();
