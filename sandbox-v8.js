@@ -845,7 +845,8 @@
       if (typeof renderEarnings === "function") renderEarnings();
       if (typeof renderReport === "function") renderReport();
       if (typeof renderDeals === "function") renderDeals();
-      appendLog(activeDeal, `Synced ${parcels.length} parcels (${totalParcelAcres.toFixed(2)} ac, ${sumDev.toLocaleString()} dev) to Deal.`, false);
+      appendLog(activeDeal, "Synced " + parcels.length + " parcels (" + totalParcelAcres.toFixed(2) + " ac, $" + sumDev.toLocaleString() + " dev) to Deal.", false);
+    } parcels (${totalParcelAcres.toFixed(2)} ac, ${sumDev.toLocaleString()} dev) to Deal.`, false);
     }
   }
 
