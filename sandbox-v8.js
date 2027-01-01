@@ -30,7 +30,7 @@
     if (sel && !BLOCKLIST.has(sel.toLowerCase())) return sel;
     const inp = (document.getElementById("d-name")?.value || "").trim();
     if (inp.length > 2 && !BLOCKLIST.has(inp.toLowerCase())) return inp;
-    return activeDeal || "BINGHAM & PARKS";
+    return activeDeal || "";
   }
 
   function discoverDeals() {
@@ -47,7 +47,7 @@
     const dName = (document.getElementById("d-name")?.value || "").trim();
     if (dName.length > 2 && !BLOCKLIST.has(dName.toLowerCase())) names.add(dName);
     const list = Array.from(names);
-    return list.length ? list : ["BINGHAM & PARKS"];
+    return list;
   }
 
   function dealRec(name) {
@@ -266,7 +266,7 @@
       btn.id = "kigerSandboxNavBtn";
       btn.type = "button";
       btn.setAttribute("data-tab", "sandbox");
-      btn.textContent = "1.5 Site Sandbox";
+      btn.textContent = "Site Builder";
       if (scoutBtn && scoutBtn.nextSibling) nav.insertBefore(btn, scoutBtn.nextSibling);
       else nav.appendChild(btn);
     }
@@ -861,7 +861,7 @@
   }
 
   window.kigerPushSection1Geometry = function (pts, dealName) {
-    const target = (dealName || currentDealName() || "BINGHAM & PARKS").trim();
+    const target = (dealName || currentDealName() || "").trim();
     const clean = normalizeLatLngs(pts);
     if (clean.length < 2) return;
     const sg = loadScoutGeo();

@@ -980,7 +980,8 @@
     function renderReport() {
       const d = activeDeal(), el = document.getElementById("report-content"); if (!d || !el) return;
       const u = computeUw(d);
-      const lpEqPct = (waterfallByProject[d.project_id]?.lpEq ?? 80) / 100, gpEqPct = 1 - lpEqPct;
+      const isAllEquity = (localStorage.getItem("kiger_capital_mode_v15") || "all_equity") === "all_equity";
+const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80) / 100, gpEqPct = isAllEquity ? 0 : 1 - lpEqPct;
       el.innerHTML = `
         <div class="verdict-banner ${u.verdict.cls}"><span>${d.name} (${d.county} County) — ${u.verdict.label}</span><span>Stage: ${dealStage(d.project_id)}</span></div>
         <div class="kpi-grid">
@@ -1314,7 +1315,7 @@
       btn.id = "kigerSandboxNavBtn";
       btn.type = "button";
       btn.setAttribute("data-tab", "sandbox");
-      btn.textContent = "1.5 Site Sandbox";
+      btn.textContent = "Site Builder";
       if (scoutBtn && scoutBtn.nextSibling) nav.insertBefore(btn, scoutBtn.nextSibling);
       else nav.appendChild(btn);
     }
