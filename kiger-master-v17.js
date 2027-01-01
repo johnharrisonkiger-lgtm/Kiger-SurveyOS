@@ -1114,3 +1114,85 @@
     return true;
   };
 })();
+
+(function () {
+  if (window.__KIGER_DELETE_UI_V17__) return;
+  window.__KIGER_DELETE_UI_V17__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function currentDealTarget() {
+    const sel = document.getElementById("v8DealSelect");
+    const dealSelect = document.querySelector("#deal-select, select[id*='deal' i]");
+    const activeText = (sel?.value || dealSelect?.value || localStorage.getItem("kiger_active_deal_v17") || "").trim();
+    return activeText;
+  }
+
+  function pruneTombstonedDeals() {
+    let tombs = new Set();
+    try {
+      tombs = new Set(JSON.parse(localStorage.getItem(TOMB_KEY) || "[]").map(norm));
+    } catch (_) {}
+    if (!tombs.size) return;
+
+    document.querySelectorAll("select[id*='deal' i], #v8DealSelect").forEach((s) => {
+      Array.from(s.options).forEach((opt) => {
+        if (tombs.has(norm(opt.value || opt.textContent))) opt.remove();
+      });
+    });
+
+    document.querySelectorAll("tr, [data-deal], .deal-row").forEach((row) => {
+      const k = norm(row.dataset?.deal || row.textContent?.split("\n")[0]);
+      if (k && tombs.has(k)) row.remove();
+    });
+  }
+
+  function mountDeleteButton() {
+    if (document.getElementById("k17DeleteDealBtn")) return;
+    const urlBox = document.getElementById("k17UrlImport");
+    const anchor = urlBox || document.getElementById("global-deal")?.closest("section, div") || document.querySelector("main");
+    if (!anchor) return;
+
+    const btn = document.createElement("button");
+    btn.id = "k17DeleteDealBtn";
+    btn.type = "button";
+    btn.textContent = "Delete Deal";
+    btn.style.cssText = "margin-left:8px;background:#7f1d1d;color:#fff;border:1px solid #7f1d1d;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;";
+
+    btn.addEventListener("click", async () => {
+      const target = currentDealTarget();
+      if (!target) return;
+      const ok = window.confirm(`Delete "${target}" from this browser and purge its saved deal maps?`);
+      if (!ok) return;
+
+      if (typeof window.deleteKigerDeal === "function") {
+        await window.deleteKigerDeal(target);
+      } else {
+        const tombs = new Set(JSON.parse(localStorage.getItem(TOMB_KEY) || "[]").map(norm));
+        tombs.add(norm(target));
+        localStorage.setItem(TOMB_KEY, JSON.stringify(Array.from(tombs)));
+      }
+      pruneTombstonedDeals();
+      if (typeof window.loadDeals === "function") {
+        try { await window.loadDeals(); } catch (_) {}
+      }
+    });
+
+    if (urlBox) {
+      urlBox.querySelector("div")?.appendChild(btn);
+    } else {
+      anchor.prepend(btn);
+    }
+  }
+
+  function run() {
+    mountDeleteButton();
+    pruneTombstonedDeals();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(run, 200));
+  window.addEventListener("hashchange", () => setTimeout(run, 200));
+  window.addEventListener("kiger:deal-deleted", pruneTombstonedDeals);
+  setInterval(run, 1000);
+})();
