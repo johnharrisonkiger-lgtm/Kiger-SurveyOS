@@ -543,3 +543,240 @@
     }
   }, 400);
 })();
+
+(function () {
+  if (window.__KIGER_V17_FINAL_PASS__) return;
+  window.__KIGER_V17_FINAL_PASS__ = true;
+
+  const ASK_KEY = "kiger_scout_ask_v17";
+  const CUT_KEY = "kiger_ask_cut_v16";
+  const CAP_KEY = "kiger_capital_mode_v15";
+  const CUSTOM_COST_KEY = "kiger_custom_costs_v17";
+  const POLY_KEY = "kiger_scout_polygons_v17";
+  const BAD_SEEDS = new Set(["2992300", "2999000", "2960300"]);
+
+  function readJson(key, fb) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return v && typeof v === "object" ? v : fb;
+    } catch (_) { return fb; }
+  }
+
+  function writeJson(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) {}
+  }
+
+  function digits(v) {
+    return String(v || "").replace(/[^0-9.-]/g, "");
+  }
+
+  function findHardLotInput() {
+    const inputs = Array.from(document.querySelectorAll("input, select"));
+    return inputs.find((el) => {
+      const meta = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "") + " " + (el.closest("label")?.textContent || "")).toLowerCase();
+      return /hard\s*\/?\s*lot|lot\s*dollar|hard_lot/.test(meta);
+    }) || null;
+  }
+
+  function scrubSeedAndBindAsk() {
+    const hardLot = findHardLotInput();
+    if (hardLot && !hardLot.dataset.k17Touched) {
+      const clean = digits(hardLot.value).replace(/[^0-9]/g, "");
+      if (BAD_SEEDS.has(clean)) {
+        hardLot.value = "";
+        hardLot.placeholder = "";
+        hardLot.dataset.k17Cleared = "1";
+        hardLot.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+
+    document.querySelectorAll("input").forEach((inp) => {
+      const clean = digits(inp.value).replace(/[^0-9]/g, "");
+      if (BAD_SEEDS.has(clean) && !inp.dataset.k17Touched) {
+        inp.value = "";
+        inp.placeholder = "";
+        inp.dataset.k17Cleared = "1";
+      }
+    });
+
+    if (hardLot && !hardLot.__k17AskBound) {
+      hardLot.__k17AskBound = true;
+      hardLot.addEventListener("input", () => {
+        hardLot.dataset.k17Touched = "1";
+        hardLot.dataset.k17Cleared = hardLot.value.trim() === "" ? "1" : "";
+        const val = Number(digits(hardLot.value)) || 0;
+        localStorage.setItem(ASK_KEY, String(val));
+        syncSiteBuilderLandShare();
+      });
+    }
+  }
+
+  function syncSiteBuilderLandShare() {
+    const cutBox = document.getElementById("k17AskCutBox");
+    if (!cutBox) return;
+
+    const hardLot = findHardLotInput();
+    const scoutAsk = hardLot && hardLot.dataset.k17Cleared === "1"
+      ? 0
+      : (Number(digits(hardLot?.value)) || Number(localStorage.getItem(ASK_KEY) || 0) || 0);
+
+    const askInput = cutBox.querySelector("#k17AskInput");
+    const cutPctEl = cutBox.querySelector("#k17CutPct");
+    const outEl = cutBox.querySelector("#k17CutOut");
+    if (!askInput || !cutPctEl || !outEl) return;
+
+    if (!askInput.dataset.k17Manual && scoutAsk > 0 && Number(askInput.value || 0) !== scoutAsk) {
+      askInput.value = String(scoutAsk);
+    }
+
+    const ask = Number(askInput.value || 0) || 0;
+    const pct = Number(cutPctEl.value || 0) || 0;
+    const netLand = Math.max(0, ask * (1 - pct / 100));
+    writeJson(CUT_KEY, { ask, cutPct: pct, netLand });
+
+    const parcelEls = Array.from(document.querySelectorAll("#v8Cards [data-parcel], #v8Cards .v8-parcel-card, #v8Cards tr"));
+    const shares = parcelEls.map((el, i) => {
+      const pctInput = el.querySelector("input[data-share-pct], input[id*='share' i]");
+      const rawPct = pctInput ? Number(digits(pctInput.value)) : NaN;
+      return { label: `Parcel ${i + 1}`, pct: Number.isFinite(rawPct) && rawPct > 0 ? rawPct : null };
+    });
+
+    const explicitSum = shares.reduce((s, x) => s + (x.pct || 0), 0);
+    const alloc = shares.length
+      ? shares.map((x) => {
+          const w = explicitSum > 0 ? (x.pct || 0) / explicitSum : 1 / shares.length;
+          return `${x.label}: $${Math.round(netLand * w).toLocaleString()}`;
+        }).join(" | ")
+      : "No parcels built yet";
+
+    outEl.textContent = `Target: $${Math.round(netLand).toLocaleString()} (Saved: $${Math.round(ask - netLand).toLocaleString()}) | Share: ${alloc}`;
+  }
+
+  function fixUnderwriteLayoutAndDropTopoTab() {
+    document.querySelectorAll("button, a, [role='tab'], section, .card, .panel").forEach((el) => {
+      const head = (el.querySelector?.("h1, h2, h3, h4, .title")?.textContent || el.textContent || "").trim();
+      if (/tier(ed)?\s*lot\s*exit\s*pricing.*unequal\s*topography/i.test(head) && head.length < 180) {
+        if (el.tagName === "BUTTON" || el.tagName === "A" || el.getAttribute("role") === "tab") {
+          el.style.display = "none";
+        } else if (!el.id || el.id !== "uw-card") {
+          el.style.display = "none";
+        }
+      }
+    });
+
+    const uwCard = document.getElementById("uw-card");
+    const pipeline = document.querySelector("[id*='pipeline'], [data-section='pipeline']");
+    const switcher = document.querySelector("#uw-deal-select, [id*='active-deal-switch'], [data-role='active-deal-switcher']");
+    const verdict = Array.from(document.querySelectorAll("#uw-card *")).find((el) => /verdict/i.test(el.textContent || ""));
+
+    if (pipeline && switcher && pipeline.parentElement === switcher.parentElement) {
+      pipeline.insertAdjacentElement("afterend", switcher);
+    }
+    if (uwCard && switcher && verdict && verdict.parentElement) {
+      verdict.parentElement.insertAdjacentElement("beforebegin", switcher);
+    }
+  }
+
+  function mountCostsOtherLedger() {
+    if (document.getElementById("k17OtherCostsBox")) return;
+    const anchor = Array.from(document.querySelectorAll("section, .card, div")).find((el) =>
+      /itemized\s*cost\s*sheets|ledger\s*variance/i.test((el.textContent || "").slice(0, 180))
+    );
+    if (!anchor) return;
+
+    const rows = readJson(CUSTOM_COST_KEY, []);
+    const box = document.createElement("div");
+    box.id = "k17OtherCostsBox";
+    box.className = "k17-card";
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong>Other / Custom Line Items</strong>
+        <button id="k17AddOtherCost" type="button">+ Add Line Item</button>
+      </div>
+      <div id="k17OtherCostRows" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;"></div>
+    `;
+    anchor.insertAdjacentElement("afterend", box);
+
+    const listEl = box.querySelector("#k17OtherCostRows");
+    const render = (items) => {
+      listEl.innerHTML = "";
+      items.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;";
+        row.innerHTML = `
+          <input class="oc-name" placeholder="Item (e.g., rock hammer, stream culvert)" value="${it.name || ""}" style="flex:1;min-width:160px;">
+          <input class="oc-amt" type="number" step="100" placeholder="Cost ($)" value="${it.amount || ""}" style="width:120px;">
+          <input class="oc-note" placeholder="Notes" value="${it.note || ""}" style="flex:1;min-width:160px;">
+          <button type="button" class="oc-del">Delete</button>
+        `;
+        row.querySelector(".oc-del").addEventListener("click", () => {
+          const next = items.filter((_, i) => i !== idx);
+          writeJson(CUSTOM_COST_KEY, next);
+          render(next);
+        });
+        row.querySelectorAll("input").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            const next = Array.from(listEl.children).map((r) => ({
+              name: r.querySelector(".oc-name").value,
+              amount: r.querySelector(".oc-amt").value,
+              note: r.querySelector(".oc-note").value
+            }));
+            writeJson(CUSTOM_COST_KEY, next);
+          });
+        });
+        listEl.appendChild(row);
+      });
+    };
+    render(Array.isArray(rows) ? rows : []);
+
+    box.querySelector("#k17AddOtherCost").addEventListener("click", () => {
+      const cur = readJson(CUSTOM_COST_KEY, []);
+      const next = Array.isArray(cur) ? cur.concat([{ name: "", amount: "", note: "" }]) : [{ name: "", amount: "", note: "" }];
+      writeJson(CUSTOM_COST_KEY, next);
+      render(next);
+    });
+  }
+
+  function enforceCapitalInterfaces() {
+    const mode = localStorage.getItem(CAP_KEY) || "all_equity";
+    const capHost = document.getElementById("k17CapBox")?.parentElement || document.querySelector("[data-section='capital'], #capital-panel, #kigerCapV9");
+    if (!capHost) return;
+
+    const lpPanels = capHost.querySelectorAll("[id*='lp-gp'], [class*='lp-gp'], [data-lp-gp], [id*='waterfall'], [class*='waterfall']");
+    const debtPanels = capHost.querySelectorAll("[id*='loan'], [class*='loan'], [id*='debt'], [class*='debt'], [data-debt]");
+
+    lpPanels.forEach((el) => {
+      if (el.closest("#k17CapBox")) return;
+      el.style.display = mode === "lp_gp_loan" || mode === "lp_gp" ? "" : "none";
+    });
+    debtPanels.forEach((el) => {
+      if (el.closest("#k17CapBox")) return;
+      el.style.display = mode === "all_equity" ? "none" : "";
+    });
+  }
+
+  function bridgeUrlImportToSandbox() {
+    const origDispatch = window.dispatchEvent.bind(window);
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "kiger_parcel_polygon") {
+        const store = readJson(POLY_KEY, {});
+        store.latest = ev.data.payload;
+        writeJson(POLY_KEY, store);
+      }
+    });
+    origDispatch(new CustomEvent("kiger:ready"));
+  }
+
+  function tick() {
+    scrubSeedAndBindAsk();
+    syncSiteBuilderLandShare();
+    fixUnderwriteLayoutAndDropTopoTab();
+    mountCostsOtherLedger();
+    enforceCapitalInterfaces();
+  }
+
+  bridgeUrlImportToSandbox();
+  setInterval(tick, 500);
+  document.addEventListener("DOMContentLoaded", () => setTimeout(tick, 200));
+  window.addEventListener("hashchange", () => setTimeout(tick, 200));
+})();
