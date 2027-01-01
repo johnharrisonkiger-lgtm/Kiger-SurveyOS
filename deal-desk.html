@@ -1001,6 +1001,11 @@ const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80)
     }
 
     function renderTable() {
+      // __KIGER_RENDER_TABLE_TOMB__
+      const __tSet = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
+      if (Array.isArray(currentDeals) && __tSet.size) {
+        currentDeals = currentDeals.filter((d) => !__tSet.has(String(d.project_id || "").toLowerCase()) && !__tSet.has(String(d.name || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
+      }
       const thead = document.getElementById("deals-head"), tbody = document.getElementById("deals-body");
       const sf = document.getElementById("stage-filter")?.value || "all", bbOnly = document.getElementById("buybox-only")?.checked;
       const curId = activeDeal()?.project_id;
@@ -1113,7 +1118,14 @@ const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80)
       try {
         const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
         if (error) { st.textContent = error.message; return; }
-        currentDeals = data || []; if (currentDeals.length) activeWorkspaceId = currentDeals[0].workspace_id;
+        // __KIGER_CURRENT_DEALS_SYNC__
+        const __delSet = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
+        currentDeals = (data || []).filter((d) => {
+          const vals = [d.id, d.project_id, d.name].map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()).filter(Boolean);
+          return !vals.some((v) => __delSet.has(v));
+        });
+        window.__KIGER_DEALS__ = currentDeals.slice();
+        window.dispatchEvent(new CustomEvent("kiger:deals-loaded", { detail: window.__KIGER_DEALS__ })); if (currentDeals.length) activeWorkspaceId = currentDeals[0].workspace_id;
         stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); fundingDrawsByProject = loadObj("draws"); gatesByProject = loadObj("gates"); tasksByProject = loadObj("tasks"); closeDatesByProject = loadObj("close_dates"); compsByProject = loadObj("comps"); financeByProject = loadObj("finance"); waterfallByProject = loadObj("waterfall"); rollupIncludeByProject = loadObj("rollup_inc");
         const cb = loadObj("county_baselines"); if (Object.keys(cb).length) countyBaselines = cb;
         const cp = loadObj("company_profile"); if (cp && cp.name) companyProfile = cp;

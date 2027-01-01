@@ -979,3 +979,92 @@
   }, true);
   setTimeout(mountAll, 700);
 })();
+
+(function () {
+  if (window.__KIGER_GLOBAL_DEAL_DELETE__) return;
+  window.__KIGER_GLOBAL_DEAL_DELETE__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function isScoutActive() {
+    const view = document.body?.dataset?.activeView || "";
+    if (view === "scout") return true;
+    const active = (document.querySelector("#topnav .active, nav.topnav .active")?.textContent || "").trim().toLowerCase();
+    return active === "scout" || /#\/?scout/i.test(location.hash || "");
+  }
+
+  function addTombstone(val) {
+    const k = norm(val);
+    if (!k) return;
+    try {
+      const cur = JSON.parse(localStorage.getItem(TOMB_KEY) || "[]");
+      const set = new Set((Array.isArray(cur) ? cur : []).map(norm).filter(Boolean));
+      set.add(k);
+      localStorage.setItem(TOMB_KEY, JSON.stringify(Array.from(set)));
+    } catch (_) {}
+  }
+
+  function purgeRow(pid, label) {
+    const keys = [norm(pid), norm(label)].filter(Boolean);
+    document.querySelectorAll("tbody tr, table tr").forEach((tr) => {
+      if (tr.closest("thead")) return;
+      const txt = norm(tr.textContent || "");
+      if (keys.some((k) => k.length > 2 && txt.includes(k))) tr.remove();
+    });
+  }
+
+  function mountGlobalDelete() {
+    const sel = document.getElementById("global-deal");
+    const existing = document.getElementById("k17GlobalDeleteBtn");
+    if (!sel || isScoutActive()) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) {
+      if (existing.previousElementSibling !== sel) sel.insertAdjacentElement("afterend", existing);
+      return;
+    }
+    const btn = document.createElement("button");
+    btn.id = "k17GlobalDeleteBtn";
+    btn.type = "button";
+    btn.textContent = "Delete Deal";
+    btn.style.cssText = "margin-left:6px;background:#8f1d1d;color:#fff;border:1px solid #8f1d1d;border-radius:6px;padding:4px 10px;font-weight:600;cursor:pointer;";
+    btn.addEventListener("click", async () => {
+      const pid = sel.value || "";
+      const label = sel.options[sel.selectedIndex]?.textContent || pid;
+      if (!pid && !label) return;
+      if (!window.confirm("Delete " + label + " from the pipeline and system?")) return;
+
+      addTombstone(pid);
+      addTombstone(label);
+
+      if (typeof window.deleteDeal === "function") {
+        try { await window.deleteDeal(pid || label); } catch (_) {}
+      }
+      if (Array.isArray(window.currentDeals)) {
+        window.currentDeals = window.currentDeals.filter((d) => norm(d.project_id) !== norm(pid) && norm(d.name) !== norm(label));
+      }
+      if (Array.isArray(window.__KIGER_DEALS__)) {
+        window.__KIGER_DEALS__ = window.__KIGER_DEALS__.filter((d) => norm(d.project_id) !== norm(pid) && norm(d.name) !== norm(label));
+      }
+
+      sel.querySelector(`option[value="${CSS.escape(pid)}"]`)?.remove();
+      sel.value = sel.options[0]?.value || "";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      purgeRow(pid, label);
+
+      ["renderUnderwriting", "renderTable", "renderWaterfall", "renderEarnings", "renderReport"].forEach((fn) => {
+        if (typeof window[fn] === "function") { try { window[fn](); } catch (_) {} }
+      });
+    });
+    sel.insertAdjacentElement("afterend", btn);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(mountGlobalDelete, 250));
+  window.addEventListener("hashchange", () => setTimeout(mountGlobalDelete, 200));
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest("#topnav button, #topnav a")) setTimeout(mountGlobalDelete, 200);
+  }, true);
+  setTimeout(mountGlobalDelete, 700);
+})();
