@@ -1119,11 +1119,14 @@ const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80)
         const { data, error } = await sb.from("project_three_case_summary").select("*").order("record_year", { ascending: false }).order("name", { ascending: true });
         if (error) { st.textContent = error.message; return; }
         // __KIGER_CURRENT_DEALS_SYNC__
-        const __delSet = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
+        const __rawTombs = (() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })();
+        const __delSet = new Set((Array.isArray(__rawTombs) ? __rawTombs : []).map((x) => String(x || "").trim().toLowerCase()).filter((s) => s.length >= 4));
+        const __beforeCount = (data || []).length;
         currentDeals = (data || []).filter((d) => {
-          const vals = [d.id, d.project_id, d.name].map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()).filter(Boolean);
+          const vals = [d.id, d.project_id, d.name].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
           return !vals.some((v) => __delSet.has(v));
         });
+        console.info("[SurveyOS] deals loaded:", __beforeCount, "after tombstones:", currentDeals.length, "tombs:", Array.from(__delSet));
         window.__KIGER_DEALS__ = currentDeals.slice();
         window.dispatchEvent(new CustomEvent("kiger:deals-loaded", { detail: window.__KIGER_DEALS__ })); if (currentDeals.length) activeWorkspaceId = currentDeals[0].workspace_id;
         stagesByProject = loadObj("stages"); costSheetByProject = loadObj("cost_sheet"); estimatesByProject = loadObj("estimates"); fundingDrawsByProject = loadObj("draws"); gatesByProject = loadObj("gates"); tasksByProject = loadObj("tasks"); closeDatesByProject = loadObj("close_dates"); compsByProject = loadObj("comps"); financeByProject = loadObj("finance"); waterfallByProject = loadObj("waterfall"); rollupIncludeByProject = loadObj("rollup_inc");
