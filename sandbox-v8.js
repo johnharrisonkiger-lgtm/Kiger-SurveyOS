@@ -25,7 +25,24 @@
   }
   function saveScoutGeo(g) { localStorage.setItem(SCOUT_GEO_KEY, JSON.stringify(g)); }
 
-  function currentDealName() {
+  function kigerMergedDealNames(baseList) {
+      const tombs = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
+      const out = new Map();
+      const add = (v) => {
+        const s = String(v || "").trim();
+        const k = s.replace(/^\d+\s+/, "").toLowerCase();
+        if (!k || tombs.has(k)) return;
+        if (!out.has(k)) out.set(k, s);
+      };
+      (Array.isArray(baseList) ? baseList : []).forEach(add);
+      (Array.isArray(window.__KIGER_DEALS__) ? window.__KIGER_DEALS__ : []).forEach((d) => add(d?.name || d?.project_id || d?.id));
+      try {
+        const ap = JSON.parse(localStorage.getItem("kiger_approved_deals_v13") || "[]");
+        if (Array.isArray(ap)) ap.forEach(add);
+      } catch (_) {}
+      return Array.from(out.values());
+    }
+    function currentDealName() {
     const sel = (document.getElementById("v8DealSelect")?.value || "").trim();
     if (sel && !BLOCKLIST.has(sel.toLowerCase())) return sel;
     const inp = (document.getElementById("d-name")?.value || "").trim();
