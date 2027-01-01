@@ -1251,3 +1251,93 @@
     }, 150);
   }, true);
 })();
+
+(function () {
+  if (window.__KIGER_SB_DELETE_V17__) return;
+  window.__KIGER_SB_DELETE_V17__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const APPROVED_KEY = "kiger_approved_deals_v13";
+  const MAP_KEYS = [
+    "kiger_site_yield_v14",
+    "kiger_scout_polygons_v17",
+    "kiger_ask_cut_by_deal_v16",
+    "kiger_scout_ask_by_deal_v17",
+    "kiger_custom_costs_by_deal_v17",
+    "kiger_capital_mode_by_deal_v17"
+  ];
+
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function purgeSiteBuilderDeal(rawName) {
+    const target = norm(rawName);
+    if (!target) return;
+
+    try {
+      const tombs = new Set(JSON.parse(localStorage.getItem(TOMB_KEY) || "[]").map(norm));
+      tombs.add(target);
+      localStorage.setItem(TOMB_KEY, JSON.stringify(Array.from(tombs)));
+    } catch (_) {}
+
+    try {
+      const arr = JSON.parse(localStorage.getItem(APPROVED_KEY) || "[]");
+      if (Array.isArray(arr)) {
+        localStorage.setItem(APPROVED_KEY, JSON.stringify(arr.filter((x) => norm(x) !== target)));
+      }
+    } catch (_) {}
+
+    MAP_KEYS.forEach((key) => {
+      try {
+        const obj = JSON.parse(localStorage.getItem(key) || "{}");
+        if (obj && typeof obj === "object") {
+          Object.keys(obj).forEach((k) => { if (norm(k) === target) delete obj[k]; });
+          localStorage.setItem(key, JSON.stringify(obj));
+        }
+      } catch (_) {}
+    });
+
+    const sel = document.getElementById("v8DealSelect");
+    if (sel) {
+      Array.from(sel.options).forEach((opt) => {
+        if (norm(opt.value || opt.textContent) === target) opt.remove();
+      });
+      const nextVal = sel.options[0]?.value || "";
+      sel.value = nextVal;
+      localStorage.setItem("kiger_active_deal_v17", norm(nextVal));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    if (typeof window.deleteKigerDeal === "function") {
+      try { window.deleteKigerDeal(rawName); } catch (_) {}
+    }
+    window.dispatchEvent(new CustomEvent("kiger:deal-deleted", { detail: { dealKey: target } }));
+  }
+
+  function mountSiteBuilderDelete() {
+    const sel = document.getElementById("v8DealSelect");
+    if (!sel || document.getElementById("k17SbDeleteBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "k17SbDeleteBtn";
+    btn.type = "button";
+    btn.textContent = "Delete Deal";
+    btn.style.cssText = "margin-left:6px;background:#7f1d1d;color:#fff;border:1px solid #7f1d1d;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;";
+
+    btn.addEventListener("click", async () => {
+      const current = (sel.value || sel.options[sel.selectedIndex]?.textContent || "").trim();
+      if (!current) return;
+      if (!window.confirm(`Delete "${current}" from Site Builder and its local deal maps?`)) return;
+
+      if (typeof window.deleteDeal === "function") {
+        try { await window.deleteDeal(current); } catch (_) {}
+      }
+      purgeSiteBuilderDeal(current);
+    });
+
+    sel.insertAdjacentElement("afterend", btn);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(mountSiteBuilderDelete, 250));
+  window.addEventListener("hashchange", () => setTimeout(mountSiteBuilderDelete, 250));
+  setInterval(mountSiteBuilderDelete, 1000);
+})();
