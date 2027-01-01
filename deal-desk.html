@@ -1091,6 +1091,21 @@ const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80)
     async function signIn(e) { if (e) e.preventDefault(); showAuthError(""); const c = initSupabase(); if (!c) return; const b = document.getElementById("login-btn"); b.disabled = true; try { const { data, error } = await c.auth.signInWithPassword({ email: document.getElementById("email").value.trim(), password: document.getElementById("password").value }); if (error) { showAuthError(error.message); return; } await renderSession(data.session); } finally { b.disabled = false; } }
     async function signOut() { const c = initSupabase(); if (c) await c.auth.signOut(); previewRole = "actual"; document.getElementById("view-as").value = "actual"; renderLoggedOut(); }
 
+    
+    function __KIGER_TOMB_SET__() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]");
+        return new Set((Array.isArray(raw) ? raw : []).map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()).filter(Boolean));
+      } catch (_) { return new Set(); }
+    }
+    window.__KIGER_TOMB_SET__ = __KIGER_TOMB_SET__;
+    function __KIGER_IS_DELETED__(d) {
+      const tombs = __KIGER_TOMB_SET__();
+      if (!tombs.size || !d) return false;
+      const vals = [d.id, d.project_id, d.name].map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()).filter(Boolean);
+      return vals.some((v) => tombs.has(v));
+    }
+  
     async function loadDeals() {
       const __t = (() => { try { return new Set(JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]").map((x) => String(x).toLowerCase())); } catch (_) { return new Set(); } })();
       const __tombs = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));

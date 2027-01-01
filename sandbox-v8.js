@@ -1,3 +1,20 @@
+
+    function __KIGER_SB_CLEAN_ROSTER__(items) {
+      // __KIGER_SB_CLEAN_ROSTER__
+      const bad = new Set(["alamance","alexander","alleghany","anson","ashe","avery","beaufort","bertie","bladen","brunswick","buncombe","burke","cabarrus","caldwell","camden","carteret","caswell","catawba","chatham","cherokee","chowan","clay","cleveland","columbus","craven","cumberland","currituck","dare","davidson","davie","duplin","durham","edgecombe","forsyth","franklin","gaston","gates","graham","granville","greene","guilford","halifax","harnett","haywood","henderson","hertford","hoke","hyde","iredell","jackson","johnston","jones","lee","lenoir","lincoln","macon","madison","martin","mcdowell","mecklenburg","mitchell","montgomery","moore","nash","new hanover","northampton","onslow","orange","pamlico","pasquotank","pender","perquimans","person","pitt","polk","randolph","richmond","robeson","rockingham","rowan","rutherford","sampson","scotland","stanly","stokes","surry","swain","transylvania","tyrrell","union","vance","wake","warren","washington","watauga","wayne","wilkes","wilson","yadkin","yancey","alex","dennis"]);
+      const tombs = typeof window.__KIGER_TOMB_SET__ === "function" ? window.__KIGER_TOMB_SET__() : new Set();
+      const out = new Map();
+      const add = (v) => {
+        const label = String(v || "").trim();
+        const k = label.replace(/^\d+\s+/, "").toLowerCase();
+        if (!k || bad.has(k) || tombs.has(k)) return;
+        if (!out.has(k)) out.set(k, label);
+      };
+      (Array.isArray(items) ? items : []).forEach(add);
+      (Array.isArray(window.__KIGER_DEALS__) ? window.__KIGER_DEALS__ : []).forEach((d) => add(d && (d.name || d.project_id || d.id)));
+      return Array.from(out.values());
+    }
+  
 (function () {
   const DB_KEY = "kiger_v8_deals_db";
   const SCOUT_GEO_KEY = "kiger_scout_geometry_v1";
