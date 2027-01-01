@@ -317,3 +317,63 @@
   window.addEventListener("hashchange", () => setTimeout(run, 120));
   setTimeout(run, 350);
 })();
+
+(function () {
+  if (window.__KIGER_V16_PARITY_TAIL__) return;
+  window.__KIGER_V16_PARITY_TAIL__ = true;
+
+  const YIELD_KEY = "kiger_site_yield_v14";
+  const CUT_KEY = "kiger_ask_cut_v16";
+  const CAP_KEY = "kiger_capital_mode_v15";
+
+  function readJson(key, fb) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return v && typeof v === "object" ? v : fb;
+    } catch (_) {
+      return fb;
+    }
+  }
+
+  function syncEconomicsAcrossTabs() {
+    const sel = document.getElementById("v8DealSelect");
+    const key = String(sel?.value || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+    const yields = readJson(YIELD_KEY, {});
+    const cut = readJson(CUT_KEY, { ask: 0, cutPct: 0 });
+    const capMode = localStorage.getItem(CAP_KEY) || "all_equity";
+
+    const lots = Number(yields[key] || 0);
+    if (lots > 0) {
+      ["a-lots", "assump-lots", "uw-lots", "cost-lot-count"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if ("value" in el && String(el.value) !== String(lots)) {
+          el.value = String(lots);
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    }
+
+    if (cut.ask > 0) {
+      const target = Math.max(0, cut.ask * (1 - (Number(cut.cutPct) || 0) / 100));
+      const landEl = document.getElementById("a-land");
+      if (landEl && "value" in landEl && !landEl.dataset.k16Locked) {
+        landEl.dataset.k16Target = String(Math.round(target));
+      }
+    }
+
+    const capHost = document.querySelector("[data-section='capital'], #capital-panel, #kigerCapV9");
+    if (capHost) {
+      const lp = capHost.querySelector("[id*='lp-gp'], [class*='lp-gp'], [data-lp-gp]");
+      if (lp) lp.style.display = capMode === "lp_gp" ? "" : "none";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(syncEconomicsAcrossTabs, 250));
+  window.addEventListener("hashchange", () => setTimeout(syncEconomicsAcrossTabs, 200));
+  document.addEventListener("input", (e) => {
+    if (e.target && (e.target.id === "k16AskInput" || e.target.id === "k16CutPct" || e.target.id === "k14LotCountInput")) {
+      setTimeout(syncEconomicsAcrossTabs, 80);
+    }
+  });
+})();
