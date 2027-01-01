@@ -1341,3 +1341,121 @@
   window.addEventListener("hashchange", () => setTimeout(mountSiteBuilderDelete, 250));
   setInterval(mountSiteBuilderDelete, 1000);
 })();
+
+(function () {
+  if (window.__KIGER_SB_ROSTER_SYNC_V17__) return;
+  window.__KIGER_SB_ROSTER_SYNC_V17__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const APPROVED_KEY = "kiger_approved_deals_v13";
+  const ACTIVE_KEY = "kiger_active_deal_v17";
+  const MAP_KEYS = [
+    "kiger_site_yield_v14",
+    "kiger_scout_polygons_v17",
+    "kiger_ask_cut_by_deal_v16",
+    "kiger_scout_ask_by_deal_v17",
+    "kiger_custom_costs_by_deal_v17",
+    "kiger_capital_mode_by_deal_v17",
+    "kiger_parcel_notes_v14"
+  ];
+
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function getTombstones() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(TOMB_KEY) || "[]").map(norm).filter(Boolean));
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function collectAllDeals(tombs) {
+    const names = new Map();
+    const add = (raw) => {
+      const clean = String(raw || "").trim();
+      const k = norm(clean);
+      if (!k || tombs.has(k)) return;
+      if (!names.has(k)) names.set(k, clean);
+    };
+
+    try {
+      const approved = JSON.parse(localStorage.getItem(APPROVED_KEY) || "[]");
+      if (Array.isArray(approved)) approved.forEach(add);
+    } catch (_) {}
+
+    MAP_KEYS.forEach((key) => {
+      try {
+        const obj = JSON.parse(localStorage.getItem(key) || "{}");
+        if (obj && typeof obj === "object") Object.keys(obj).forEach(add);
+      } catch (_) {}
+    });
+
+    if (Array.isArray(window.deals)) {
+      window.deals.forEach((d) => add(d?.name || d?.project_id || d?.id));
+    }
+
+    const sel = document.getElementById("v8DealSelect");
+    if (sel) {
+      Array.from(sel.options).forEach((opt) => add(opt.value || opt.textContent));
+    }
+
+    return Array.from(names.values());
+  }
+
+  function syncSiteBuilderRoster() {
+    const sel = document.getElementById("v8DealSelect");
+    if (!sel) return;
+
+    const tombs = getTombstones();
+    const roster = collectAllDeals(tombs);
+    if (!roster.length) return;
+
+    try {
+      localStorage.setItem(APPROVED_KEY, JSON.stringify(roster));
+    } catch (_) {}
+
+    const prevVal = sel.value;
+    const existing = new Set(Array.from(sel.options).map((o) => norm(o.value || o.textContent)));
+
+    // Remove tombstoned options
+    Array.from(sel.options).forEach((opt) => {
+      if (tombs.has(norm(opt.value || opt.textContent))) opt.remove();
+    });
+
+    // Add any missing deals that moved downstream
+    roster.forEach((label) => {
+      const k = norm(label);
+      if (!existing.has(k)) {
+        const opt = document.createElement("option");
+        opt.value = label;
+        opt.textContent = label;
+        sel.appendChild(opt);
+      }
+    });
+
+    const activeSaved = localStorage.getItem(ACTIVE_KEY) || "";
+    const desired = prevVal || activeSaved;
+    if (desired) {
+      const match = Array.from(sel.options).find((o) => norm(o.value || o.textContent) === norm(desired));
+      if (match && sel.value !== match.value) {
+        sel.value = match.value;
+      }
+    }
+  }
+
+  function broadcastParcelEdit() {
+    const sel = document.getElementById("v8DealSelect");
+    const active = (sel?.value || localStorage.getItem(ACTIVE_KEY) || "").trim();
+    if (!active) return;
+    localStorage.setItem(ACTIVE_KEY, norm(active));
+    window.dispatchEvent(new CustomEvent("kiger:deal-changed", { detail: { dealKey: norm(active), source: "site-builder-sync" } }));
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(syncSiteBuilderRoster, 250));
+  window.addEventListener("hashchange", () => {
+    setTimeout(syncSiteBuilderRoster, 120);
+    setTimeout(broadcastParcelEdit, 180);
+  });
+  window.addEventListener("kiger:deal-deleted", () => setTimeout(syncSiteBuilderRoster, 120));
+  setInterval(syncSiteBuilderRoster, 1200);
+})();
