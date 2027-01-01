@@ -829,12 +829,23 @@
       const hardInp = document.getElementById("d-hard");
       const lotsInp = document.getElementById("d-lots");
       const acresInp = document.getElementById("d-acres");
+      const landInp = document.getElementById("d-land") || document.getElementById("a-land");
+      const roadInp = document.getElementById("a-road");
+      const acqVal = Number(document.getElementById("v8AcqCost")?.value) || 0;
       if (acresInp && totalParcelAcres > 0) { acresInp.value = totalParcelAcres.toFixed(2); acresInp.dispatchEvent(new Event("change", { bubbles: true })); }
       if (lotsInp) { lotsInp.value = parcels.length; lotsInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (landInp && acqVal > 0) { landInp.value = Math.round(acqVal); landInp.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (roadInp && totalRoadCost > 0) { roadInp.value = Math.round(totalRoadCost); roadInp.dispatchEvent(new Event("change", { bubbles: true })); }
       if (hardInp) { hardInp.removeAttribute("step"); hardInp.value = Math.round((sumDev / parcels.length) / 100) * 100; hardInp.dispatchEvent(new Event("change", { bubbles: true })); }
       if (typeof updateAutoYield === "function") updateAutoYield();
+      if (typeof saveCostSheet === "function") saveCostSheet();
+      if (typeof renderUnderwriting === "function") renderUnderwriting();
+      if (typeof renderTable === "function") renderTable();
+      if (typeof renderWaterfall === "function") renderWaterfall();
+      if (typeof renderEarnings === "function") renderEarnings();
+      if (typeof renderReport === "function") renderReport();
       if (typeof renderDeals === "function") renderDeals();
-      appendLog(activeDeal, `Synced ${parcels.length} parcels (${totalParcelAcres.toFixed(2)} ac, $${sumDev.toLocaleString()} dev) to Deal.`, false);
+      appendLog(activeDeal, `Synced ${parcels.length} parcels (${totalParcelAcres.toFixed(2)} ac, ${sumDev.toLocaleString()} dev) to Deal.`, false);
     }
   }
 
