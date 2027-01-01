@@ -1068,3 +1068,83 @@
   }, true);
   setTimeout(mountGlobalDelete, 700);
 })();
+
+(function () {
+  if (window.__KIGER_DOWNSTREAM_TRUTH_V18__) return;
+  window.__KIGER_DOWNSTREAM_TRUTH_V18__ = true;
+
+  const norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").trim().toLowerCase();
+  const money = (v) => "$" + Math.round(Number(v) || 0).toLocaleString("en-US");
+
+  function dedupeDeleteButtons() {
+    const btns = Array.from(document.querySelectorAll("button")).filter((b) =>
+      /^delete\s*deal$/i.test((b.textContent || "").trim())
+    );
+    const seenParents = new Set();
+    btns.forEach((btn) => {
+      const host = btn.closest(".toolbar, .bar, .row, .flex, header, section, div") || btn.parentElement;
+      const key = host ? (host.id || host.dataset.view || Array.from(host.classList).join(".")) : "root";
+      if (btn.id === "k17GlobalDeleteBtn") return;
+      if (seenParents.has(key) || btns.length > 1 && btn.dataset.k17RowDel === "1") {
+        btn.remove();
+      } else {
+        seenParents.add(key);
+      }
+    });
+  }
+
+  function scrubHardcodedComps() {
+    document.querySelectorAll("input, span, div, td, strong").forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.value !== undefined && el.tagName === "INPUT" ? el.value : el.textContent) || "";
+      if (/\$?140,?800/.test(txt)) {
+        if (el.tagName === "INPUT") el.value = "";
+        else el.textContent = "$0";
+      }
+    });
+  }
+
+  function applyParcelTruthDownstream() {
+    dedupeDeleteButtons();
+    scrubHardcodedComps();
+
+    let truth = window.__KIGER_PARCEL_TRUTH__;
+    if (!truth) {
+      try {
+        const store = JSON.parse(localStorage.getItem("kiger_parcel_truth_v18") || "{}");
+        const sel = document.getElementById("global-deal");
+        const activeLabel = sel?.options?.[sel.selectedIndex]?.textContent || "";
+        truth = store[norm(activeLabel)] || store.__latest || null;
+      } catch (_) {}
+    }
+    if (!truth) return;
+
+    // Sync land bid & road base inputs where present
+    const landInput = document.getElementById("d-land") || document.getElementById("a-land");
+    if (landInput && truth.askingPrice > 0 && document.activeElement !== landInput) {
+      landInput.value = Math.round(truth.askingPrice);
+    }
+    const roadInput = document.getElementById("a-road");
+    if (roadInput && truth.roadCost > 0 && document.activeElement !== roadInput) {
+      roadInput.value = Math.round(truth.roadCost);
+    }
+
+    // Replace stale lot count labels with parcel count in Memo / Underwrite summaries
+    document.querySelectorAll("[data-parcel-count], .memo-lots, .uw-lots").forEach((el) => {
+      el.textContent = truth.parcelCount + " parcels";
+    });
+
+    // Update top KPI mirrors if tagged
+    const kpiDev = document.querySelector("[data-kpi=\"dev\"]");
+    const kpiExit = document.querySelector("[data-kpi=\"exit\"]");
+    const kpiNet = document.querySelector("[data-kpi=\"net\"]");
+    if (kpiDev) kpiDev.textContent = money(truth.totalDevCost);
+    if (kpiExit) kpiExit.textContent = money(truth.totalExits);
+    if (kpiNet) kpiNet.textContent = money(truth.netProfit);
+  }
+
+  window.addEventListener("kiger:parcel-truth-updated", () => setTimeout(applyParcelTruthDownstream, 50));
+  window.addEventListener("hashchange", () => setTimeout(applyParcelTruthDownstream, 150));
+  document.addEventListener("DOMContentLoaded", () => setTimeout(applyParcelTruthDownstream, 250));
+  setTimeout(applyParcelTruthDownstream, 500);
+})();

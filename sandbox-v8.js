@@ -1086,3 +1086,108 @@
     }
   }, true);
 })();
+
+(function () {
+  if (window.__KIGER_PARCEL_TRUTH_V18__) return;
+  window.__KIGER_PARCEL_TRUTH_V18__ = true;
+
+  const norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").trim().toLowerCase();
+  const num = (v) => {
+    const n = Number(String(v ?? "").replace(/[^0-9.-]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const money = (v) => "$" + Math.round(num(v)).toLocaleString("en-US");
+
+  function findAskingPrice() {
+    const inputs = Array.from(document.querySelectorAll("input"));
+    const hit = inputs.find((el) => {
+      const label = (el.getAttribute("aria-label") || el.name || el.id || el.closest("label,div")?.textContent || "").toLowerCase();
+      return /asking\s*price|land\s*price|ask\s*price/.test(label);
+    });
+    return hit ? num(hit.value) : 0;
+  }
+
+  function findRoadCost() {
+    const inputs = Array.from(document.querySelectorAll("input"));
+    const hit = inputs.find((el) => {
+      const label = (el.getAttribute("aria-label") || el.name || el.id || el.closest("label,div")?.textContent || "").toLowerCase();
+      return /road\s*(base|paving|cost)|paving/.test(label);
+    });
+    return hit ? num(hit.value) : 0;
+  }
+
+  function reconcileSiteBuilder() {
+    const rows = Array.from(document.querySelectorAll("table tbody tr")).filter((tr) =>
+      /^parcel\s*\d+/i.test((tr.cells?.[0]?.textContent || "").trim())
+    );
+    if (!rows.length) return;
+
+    const ask = findAskingPrice();
+    const roadTotal = findRoadCost();
+    const parcelData = rows.map((tr) => {
+      const ac = Math.max(0, num(tr.cells?.[1]?.textContent));
+      const exitVal = Math.max(0, num(tr.cells?.[tr.cells.length - 2]?.textContent || tr.cells?.[4]?.textContent));
+      const extraWork = Math.max(0, num(tr.dataset.extraWork || 0));
+      return { tr, ac, exitVal, extraWork };
+    });
+
+    const totalAcres = parcelData.reduce((s, r) => s + r.ac, 0);
+    const totalExits = parcelData.reduce((s, r) => s + r.exitVal, 0);
+    let totalLandShare = 0;
+    let totalDevCost = 0;
+
+    parcelData.forEach((r) => {
+      const sharePct = totalAcres > 0 ? r.ac / totalAcres : 1 / parcelData.length;
+      const landShare = ask * sharePct;
+      const roadShare = roadTotal * sharePct;
+      const devCost = landShare + roadShare + r.extraWork;
+      const estProfit = r.exitVal - devCost;
+
+      totalLandShare += landShare;
+      totalDevCost += devCost;
+
+      if (r.tr.cells[2]) r.tr.cells[2].textContent = money(landShare);
+      const profitCell = r.tr.cells[r.tr.cells.length - 1];
+      if (profitCell) profitCell.textContent = money(estProfit);
+    });
+
+    const netProfit = totalExits - totalDevCost;
+    const sel = document.getElementById("v8DealSelect");
+    const dealLabel = (sel?.value || localStorage.getItem("kiger_active_deal_v17") || "").trim();
+    const dealKey = norm(dealLabel);
+
+    const payload = {
+      dealKey,
+      dealLabel,
+      parcelCount: rows.length,
+      totalAcres: Number(totalAcres.toFixed(2)),
+      askingPrice: ask,
+      totalLandShare: Math.round(totalLandShare),
+      roadCost: Math.round(roadTotal),
+      totalDevCost: Math.round(totalDevCost),
+      totalExits: Math.round(totalExits),
+      netProfit: Math.round(netProfit),
+      updatedAt: Date.now()
+    };
+
+    try {
+      const store = JSON.parse(localStorage.getItem("kiger_parcel_truth_v18") || "{}");
+      if (dealKey) store[dealKey] = payload;
+      store.__latest = payload;
+      localStorage.setItem("kiger_parcel_truth_v18", JSON.stringify(store));
+    } catch (_) {}
+
+    window.__KIGER_PARCEL_TRUTH__ = payload;
+    window.dispatchEvent(new CustomEvent("kiger:parcel-truth-updated", { detail: payload }));
+  }
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.closest("#sandbox-view, [data-view=\"sandbox\"], .v8-wrap")) {
+      clearTimeout(window.__k18SbTimer);
+      window.__k18SbTimer = setTimeout(reconcileSiteBuilder, 120);
+    }
+  }, true);
+
+  window.addEventListener("hashchange", () => setTimeout(reconcileSiteBuilder, 150));
+  setTimeout(reconcileSiteBuilder, 400);
+})();
