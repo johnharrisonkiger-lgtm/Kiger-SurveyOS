@@ -885,6 +885,17 @@
     function saveCloseDate() { const d = activeDeal(); if (!d) return; closeDatesByProject[d.project_id] = document.getElementById("uw-close-date").value; saveObj("close_dates", closeDatesByProject); renderEarnings(); }
 
     function computeUw(d) {
+      // __KIGER_COMPUTEUW_PARCEL_BRIDGE__
+      const __tMap = window.__KIGER_PARCEL_TRUTH_BY_DEAL__ || (() => { try { return JSON.parse(localStorage.getItem("kiger_parcel_truth_by_deal_v19") || "{}"); } catch (_) { return {}; } })();
+      const __norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").trim().toLowerCase();
+      const __truth = d && (__tMap[__norm(d.project_id)] || __tMap[__norm(d.name)]);
+      if (__truth && __truth.parcelCount > 0) {
+        d = Object.assign({}, d, {
+          lots: __truth.parcelCount,
+          acres: __truth.totalAcres || d.acres,
+          desktop_land_bid: __truth.askingPrice || d.desktop_land_bid
+        });
+      }
       const comp = getEffectiveComps(d), fin = getFinance(d), ac = Number(d.acres || 1), lots = Math.max(1, Number(d.lots) || 1);
       const savedSheet = costSheetByProject[d.project_id];
       const baseC = calcCases(d).base;

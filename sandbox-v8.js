@@ -821,7 +821,9 @@
 
     const nbhdSync = document.getElementById("v8NbhdPct");
     if (nbhdSync && document.activeElement !== nbhdSync) nbhdSync.value = rec.nbhdAdjPct ?? 0;
-    document.getElementById("v8Totals").textContent = `Total Dev: $${sumDev.toLocaleString()} | Total Exit: $${sumExit.toLocaleString()} | Net: $${(sumExit - sumDev).toLocaleString()}`;
+    const totalSellCost = (rec.parcels || []).reduce((s, p) => { const ac = Number(p.acres) || 0; const compPerAc = Number(document.getElementById("v8CompPerAc")?.value) || 185000; const nbhdMult = 1 + ((Number(document.getElementById("v8NbhdPct")?.value ?? rec.nbhdAdjPct ?? 0) || 0) / 100); const ev = p.exitLocked ? (Number(p.exitPrice) || Math.round(ac * compPerAc * nbhdMult * (Number(p.adjMult) || 1.0))) : Math.round(ac * compPerAc * nbhdMult * (Number(p.adjMult) || 1.0)); return s + Math.round(ev * sellPct); }, 0);
+    const netAfterSell = sumExit - totalSellCost - sumDev;
+    document.getElementById("v8Totals").textContent = `Total Dev: $${sumDev.toLocaleString()} | Total Exit: $${sumExit.toLocaleString()} | Sell Cost: $${totalSellCost.toLocaleString()} | Net: $${netAfterSell.toLocaleString()}`;
     renderLogs(rec.logs || []);
     drawOverlays();
 
@@ -1202,4 +1204,80 @@
 
   window.addEventListener("hashchange", () => setTimeout(reconcileSiteBuilder, 150));
   setTimeout(reconcileSiteBuilder, 400);
+})();
+
+(function () {
+  if (window.__KIGER_PUBLISH_PARCEL_TRUTH__) return;
+  window.__KIGER_PUBLISH_PARCEL_TRUTH__ = true;
+
+  const norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").trim().toLowerCase();
+  const num = (v) => { const n = Number(String(v ?? "").replace(/[^0-9.-]/g, "")); return Number.isFinite(n) ? n : 0; };
+
+  function publishTruth() {
+    const sel = document.getElementById("v8DealSelect");
+    const label = (sel?.value || "").trim();
+    const rows = Array.from(document.querySelectorAll("table tbody tr")).filter((tr) =>
+      /^parcel\s*\d+/i.test((tr.cells?.[0]?.textContent || "").trim())
+    );
+    if (!label || !rows.length) return;
+
+    const ask = num(document.getElementById("v8AcqCost")?.value);
+    const roadCost = num(document.getElementById("v8RoadCost")?.value || document.getElementById("a-road")?.value);
+    const parcels = rows.map((tr) => {
+      const acres = num(tr.cells?.[1]?.textContent);
+      const landShare = num(tr.cells?.[2]?.textContent);
+      const roadShare = num(tr.cells?.[3]?.textContent);
+      const extraCost = num(tr.cells?.[4]?.textContent);
+      const devCost = num(tr.cells?.[5]?.textContent);
+      const exitPrice = num(tr.cells?.[6]?.querySelector("input")?.value || tr.cells?.[6]?.textContent);
+      return { acres, landShare, roadShare, extraCost, devCost, exitPrice };
+    });
+
+    const totalAcres = Number(parcels.reduce((s, p) => s + p.acres, 0).toFixed(2));
+    const totalLandShare = Math.round(parcels.reduce((s, p) => s + p.landShare, 0));
+    const totalDevCost = Math.round(parcels.reduce((s, p) => s + p.devCost, 0));
+    const totalExits = Math.round(parcels.reduce((s, p) => s + p.exitPrice, 0));
+    const sellingCost = Math.round(totalExits * 0.07);
+    const netProfit = totalExits - sellingCost - totalDevCost;
+
+    const map = window.__KIGER_PARCEL_TRUTH_BY_DEAL__ || {};
+    const payload = {
+      label,
+      key: norm(label),
+      parcelCount: parcels.length,
+      totalAcres,
+      askingPrice: ask > 0 ? ask : totalLandShare,
+      roadCost,
+      totalLandShare,
+      totalDevCost,
+      totalExits,
+      sellingCost,
+      netProfit,
+      updatedAt: Date.now()
+    };
+    map[norm(label)] = payload;
+    window.__KIGER_PARCEL_TRUTH_BY_DEAL__ = map;
+    try { localStorage.setItem("kiger_parcel_truth_by_deal_v19", JSON.stringify(map)); } catch (_) {}
+
+    const deals = Array.isArray(window.currentDeals) ? window.currentDeals : (Array.isArray(window.__KIGER_DEALS__) ? window.__KIGER_DEALS__ : []);
+    const match = deals.find((d) => norm(d.name) === norm(label) || norm(d.project_id) === norm(label));
+    if (match) {
+      match.lots = payload.parcelCount;
+      match.acres = payload.totalAcres;
+      match.desktop_land_bid = payload.askingPrice;
+      map[norm(match.project_id)] = payload;
+    }
+
+    ["renderUnderwriting", "renderTable", "renderWaterfall", "renderEarnings", "renderReport"].forEach((fn) => {
+      if (typeof window[fn] === "function") { try { window[fn](); } catch (_) {} }
+    });
+  }
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.closest("#v8Totals, [id^=\"v8\"], table")) {
+      clearTimeout(window.__k19PubTimer);
+      window.__k19PubTimer = setTimeout(publishTruth, 150);
+    }
+  }, true);
+  setTimeout(publishTruth, 500);
 })();
