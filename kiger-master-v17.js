@@ -404,3 +404,119 @@
   window.addEventListener("hashchange", () => setTimeout(run, 120));
   setTimeout(run, 300);
 })();
+
+(function () {
+  if (window.__KIGER_ZILLOW_MAP_FIX_V17__) return;
+  window.__KIGER_ZILLOW_MAP_FIX_V17__ = true;
+
+  const POLY_KEY = "kiger_scout_polygons_v17";
+
+  function parseZillowUrl(rawUrl) {
+    const u = new URL(rawUrl);
+    const m = u.pathname.match(/\/homedetails\/([^/]+)\/\d+_zpid/i);
+    const slug = m ? m[1] : u.pathname.split("/").filter(Boolean).pop() || "";
+    const parts = slug.split("-").filter(Boolean);
+    const zipMatch = slug.match(/\b(\d{5})\b/);
+    const stateIdx = parts.findIndex((p) => /^(nc|sc|va|ga|tn)$/i.test(p));
+    let address = slug.replace(/[-_]+/g, " ").trim();
+    if (stateIdx > 1) {
+      const street = parts.slice(0, stateIdx - 1).join(" ");
+      const city = parts[stateIdx - 1];
+      const state = parts[stateIdx].toUpperCase();
+      const zip = zipMatch ? zipMatch[1] : "";
+      address = `${street}, ${city}, ${state} ${zip}`.trim();
+    }
+    return { address, zip: zipMatch ? zipMatch[1] : "" };
+  }
+
+  function savePolygon(dealKey, lat, lon, coords) {
+    try {
+      const store = JSON.parse(localStorage.getItem(POLY_KEY) || "{}");
+      store[dealKey || "active"] = { lat, lon, coords, updatedAt: Date.now() };
+      localStorage.setItem(POLY_KEY, JSON.stringify(store));
+    } catch (_) {}
+  }
+
+  function starterBox(lat, lon, delta = 0.0009) {
+    return [
+      [lat + delta, lon - delta],
+      [lat + delta, lon + delta],
+      [lat - delta, lon + delta],
+      [lat - delta, lon - delta]
+    ];
+  }
+
+  async function importZillowToMap(rawUrl) {
+    const msg = document.getElementById("k17UrlMsg");
+    const parsed = parseZillowUrl(rawUrl);
+    const addrInput = document.querySelector("#p-search, input[placeholder*='address' i]");
+    if (addrInput && parsed.address) {
+      addrInput.value = parsed.address;
+      addrInput.dispatchEvent(new Event("input", { bubbles: true }));
+      addrInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    if (msg) msg.textContent = `Geocoding "${parsed.address}"...`;
+
+    const q = encodeURIComponent(parsed.address);
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${q}`, {
+      headers: { Accept: "application/json" }
+    });
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) {
+      if (msg) msg.textContent = "Address filled, but geocoder could not pin coordinates. Click map to draw.";
+      return;
+    }
+
+    const lat = Number(rows[0].lat);
+    const lon = Number(rows[0].lon);
+    window.lastLatLng = [lat, lon];
+
+    const map = window.gisMap || window.map || null;
+    if (map && typeof map.setView === "function") {
+      map.setView([lat, lon], 17);
+    }
+
+    const coords = starterBox(lat, lon);
+    const sel = document.getElementById("v8DealSelect");
+    const dealKey = String(sel?.value || parsed.address || "active").trim().toLowerCase();
+    savePolygon(dealKey, lat, lon, coords);
+
+    if (map && typeof L !== "undefined" && L.polygon) {
+      if (window.__k17ZillowPoly) {
+        try { map.removeLayer(window.__k17ZillowPoly); } catch (_) {}
+      }
+      window.__k17ZillowPoly = L.polygon(coords, { color: "#0f2342", weight: 2, dashArray: "6 4", fillOpacity: 0.12 }).addTo(map);
+      if (typeof window.renderBufferRings === "function") {
+        try { window.renderBufferRings(); } catch (_) {}
+      }
+    }
+
+    if (typeof window.geocodeAddress === "function") {
+      try { window.geocodeAddress(parsed.address); } catch (_) {}
+    }
+
+    if (msg) msg.textContent = `Pinned ${lat.toFixed(5)}, ${lon.toFixed(5)} & dropped starter parcel box. Drag/redraw lines as needed.`;
+  }
+
+  function wireImporter() {
+    const btn = document.getElementById("k17UrlBtn");
+    const inp = document.getElementById("k17UrlInput");
+    if (!btn || !inp || btn.__k17MapWired) return;
+    btn.__k17MapWired = true;
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+      importZillowToMap(raw).catch(() => {
+        const msg = document.getElementById("k17UrlMsg");
+        if (msg) msg.textContent = "Geocoder lookup failed. Enter address manually to draw.";
+      });
+    }, true);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(wireImporter, 250));
+  window.addEventListener("hashchange", () => setTimeout(wireImporter, 250));
+  setInterval(wireImporter, 1200);
+})();
