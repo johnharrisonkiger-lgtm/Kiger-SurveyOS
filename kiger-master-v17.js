@@ -1196,3 +1196,58 @@
   window.addEventListener("kiger:deal-deleted", pruneTombstonedDeals);
   setInterval(run, 1000);
 })();
+
+(function () {
+  if (window.__KIGER_DEEP_PURGE_V17__) return;
+  window.__KIGER_DEEP_PURGE_V17__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest && e.target.closest("#k17DeleteDealBtn");
+    if (!btn) return;
+
+    setTimeout(() => {
+      const tombs = (() => {
+        try { return JSON.parse(localStorage.getItem(TOMB_KEY) || "[]").map(norm); } catch (_) { return []; }
+      })();
+      if (!tombs.length) return;
+
+      // Scrub any Kiger localStorage keys whose JSON or key names match the deleted deal
+      Object.keys(localStorage).forEach((k) => {
+        if (!/kiger/i.test(k) || k === TOMB_KEY) return;
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const filtered = parsed.filter((item) => {
+              const label = typeof item === "string" ? item : (item?.name || item?.project_id || item?.id || "");
+              return !tombs.includes(norm(label));
+            });
+            localStorage.setItem(k, JSON.stringify(filtered));
+          } else if (parsed && typeof parsed === "object") {
+            let changed = false;
+            Object.keys(parsed).forEach((prop) => {
+              const val = parsed[prop];
+              const valName = val && typeof val === "object" ? (val.name || val.project_id || "") : "";
+              if (tombs.includes(norm(prop)) || (valName && tombs.includes(norm(valName)))) {
+                delete parsed[prop];
+                changed = true;
+              }
+            });
+            if (changed) localStorage.setItem(k, JSON.stringify(parsed));
+          }
+        } catch (_) {}
+      });
+
+      if (typeof window.purgeDealFromAllMaps === "function") {
+        tombs.forEach((t) => { try { window.purgeDealFromAllMaps(t, t); } catch (_) {} });
+      }
+      if (typeof window.renderTable === "function") {
+        try { window.renderTable(); } catch (_) {}
+      }
+    }, 150);
+  }, true);
+})();
