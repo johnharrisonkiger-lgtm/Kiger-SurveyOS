@@ -568,3 +568,196 @@
   });
   setTimeout(scheduleSync, 300);
 })();
+
+(function () {
+  if (window.__KIGER_V17_ALL_IN_ONE__) return;
+  window.__KIGER_V17_ALL_IN_ONE__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const APPROVED_KEY = "kiger_approved_deals_v13";
+  const ACTIVE_KEY = "kiger_active_deal_v17";
+  const CAP_KEY = "kiger_capital_mode_by_deal_v17";
+  const ASK_KEY = "kiger_scout_ask_by_deal_v17";
+  const CUT_KEY = "kiger_ask_cut_by_deal_v16";
+  const COST_KEY = "kiger_custom_costs_by_deal_v17";
+  const POLY_KEY = "kiger_scout_polygons_v17";
+  const BAD_SEEDS = new Set(["2992300", "2999000", "2960300", "140000"]);
+  const COUNTIES = new Set([
+    "alamance","alexander","alleghany","anson","ashe","avery","beaufort","bertie","bladen","brunswick",
+    "buncombe","burke","cabarrus","caldwell","camden","carteret","caswell","catawba","chatham","cherokee",
+    "chowan","clay","cleveland","columbus","craven","cumberland","currituck","dare","davidson","davie",
+    "duplin","durham","edgecombe","forsyth","franklin","gaston","gates","graham","granville","greene",
+    "guilford","halifax","harnett","haywood","henderson","hertford","hoke","hyde","iredell","jackson",
+    "johnston","jones","lee","lenoir","lincoln","macon","madison","martin","mcdowell","mecklenburg",
+    "mitchell","montgomery","moore","nash","new hanover","northampton","onslow","orange","pamlico",
+    "pasquotank","pender","perquimans","person","pitt","polk","randolph","richmond","robeson","rockingham",
+    "rowan","rutherford","sampson","scotland","stanly","stokes","surry","swain","transylvania","tyrrell",
+    "union","vance","wake","warren","washington","watauga","wayne","wilkes","wilson","yadkin","yancey",
+    "alex","dennis"
+  ]);
+
+  const norm = (v) => String(v || "").replace(/^[★☆\s]+/, "").replace(/^\d+\s+/, "").replace(/\s+county$/i, "").trim().toLowerCase();
+  const readJson = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? fb; } catch (_) { return fb; } };
+  const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const tombs = () => new Set((readJson(TOMB_KEY, []) || []).map(norm).filter(Boolean));
+
+  function ensureCss() {
+    if (document.getElementById("k17AllOneCss")) return;
+    const s = document.createElement("style");
+    s.id = "k17AllOneCss";
+    s.textContent = ".k17-hide{display:none!important;}#k17AskCutBox,#k17AskCutBox *{transition:none!important;animation:none!important;}";
+    document.head.appendChild(s);
+  }
+
+  function scrubSeedsAndJunk() {
+    document.querySelectorAll("input").forEach((inp) => {
+      if (inp.dataset.k17Edited) return;
+      const digits = String(inp.value || "").replace(/[^0-9]/g, "");
+      if (BAD_SEEDS.has(digits)) inp.value = "";
+    });
+
+    document.querySelectorAll("button, a, span, div, label").forEach((el) => {
+      if (el.closest("#topnav, nav.topnav, table, #v8DealSelect, .k17-card")) return;
+      const txt = (el.textContent || "").trim();
+      if (/auto\s*yield:\s*1\/lot\s*\(min\)/i.test(txt) && txt.length < 110) {
+        (el.closest(".row, .bar, .flex, div") || el).classList.add("k17-hide");
+      }
+      const k = norm(txt);
+      if (COUNTIES.has(k) && el.children.length === 0 && txt.length < 28) {
+        el.classList.add("k17-hide");
+      }
+    });
+
+    document.querySelectorAll("section, .card, .panel, div").forEach((el) => {
+      if (el.id === "uw-card" || el.querySelector("#uw-card")) return;
+      const head = (el.textContent || "").slice(0, 140);
+      if (/tiered\s*lot\s*exit\s*pricing/i.test(head) && /topography/i.test(head)) {
+        el.classList.add("k17-hide");
+      }
+    });
+
+    const t = tombs();
+    if (t.size) {
+      document.querySelectorAll("table tr").forEach((tr) => {
+        if (tr.closest("thead")) return;
+        const k = norm(tr.cells && tr.cells[0] ? tr.cells[0].textContent : tr.textContent);
+        if (k && Array.from(t).some((d) => d.length > 3 && k.includes(d))) tr.classList.add("k17-hide");
+      });
+    }
+  }
+
+  function syncRosterAndDeleteButtons() {
+    const sel = document.getElementById("v8DealSelect");
+    if (sel && document.activeElement !== sel) {
+      const t = tombs();
+      const map = new Map();
+      const add = (raw) => {
+        const s = String(raw || "").trim();
+        const k = norm(s);
+        if (!k || COUNTIES.has(k) || t.has(k)) return;
+        if (!map.has(k)) map.set(k, s);
+      };
+      (readJson(APPROVED_KEY, []) || []).forEach(add);
+      (Array.isArray(window.__KIGER_DEALS__) ? window.__KIGER_DEALS__ : []).forEach((d) => add(d && (d.name || d.project_id || d.id)));
+      [ASK_KEY, CUT_KEY, COST_KEY, CAP_KEY, POLY_KEY].forEach((k) => {
+        const o = readJson(k, {});
+        if (o && typeof o === "object") Object.keys(o).forEach(add);
+      });
+      Array.from(sel.options).forEach((o) => add(o.value || o.textContent));
+
+      const roster = Array.from(map.values());
+      writeJson(APPROVED_KEY, roster);
+      const prev = sel.value;
+      sel.innerHTML = "";
+      roster.forEach((label) => {
+        const opt = document.createElement("option");
+        opt.value = label;
+        opt.textContent = label;
+        sel.appendChild(opt);
+      });
+      const desired = prev || localStorage.getItem(ACTIVE_KEY) || "";
+      const match = Array.from(sel.options).find((o) => norm(o.value) === norm(desired));
+      if (match) sel.value = match.value;
+
+      if (!document.getElementById("k17SbDeleteBtn")) {
+        const btn = document.createElement("button");
+        btn.id = "k17SbDeleteBtn";
+        btn.type = "button";
+        btn.textContent = "Delete Deal";
+        btn.style.cssText = "margin-left:6px;background:#7f1d1d;color:#fff;border:1px solid #7f1d1d;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;";
+        btn.addEventListener("click", async () => {
+          const cur = (sel.value || "").trim();
+          if (!cur) return;
+          if (typeof window.deleteDeal === "function") await window.deleteDeal(cur);
+          const next = tombs();
+          next.add(norm(cur));
+          writeJson(TOMB_KEY, Array.from(next));
+          [ASK_KEY, CUT_KEY, COST_KEY, CAP_KEY, POLY_KEY].forEach((key) => {
+            const o = readJson(key, {});
+            if (o && typeof o === "object") {
+              Object.keys(o).forEach((prop) => { if (norm(prop) === norm(cur)) delete o[prop]; });
+              writeJson(key, o);
+            }
+          });
+          window.dispatchEvent(new CustomEvent("kiger:deal-deleted", { detail: { dealKey: norm(cur) } }));
+          schedule();
+        });
+        sel.insertAdjacentElement("afterend", btn);
+      }
+    }
+  }
+
+  function syncCapitalPanels() {
+    const sel = document.getElementById("v8DealSelect");
+    const dk = norm((sel && sel.value) || localStorage.getItem(ACTIVE_KEY) || "default");
+    const capMap = readJson(CAP_KEY, {});
+    const mode = capMap[dk] || localStorage.getItem("kiger_capital_mode_v15") || "all_equity";
+    const showLpGp = mode === "lp_gp" || mode === "lp_gp_loan";
+    const showDebt = mode !== "all_equity";
+    document.querySelectorAll("section, .card, .panel, div").forEach((el) => {
+      if (el.id === "k17CapBox" || el.closest("#k17CapBox")) return;
+      const head = (el.textContent || "").slice(0, 120);
+      if (/lp\s*\/\s*gp\s*equity\s*split|promote\s*waterfall/i.test(head) && el.querySelector("input, select, table, .kpi")) {
+        el.style.display = showLpGp ? "" : "none";
+      }
+      if (/funding\s*stock\s*&\s*draws|debt\s*carry|bank\s*loan/i.test(head) && el.querySelector("input, select, table, .kpi")) {
+        el.style.display = showDebt ? "" : "none";
+      }
+    });
+  }
+
+  let raf = 0;
+  function schedule() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      ensureCss();
+      scrubSeedsAndJunk();
+      syncRosterAndDeleteButtons();
+      syncCapitalPanels();
+    });
+  }
+
+  document.addEventListener("input", (e) => { if (e.target && e.target.tagName === "INPUT") e.target.dataset.k17Edited = "1"; }, true);
+  window.addEventListener("DOMContentLoaded", schedule);
+  window.addEventListener("hashchange", schedule);
+  window.addEventListener("kiger:deals-loaded", schedule);
+  window.addEventListener("kiger:deal-deleted", schedule);
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.id === "v8DealSelect") {
+      localStorage.setItem(ACTIVE_KEY, norm(t.value));
+      window.dispatchEvent(new CustomEvent("kiger:deal-changed", { detail: { dealKey: norm(t.value) } }));
+      schedule();
+    } else if (t.name === "k17Cap") {
+      const dk = norm((document.getElementById("v8DealSelect") && document.getElementById("v8DealSelect").value) || localStorage.getItem(ACTIVE_KEY) || "default");
+      const m = readJson(CAP_KEY, {});
+      m[dk] = t.value;
+      writeJson(CAP_KEY, m);
+      localStorage.setItem("kiger_capital_mode_v15", t.value);
+      schedule();
+    }
+  });
+  setTimeout(schedule, 300);
+})();
