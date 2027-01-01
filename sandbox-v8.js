@@ -960,3 +960,66 @@
     else setSandboxVisible(false);
   });
 })();
+
+(function () {
+  if (window.__KIGER_SB_TO_DEAL_SYNC__) return;
+  window.__KIGER_SB_TO_DEAL_SYNC__ = true;
+
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function syncActiveSiteBuilderToApp() {
+    const sel = document.getElementById("v8DealSelect");
+    const label = (sel && sel.value ? sel.value : "").trim();
+    if (!label) return;
+
+    const k = norm(label);
+    const dealsList = Array.isArray(window.__KIGER_DEALS__) ? window.__KIGER_DEALS__ : (Array.isArray(window.currentDeals) ? window.currentDeals : []);
+    const target = dealsList.find((d) => norm(d.name) === k || norm(d.project_id) === k || norm(d.id) === k);
+    if (!target) return;
+
+    const pid = target.project_id || target.id;
+    const rows = Array.from(document.querySelectorAll("table tbody tr")).filter((tr) => /^parcel\s*\d+/i.test((tr.cells?.[0]?.textContent || "").trim()));
+    if (!rows.length) return;
+
+    const lots = rows.length;
+    const acres = rows.reduce((s, tr) => s + (parseFloat(tr.cells?.[1]?.textContent) || 0), 0);
+    const askEl = Array.from(document.querySelectorAll("input")).find((el) => /asking\s*price/i.test(el.previousElementSibling?.textContent || el.closest("label,div")?.textContent || ""));
+    const land = askEl ? (Number(String(askEl.value).replace(/[^0-9.]/g, "")) || 0) : Number(target.desktop_land_bid || 0);
+
+    // Fix LAND SHARE ($) display in table when Site Builder shows 0
+    if (land > 0 && acres > 0) {
+      rows.forEach((tr) => {
+        const ac = parseFloat(tr.cells?.[1]?.textContent) || 0;
+        const shareCell = tr.cells?.[2];
+        if (shareCell && (shareCell.textContent.trim() === "0" || shareCell.textContent.trim() === "$0")) {
+          shareCell.textContent = "$" + Math.round((ac / acres) * land).toLocaleString();
+        }
+      });
+    }
+
+    target.lots = lots;
+    target.acres = Number(acres.toFixed(2));
+    if (land > 0) target.desktop_land_bid = land;
+
+    try {
+      const cs = JSON.parse(localStorage.getItem("kiger_cost_sheet_v6") || "{}");
+      cs[pid] = Object.assign({}, cs[pid] || {}, { land: land || cs[pid]?.land || 0 });
+      localStorage.setItem("kiger_cost_sheet_v6", JSON.stringify(cs));
+    } catch (_) {}
+
+    if (typeof window.sb === "object" && window.sb && pid) {
+      window.sb.from("projects").update({ lots, acres: Number(acres.toFixed(2)), ...(land > 0 ? { desktop_land_bid: land } : {}) }).eq("id", pid).then(() => {});
+    }
+
+    ["renderUnderwriting", "renderTable", "renderWaterfall", "renderEarnings", "renderReport"].forEach((fn) => {
+      if (typeof window[fn] === "function") { try { window[fn](); } catch (_) {} }
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("button");
+    if (btn && /save\s*&\s*sync\s*to\s*deal/i.test(btn.textContent || "")) {
+      setTimeout(syncActiveSiteBuilderToApp, 150);
+    }
+  }, true);
+})();
