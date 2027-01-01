@@ -780,3 +780,269 @@
   document.addEventListener("DOMContentLoaded", () => setTimeout(tick, 200));
   window.addEventListener("hashchange", () => setTimeout(tick, 200));
 })();
+
+(function () {
+  if (window.__KIGER_V17_CONGRUENCE_PASS__) return;
+  window.__KIGER_V17_CONGRUENCE_PASS__ = true;
+
+  const ACTIVE_DEAL_KEY = "kiger_active_deal_v17";
+  const ASK_MAP_KEY = "kiger_scout_ask_by_deal_v17";
+  const CUT_MAP_KEY = "kiger_ask_cut_by_deal_v17";
+  const CUSTOM_COST_MAP_KEY = "kiger_custom_costs_by_deal_v17";
+  const CAP_MAP_KEY = "kiger_capital_mode_by_deal_v17";
+  const POLY_KEY = "kiger_scout_polygons_v17";
+
+  function normDeal(v) {
+    return String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+  }
+
+  function readMap(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "{}");
+      return v && typeof v === "object" ? v : {};
+    } catch (_) { return {}; }
+  }
+
+  function writeMap(key, map) {
+    try { localStorage.setItem(key, JSON.stringify(map)); } catch (_) {}
+  }
+
+  function getActiveDealKey() {
+    const sel = document.getElementById("v8DealSelect");
+    const fromSel = normDeal(sel?.value);
+    if (fromSel) return fromSel;
+    const fromStore = normDeal(localStorage.getItem(ACTIVE_DEAL_KEY));
+    if (fromStore) return fromStore;
+    const addr = normDeal(document.querySelector("#p-search")?.value);
+    return addr || "default-deal";
+  }
+
+  function broadcastActiveDeal(dealKey, source) {
+    if (!dealKey) return;
+    localStorage.setItem(ACTIVE_DEAL_KEY, dealKey);
+    const sel = document.getElementById("v8DealSelect");
+    if (sel) {
+      const match = Array.from(sel.options).find((o) => normDeal(o.value || o.textContent) === dealKey);
+      if (match && sel.value !== match.value) {
+        sel.value = match.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    document.querySelectorAll("select[id*='deal' i], select[data-role='deal-select']").forEach((s) => {
+      if (s === sel) return;
+      const match = Array.from(s.options).find((o) => normDeal(o.value || o.textContent) === dealKey);
+      if (match && s.value !== match.value) {
+        s.value = match.value;
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    if (window.KigerStoreV7 && typeof window.KigerStoreV7.setActive === "function") {
+      try { window.KigerStoreV7.setActive(dealKey); } catch (_) {}
+    }
+    window.dispatchEvent(new CustomEvent("kiger:deal-changed", { detail: { dealKey, source } }));
+  }
+
+  function triggerLocate(address) {
+    const locateBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+      /locate|find\s*on\s*map|geocode|search\s*address/i.test((b.textContent || "").trim())
+    );
+    if (locateBtn) locateBtn.click();
+    if (typeof window.geocodeAddress === "function") {
+      try { window.geocodeAddress(address); } catch (_) {}
+    }
+    if (typeof window.locateAddress === "function") {
+      try { window.locateAddress(address); } catch (_) {}
+    }
+  }
+
+  async function importListingUrlFull(rawUrl) {
+    const msg = document.getElementById("k17UrlMsg");
+    const u = new URL(rawUrl);
+    const slug = decodeURIComponent(u.pathname).replace(/[-_/]+/g, " ");
+    const m = u.pathname.match(/\/homedetails\/([^/]+)\/\d+_zpid/i);
+    const parts = (m ? m[1] : slug).split(/[\s-_]+/).filter(Boolean);
+    const zipMatch = slug.match(/\b(\d{5})\b/);
+    const stateIdx = parts.findIndex((p) => /^(nc|sc|va|ga|tn)$/i.test(p));
+    let address = slug.replace(/\b(homedetails|property|lot|acres?)\b/gi, " ").trim();
+    if (stateIdx > 1) {
+      address = `${parts.slice(0, stateIdx - 1).join(" ")}, ${parts[stateIdx - 1]}, ${parts[stateIdx].toUpperCase()} ${zipMatch ? zipMatch[1] : ""}`.trim();
+    }
+
+    const addrInput = document.querySelector("#p-search, input[placeholder*='address' i]");
+    if (addrInput && address) {
+      addrInput.value = address;
+      addrInput.dispatchEvent(new Event("input", { bubbles: true }));
+      addrInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    const acMatch = rawUrl.match(/([0-9]+(?:\.[0-9]+)?)[_-]?acres?/i);
+    const acInput = document.querySelector("#d-acres, input[id*='acre' i], input[name*='acre' i]");
+    if (acInput && acMatch) {
+      acInput.value = acMatch[1];
+      acInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    const askMatch = rawUrl.match(/(?:price|ask)[=_-]?([0-9]{5,8})/i);
+    const askInput = document.querySelector("#a-land, input[id*='ask' i], input[name*='ask' i]");
+    const dealKey = normDeal(address) || getActiveDealKey();
+    if (askInput && askMatch) {
+      askInput.value = askMatch[1];
+      askInput.dataset.k17Touched = "1";
+      askInput.dataset.k17Cleared = "";
+      askInput.dispatchEvent(new Event("input", { bubbles: true }));
+      const askMap = readMap(ASK_MAP_KEY);
+      askMap[dealKey] = Number(askMatch[1]);
+      writeMap(ASK_MAP_KEY, askMap);
+    }
+
+    broadcastActiveDeal(dealKey, "url-import");
+    triggerLocate(address);
+
+    if (msg) msg.textContent = `Locating "${address}"...`;
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(address)}`, {
+      headers: { Accept: "application/json" }
+    });
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows.length) {
+      const lat = Number(rows[0].lat);
+      const lon = Number(rows[0].lon);
+      window.lastLatLng = [lat, lon];
+      const map = window.gisMap || window.map || null;
+      if (map && typeof map.setView === "function") map.setView([lat, lon], 17);
+      const d = 0.0008;
+      const coords = [[lat + d, lon - d], [lat + d, lon + d], [lat - d, lon + d], [lat - d, lon - d]];
+      const polyStore = readMap(POLY_KEY);
+      polyStore[dealKey] = { lat, lon, coords, address, updatedAt: Date.now() };
+      polyStore.latest = polyStore[dealKey];
+      writeMap(POLY_KEY, polyStore);
+      if (map && typeof L !== "undefined" && L.polygon) {
+        if (window.__k17ZillowPoly) { try { map.removeLayer(window.__k17ZillowPoly); } catch (_) {} }
+        window.__k17ZillowPoly = L.polygon(coords, { color: "#0f2342", weight: 2, dashArray: "6 4", fillOpacity: 0.12 }).addTo(map);
+      }
+      window.dispatchEvent(new CustomEvent("kiger:parcel-imported", { detail: polyStore[dealKey] }));
+      if (msg) msg.textContent = `Pinned ${lat.toFixed(5)}, ${lon.toFixed(5)} — ready to draw/adjust lines.`;
+    } else if (msg) {
+      msg.textContent = "Address placed; click map or draw tool to pin lines manually.";
+    }
+  }
+
+  function bindUrlButton() {
+    const btn = document.getElementById("k17UrlBtn");
+    const inp = document.getElementById("k17UrlInput");
+    if (!btn || !inp || btn.__k17FullWired) return;
+    btn.__k17FullWired = true;
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+      importListingUrlFull(raw).catch(() => {
+        const msg = document.getElementById("k17UrlMsg");
+        if (msg) msg.textContent = "Lookup failed; enter address/acres/ask manually.";
+      });
+    }, true);
+  }
+
+  function syncPerDealValues() {
+    const dealKey = getActiveDealKey();
+    const askMap = readMap(ASK_MAP_KEY);
+    const cutMap = readMap(CUT_MAP_KEY);
+    const costMap = readMap(CUSTOM_COST_MAP_KEY);
+    const capMap = readMap(CAP_MAP_KEY);
+
+    const cutBox = document.getElementById("k17AskCutBox");
+    if (cutBox) {
+      const askInput = cutBox.querySelector("#k17AskInput");
+      const cutPctEl = cutBox.querySelector("#k17CutPct");
+      const outEl = cutBox.querySelector("#k17CutOut");
+      const savedCut = cutMap[dealKey] || { ask: askMap[dealKey] || 0, cutPct: 0 };
+      if (askInput && document.activeElement !== askInput && !askInput.dataset.k17DealBound) {
+        askInput.value = savedCut.ask ? String(savedCut.ask) : "";
+      }
+      if (cutPctEl && document.activeElement !== cutPctEl) {
+        cutPctEl.value = String(savedCut.cutPct || 0);
+      }
+      if (askInput && !askInput.__k17DealSave) {
+        askInput.__k17DealSave = true;
+        askInput.addEventListener("input", () => {
+          const k = getActiveDealKey();
+          const curMap = readMap(CUT_MAP_KEY);
+          const pct = Number(cutPctEl?.value || 0);
+          const ask = Number(askInput.value || 0);
+          curMap[k] = { ask, cutPct: pct, netLand: Math.max(0, ask * (1 - pct / 100)) };
+          writeMap(CUT_MAP_KEY, curMap);
+        });
+      }
+      if (outEl) {
+        const ask = Number(askInput?.value || 0);
+        const pct = Number(cutPctEl?.value || 0);
+        const netLand = Math.max(0, ask * (1 - pct / 100));
+        outEl.textContent = `[${dealKey}] Target: $${Math.round(netLand).toLocaleString()} (Saved: $${Math.round(ask - netLand).toLocaleString()})`;
+      }
+    }
+
+    // Tally Other / Custom Line Items into Costs & Bids total readout
+    const otherBox = document.getElementById("k17OtherCostsBox");
+    if (otherBox) {
+      const rows = Array.isArray(costMap[dealKey]) ? costMap[dealKey] : [];
+      const totalOther = rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+      let tallyEl = otherBox.querySelector("#k17OtherTally");
+      if (!tallyEl) {
+        tallyEl = document.createElement("div");
+        tallyEl.id = "k17OtherTally";
+        tallyEl.style.cssText = "margin-top:8px;font-weight:700;color:#0f2342;font-size:12px;";
+        otherBox.appendChild(tallyEl);
+      }
+      tallyEl.textContent = `Custom Line Items Total (${dealKey}): $${Math.round(totalOther).toLocaleString()}`;
+    }
+
+    // Capital mode per deal + visible interface switching
+    const capBox = document.getElementById("k17CapBox");
+    const mode = capMap[dealKey] || localStorage.getItem("kiger_capital_mode_v15") || "all_equity";
+    if (capBox) {
+      const radio = capBox.querySelector(`input[name="k17Cap"][value="${mode}"]`);
+      if (radio && !radio.checked) radio.checked = true;
+      if (!capBox.__k17DealCap) {
+        capBox.__k17DealCap = true;
+        capBox.addEventListener("change", (e) => {
+          if (!e.target || e.target.name !== "k17Cap") return;
+          const k = getActiveDealKey();
+          const m = readMap(CAP_MAP_KEY);
+          m[k] = e.target.value;
+          writeMap(CAP_MAP_KEY, m);
+          localStorage.setItem("kiger_capital_mode_v15", e.target.value);
+          applyCapitalModePanels(e.target.value);
+        });
+      }
+    }
+    applyCapitalModePanels(mode);
+  }
+
+  function applyCapitalModePanels(mode) {
+    const capHost = document.getElementById("k17CapBox")?.parentElement || document.querySelector("[data-section='capital'], #capital-panel, #kigerCapV9");
+    if (!capHost) return;
+    const isEquityOnly = mode === "all_equity";
+    const isLpGp = mode === "lp_gp" || mode === "lp_gp_loan";
+
+    capHost.querySelectorAll("[id*='lp-gp'], [class*='lp-gp'], [data-lp-gp], [id*='waterfall'], [class*='waterfall']").forEach((el) => {
+      if (el.closest("#k17CapBox")) return;
+      el.style.display = isLpGp ? "" : "none";
+    });
+    capHost.querySelectorAll("[id*='loan'], [class*='loan'], [id*='debt'], [class*='debt'], [data-debt]").forEach((el) => {
+      if (el.closest("#k17CapBox")) return;
+      el.style.display = isEquityOnly ? "none" : "";
+    });
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target && (e.target.id === "v8DealSelect" || /deal/i.test(e.target.id || ""))) {
+      broadcastActiveDeal(normDeal(e.target.value), "select-change");
+      setTimeout(syncPerDealValues, 80);
+    }
+  }, true);
+
+  setInterval(() => {
+    bindUrlButton();
+    syncPerDealValues();
+  }, 600);
+})();
