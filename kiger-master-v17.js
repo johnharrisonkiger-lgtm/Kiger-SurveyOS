@@ -520,3 +520,26 @@
   window.addEventListener("hashchange", () => setTimeout(wireImporter, 250));
   setInterval(wireImporter, 1200);
 })();
+
+(function () {
+  if (window.__KIGER_LAND_COST_GUARD_V17__) return;
+  window.__KIGER_LAND_COST_GUARD_V17__ = true;
+
+  function findLandInput() {
+    return document.querySelector("#a-land, input[id*='land-cost' i], input[name*='land_cost' i], input[id*='ask' i]");
+  }
+
+  document.addEventListener("input", (e) => {
+    const el = findLandInput();
+    if (!el || e.target !== el) return;
+    el.dataset.k17UserEdited = el.value.trim() === "" ? "cleared" : "manual";
+  }, true);
+
+  setInterval(() => {
+    const el = findLandInput();
+    if (!el) return;
+    if (el.dataset.k17UserEdited === "cleared" && el.value.trim() !== "") {
+      el.value = "";
+    }
+  }, 400);
+})();
