@@ -711,7 +711,7 @@
       return `<tr>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-name="${i}" type="text" value="${String(p.name || "").replace(/"/g, "&quot;")}" style="width:155px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-acres="${i}" type="number" step="any" value="${ac}" style="width:74px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
-        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:600;color:#854d0e;">${landShare.toLocaleString()}</td>
+        <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:600;color:#854d0e;">$${landShare.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;">${roadShare.toLocaleString()}</td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;"><input data-p-extra="${i}" type="number" step="any" value="${extraCost}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;"></td>
         <td style="border-top:1px solid #e2e8f0;padding:6px 8px;font-weight:700;">$${total.toLocaleString()}</td>
