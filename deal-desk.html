@@ -1092,6 +1092,7 @@ const lpEqPct = isAllEquity ? 1 : (waterfallByProject[d.project_id]?.lpEq ?? 80)
     async function signOut() { const c = initSupabase(); if (c) await c.auth.signOut(); previewRole = "actual"; document.getElementById("view-as").value = "actual"; renderLoggedOut(); }
 
     async function loadDeals() {
+      const __t = (() => { try { return new Set(JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]").map((x) => String(x).toLowerCase())); } catch (_) { return new Set(); } })();
       const __tombs = new Set((() => { try { return JSON.parse(localStorage.getItem("kiger_deleted_deals_v12") || "[]"); } catch (_) { return []; } })().map((x) => String(x || "").replace(/^\d+\s+/, "").trim().toLowerCase()));
       const st = document.getElementById("status");
       try {
