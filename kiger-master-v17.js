@@ -761,3 +761,142 @@
   });
   setTimeout(schedule, 300);
 })();
+
+(function () {
+  if (window.__KIGER_PER_TAB_DELETE_V17__) return;
+  window.__KIGER_PER_TAB_DELETE_V17__ = true;
+
+  const TOMB_KEY = "kiger_deleted_deals_v12";
+  const APPROVED_KEY = "kiger_approved_deals_v13";
+  const ACTIVE_KEY = "kiger_active_deal_v17";
+  const BTN_ID = "k17TabDeleteDealBtn";
+
+  const norm = (v) => String(v || "").replace(/^\d+\s+/, "").trim().toLowerCase();
+
+  function getActiveTabName() {
+    const active = document.querySelector("#topnav .active, nav.topnav .active, [aria-current='page']");
+    const txt = (active && active.textContent ? active.textContent : "").trim().toLowerCase();
+    if (txt) return txt;
+    const h = (location.hash || "").toLowerCase();
+    if (h.includes("scout")) return "scout";
+    if (h.includes("sandbox") || h.includes("site")) return "site builder";
+    if (h.includes("underwrite")) return "underwrite";
+    if (h.includes("cost")) return "costs & bids";
+    if (h.includes("capital")) return "capital";
+    if (h.includes("memo")) return "memo";
+    if (h.includes("assumption")) return "assumptions";
+    if (h.includes("setting")) return "settings";
+    return "";
+  }
+
+  function findDealSelector() {
+    const byId = document.getElementById("v8DealSelect");
+    if (byId) return byId;
+    const selects = Array.from(document.querySelectorAll("select"));
+    return selects.find((s) => /active\s*deal/i.test(s.previousElementSibling?.textContent || s.parentElement?.textContent || "")) || null;
+  }
+
+  function purgePipelineRow(dealLabel) {
+    const target = norm(dealLabel);
+    if (!target) return;
+    document.querySelectorAll("table tr").forEach((tr) => {
+      if (tr.closest("thead")) return;
+      const cellText = norm(tr.cells && tr.cells[0] ? tr.cells[0].textContent : tr.textContent);
+      if (cellText && (cellText === target || cellText.includes(target) || target.includes(cellText))) {
+        tr.remove();
+      }
+    });
+  }
+
+  function recordTombstone(dealLabel) {
+    const target = norm(dealLabel);
+    if (!target) return;
+    try {
+      const list = JSON.parse(localStorage.getItem(TOMB_KEY) || "[]");
+      const set = new Set((Array.isArray(list) ? list : []).map(norm).filter(Boolean));
+      set.add(target);
+      localStorage.setItem(TOMB_KEY, JSON.stringify(Array.from(set)));
+    } catch (_) {}
+
+    try {
+      const approved = JSON.parse(localStorage.getItem(APPROVED_KEY) || "[]");
+      if (Array.isArray(approved)) {
+        localStorage.setItem(APPROVED_KEY, JSON.stringify(approved.filter((x) => norm(x) !== target)));
+      }
+    } catch (_) {}
+
+    if (Array.isArray(window.__KIGER_DEALS__)) {
+      window.__KIGER_DEALS__ = window.__KIGER_DEALS__.filter((d) => {
+        const vals = [d?.id, d?.project_id, d?.name].map(norm);
+        return !vals.includes(target);
+      });
+    }
+  }
+
+  async function handleDeleteCurrentDeal(sel) {
+    const raw = (sel?.value || sel?.options?.[sel.selectedIndex]?.textContent || "").trim();
+    if (!raw) return;
+    if (!window.confirm('Delete "' + raw + '" from the system and remove it from the pipeline?')) return;
+
+    recordTombstone(raw);
+
+    if (typeof window.deleteDeal === "function") {
+      try { await window.deleteDeal(raw); } catch (_) {}
+    } else if (typeof window.deleteKigerDeal === "function") {
+      try { await window.deleteKigerDeal(raw); } catch (_) {}
+    }
+
+    if (sel) {
+      Array.from(sel.options).forEach((opt) => {
+        if (norm(opt.value || opt.textContent) === norm(raw)) opt.remove();
+      });
+      const nextVal = sel.options[0]?.value || "";
+      sel.value = nextVal;
+      localStorage.setItem(ACTIVE_KEY, norm(nextVal));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    purgePipelineRow(raw);
+
+    ["renderUnderwriting", "renderWaterfall", "renderEarnings", "renderReport", "renderTable"].forEach((fn) => {
+      if (typeof window[fn] === "function") {
+        try { window[fn](); } catch (_) {}
+      }
+    });
+
+    window.dispatchEvent(new CustomEvent("kiger:deal-deleted", { detail: { dealKey: norm(raw) } }));
+  }
+
+  function mountDeleteButton() {
+    const tab = getActiveTabName();
+    const existing = document.getElementById(BTN_ID);
+    if (tab === "scout") {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const sel = findDealSelector();
+    if (!sel) return;
+
+    if (!existing) {
+      const btn = document.createElement("button");
+      btn.id = BTN_ID;
+      btn.type = "button";
+      btn.textContent = "Delete Deal";
+      btn.style.cssText = "margin-left:8px;background:#8f1d1d;color:#fff;border:1px solid #8f1d1d;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;";
+      btn.addEventListener("click", () => handleDeleteCurrentDeal(findDealSelector()));
+      sel.insertAdjacentElement("afterend", btn);
+    } else if (existing.previousElementSibling !== sel) {
+      sel.insertAdjacentElement("afterend", existing);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(mountDeleteButton, 200));
+  window.addEventListener("hashchange", () => setTimeout(mountDeleteButton, 200));
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest("#topnav a, #topnav button, nav.topnav a, nav.topnav button")) {
+      setTimeout(mountDeleteButton, 150);
+    }
+  }, true);
+  setTimeout(mountDeleteButton, 600);
+})();
